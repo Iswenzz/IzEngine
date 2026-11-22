@@ -19,6 +19,9 @@ target_compile_definitions(IzEngine PUBLIC
 	$<$<BOOL:${BUILD_VULKAN}>:BUILD_VULKAN>
 	SENTRY_DSN="${SENTRY_DSN}"
 	CMAKE_BINARY_DIR="${CMAKE_BINARY_DIR}")
+if(APPLICATION_NAME)
+	target_compile_definitions(IzEngine PUBLIC APPLICATION_NAME="${APPLICATION_NAME}")
+endif()
 
 target_link_libraries(IzEngine PUBLIC
     asmjit::asmjit

@@ -26,6 +26,10 @@
 	#define APPLICATION_VERSION "undefined"
 #endif
 
+#ifndef APPLICATION_NAME
+	#define APPLICATION_NAME APPLICATION_ID " " APPLICATION_VERSION
+#endif
+
 #ifndef CMAKE_BINARY_DIR
 	#define CMAKE_BINARY_DIR ""
 #endif

@@ -60,8 +60,7 @@ namespace IzEngine
 		if (!welcomed)
 		{
 			welcomed = true;
-			const auto message = std::format("{} {} — Press {} to open the menu", APPLICATION_ID, APPLICATION_VERSION,
-				Input::GetName(KeyOpen.Input));
+			const auto message = std::format("{} — Press {} to open the menu", APPLICATION_NAME, Input::GetName(KeyOpen.Input));
 			Notifications::Push(message, NotificationLevel::Info, 6.0f, 2.0f);
 		}
 	}
