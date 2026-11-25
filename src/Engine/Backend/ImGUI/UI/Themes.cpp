@@ -16,7 +16,7 @@ namespace IzEngine::UC
 		auto plotColors = PlotStyle.Colors;
 
 		colors[ImGuiCol_Text] = vec4(1.00f, 1.00f, 1.00f, 1.00f);
-		colors[ImGuiCol_TextDisabled] = vec4(0.52f, 0.54f, 0.59f, 0.80f);
+		colors[ImGuiCol_TextDisabled] = vec4(0.62f, 0.64f, 0.69f, 0.90f);
 		colors[ImGuiCol_WindowBg] = vec4(0.09f, 0.09f, 0.11f, 0.71f);
 		colors[ImGuiCol_ChildBg] = vec4(0.00f, 0.00f, 0.00f, 0.12f);
 		colors[ImGuiCol_PopupBg] = vec4(0.07f, 0.07f, 0.09f, 0.98f);
