@@ -9,11 +9,7 @@ namespace IzEngine
 	{
 		static std::ofstream file = []
 		{
-			std::ofstream opened;
-			if (!System::IsDebug())
-				return opened;
-
-			opened.open(APPLICATION_ID ".log", std::ios::app);
+			std::ofstream opened(APPLICATION_ID ".log", std::ios::app);
 			opened << "\nIzEngine started\n" << std::flush;
 			return opened;
 		}();
@@ -45,8 +41,10 @@ namespace IzEngine
 		static std::mutex guard;
 		const std::scoped_lock lock(guard);
 
-		if (File().is_open())
-			File() << Plain(msg) << std::flush;
+		// A release build keeps only errors and warnings, so a player's log still shows a failed hook
+		const std::string plain = Plain(msg);
+		if (File().is_open() && (System::IsDebug() || plain.starts_with("[Error]") || plain.starts_with("[Warning]")))
+			File() << plain << std::flush;
 
 		if (!Console::Handle)
 			return;
