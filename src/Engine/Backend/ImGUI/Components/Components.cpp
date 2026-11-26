@@ -200,8 +200,9 @@ namespace ImGui
 		const float iconX = min.x + SectionPadding().x;
 		draw->AddText(GetFont(), iconSize, { iconX, min.y + (height - iconSize) * 0.5f },
 			GetColorU32(ImGuiCol_TextDisabled), expanded ? ICON_FA_CHEVRON_DOWN : ICON_FA_CHEVRON_RIGHT);
+		// "Title###id" keeps the open state on the id while the title is translated
 		draw->AddText({ iconX + iconSize + style.ItemInnerSpacing.x * 2.0f, min.y + (height - GetFontSize()) * 0.5f },
-			GetColorU32(ImGuiCol_Text), title.c_str());
+			GetColorU32(ImGuiCol_Text), title.c_str(), FindRenderedTextEnd(title.c_str()));
 
 		if (!expanded)
 		{
@@ -241,11 +242,29 @@ namespace ImGui
 		const ImGuiStyle& style = GetStyle();
 		const float start = GetCursorPosX();
 		const float column = std::floor(GetContentRegionAvail().x * PropertyLabelRatio);
-		const float text = CalcTextSize(label.c_str(), nullptr, true).x;
+		const float room = std::max(0.0f, column - style.ItemInnerSpacing.x * 2.0f);
+		const char* end = FindRenderedTextEnd(label.c_str());
+		const float text = CalcTextSize(label.c_str(), end).x;
 
 		AlignTextToFramePadding();
-		SetCursorPosX(start + std::max(0.0f, column - style.ItemInnerSpacing.x * 2.0f - text));
-		TextUnformatted(label.c_str());
+		if (text <= room)
+		{
+			SetCursorPosX(start + room - text);
+			TextUnformatted(label.c_str(), end);
+		}
+		else
+		{
+			// A label longer than its column ends in an ellipsis instead of running under the widget; hovering it
+			// shows the whole of it
+			ImGuiWindow* window = GetCurrentWindow();
+			const float top = window->DC.CursorPos.y + window->DC.CurrLineTextBaseOffset;
+			const ImRect rect({ window->DC.CursorPos.x, top }, { window->DC.CursorPos.x + room, top + GetTextLineHeight() });
+			ItemSize(rect.GetSize(), 0.0f);
+			if (ItemAdd(rect, 0))
+				RenderTextEllipsis(window->DrawList, rect.Min, rect.Max, rect.Max.x, label.c_str(), end, nullptr);
+			if (IsItemHovered())
+				SetTooltip("%.*s", static_cast<int>(end - label.c_str()), label.c_str());
+		}
 
 		SameLine(start + column);
 		SetNextItemWidth(trailing > 0 ? -(trailing + style.ItemSpacing.x) : -FLT_MIN);

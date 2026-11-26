@@ -60,7 +60,19 @@ namespace IzEngine
 		if (!welcomed)
 		{
 			welcomed = true;
-			const auto message = std::format("{} — Press {} to open the menu", APPLICATION_NAME, Input::GetName(KeyOpen.Input));
+			constexpr auto english = "{} — Press {} to open the menu";
+			const std::string_view name = APPLICATION_NAME;
+			const char* bound = Input::GetName(KeyOpen.Input);
+			const std::string_view key = bound ? bound : "";
+			std::string message;
+			try
+			{
+				message = std::vformat(Text("engine.welcome", english), std::make_format_args(name, key));
+			}
+			catch (const std::format_error&)
+			{
+				message = std::vformat(english, std::make_format_args(name, key));
+			}
 			Notifications::Push(message, NotificationLevel::Info, 6.0f, 2.0f);
 		}
 	}
@@ -234,6 +246,11 @@ namespace IzEngine
 		}
 		for (const auto& [_, frame] : Frames)
 			frame->OnEvent(event);
+	}
+
+	std::string UI::Text(const std::string& key, const std::string& english)
+	{
+		return Translator ? Translator(key, english) : english;
 	}
 
 	void UI::OpenMenu()

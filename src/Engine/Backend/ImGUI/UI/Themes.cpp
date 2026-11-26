@@ -170,7 +170,7 @@ namespace IzEngine::UC
 		Style = ImGui::GetStyle();
 		PlotStyle = ImPlot::GetStyle();
 
-		if (ImGui::Button("Default Theme"))
+		if (ImGui::Button(UI::Text("engine.theme.default", "Default Theme").c_str()))
 			Default();
 
 		ImGui::Separator();

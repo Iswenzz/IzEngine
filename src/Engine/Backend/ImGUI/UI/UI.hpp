@@ -23,6 +23,9 @@ namespace IzEngine
 		static inline VirtualScreen Screen;
 		static inline float Size = 1.0f;
 
+		// The engine's own few strings, by key and English text. An app with translated text answers with its own.
+		static inline std::function<std::string(const std::string& key, const std::string& english)> Translator;
+
 		static void Initialize();
 		static void UpdateContext();
 		static void Setup();
@@ -36,6 +39,8 @@ namespace IzEngine
 		static void End();
 		static void Resize(const vec2& size);
 		static void Dispatch(Event& event);
+
+		static std::string Text(const std::string& key, const std::string& english);
 
 		static void OpenMenu();
 		static void OpenWindow(const std::string& name);
