@@ -1,6 +1,6 @@
 #include "Base.hpp"
 
-#include "Engine/Core/Memory/Memory.hpp"
+#include "Engine/Core/Memory/Hook.hpp"
 #include "Engine/Core/System/Crash.hpp"
 #include "Engine/Core/System/Environment.hpp"
 
@@ -8,6 +8,32 @@
 #include <csignal>
 #include <exception>
 #include <fstream>
+
+// What crashpad's handler reads from the CPADinfo section of every loaded module (crashpad_info.h, version 1):
+// options for the dump and extra memory to put in it. Crashpad's own copy lives inside sentry.dll, out of reach.
+struct CrashpadInfo
+{
+	uint32_t Signature;
+	uint32_t Size;
+	uint32_t Version;
+	uint32_t IndirectMemoryCap;
+	uint32_t Padding0;
+	uint8_t HandlerBehavior;
+	uint8_t SystemForwarding;
+	uint8_t GatherIndirectMemory;
+	uint8_t LimitStackToSp;
+	const void* ExtraMemoryRanges;
+	const void* SimpleAnnotations;
+	const void* UserStreams;
+	const void* Annotations;
+};
+
+// One entry of crashpad's SimpleAddressRangeBag, which always holds 64 of them; an empty one is all zero.
+struct CrashpadRange
+{
+	uint64_t Base;
+	uint64_t Size;
+};
 
 namespace IzEngine
 {
@@ -18,9 +44,34 @@ namespace IzEngine
 	// The item header crashpad writes in front of the dump when it packs a crash for the reporter.
 	constexpr std::string_view MinidumpMarker = "\"attachment_type\":\"event.minidump\"";
 
+	constexpr uint32_t CrashpadSignature = 0x43506164; // 'CPad'
+	constexpr uint8_t CrashpadEnabled = 1;			   // TriState::kEnabled
+
+	// Memory the stacks and registers point at, 512 bytes around each pointer, up to this much in all.
+	constexpr uint32_t IndirectMemoryCap = 2 * 1024 * 1024;
+
+	static std::array<CrashpadRange, 64> Ranges = {};
+	static std::atomic<size_t> RangeCount = 0;
+
+#pragma section("CPADinfo", read, write)
+	__declspec(allocate("CPADinfo")) static CrashpadInfo Info = { CrashpadSignature, sizeof(CrashpadInfo), 1,
+		IndirectMemoryCap, 0, 0, 0, CrashpadEnabled, 0, Ranges.data(), nullptr, nullptr, nullptr };
+
 	static LPTOP_LEVEL_EXCEPTION_FILTER WINAPI LockedSetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER)
 	{
 		return nullptr;
+	}
+
+	static Hook<LPTOP_LEVEL_EXCEPTION_FILTER WINAPI(LPTOP_LEVEL_EXCEPTION_FILTER)> FilterLock(0ull,
+		LockedSetUnhandledExceptionFilter);
+
+	static std::atomic<Crash::Enricher> Enrich = nullptr;
+
+	static sentry_value_t OnCrashEvent(const sentry_ucontext_t*, sentry_value_t event, void*)
+	{
+		if (const Crash::Enricher enrich = Enrich.load())
+			enrich(&event);
+		return event;
 	}
 
 	static std::filesystem::path ReporterPath()
@@ -37,6 +88,9 @@ namespace IzEngine
 
 	void Crash::Initialize()
 	{
+		if (Active)
+			return;
+
 		// SEM_NOGPFAULTERRORBOX is deliberately not set: it turns Windows Error Reporting off for
 		// the process, and the WER module is what catches the fast fail crashes that never reach an
 		// exception filter at all.
@@ -77,6 +131,7 @@ namespace IzEngine
 		// then delete the report, so the DSN goes with it and a build without it keeps its dumps
 		// locally. Measured: with no DSN crashpad still starts and still writes the dump.
 		sentry_options_set_auto_session_tracking(options, 0);
+		sentry_options_set_on_crash(options, &OnCrashEvent, nullptr);
 		if (std::filesystem::exists(reporter))
 		{
 			sentry_options_set_external_crash_reporter_pathw(options, reporter.wstring().c_str());
@@ -86,9 +141,57 @@ namespace IzEngine
 
 		Active = sentry_init(options) == 0;
 
-		// Crashpad owns the exception filter from here, so stop the game from replacing it.
 		if (Active)
-			Patch(reinterpret_cast<uintptr_t>(GetModuleHandle(nullptr)));
+			Lock();
+	}
+
+	// Crashpad owns the exception filter from here. Every module is held to it, not only the executable's imports: a
+	// module loaded later and the CRT's fast fail path (which clears the filter first) would otherwise replace it.
+	void Crash::Lock()
+	{
+		const HMODULE kernelbase = GetModuleHandleW(L"KERNELBASE.dll");
+		const FARPROC target = kernelbase ? GetProcAddress(kernelbase, "SetUnhandledExceptionFilter") : nullptr;
+		if (!target)
+			return;
+
+		FilterLock.Address = reinterpret_cast<uint64_t>(target);
+		FilterLock.Install();
+	}
+
+	// Memory copied into every crash dump as it was at the crash. Crashpad has room for 64 ranges in all.
+	bool Crash::Include(const void* address, size_t size)
+	{
+		if (!address || !size)
+			return false;
+
+		const size_t slot = RangeCount++;
+		if (slot >= Ranges.size())
+			return false;
+
+		Ranges[slot] = { reinterpret_cast<uint64_t>(address), size };
+		return true;
+	}
+
+	// The writable sections of a loaded image: its globals.
+	void Crash::IncludeData(const void* image)
+	{
+		const auto base = reinterpret_cast<const uint8_t*>(image);
+		const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+		if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE)
+			return;
+
+		const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+		const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+		for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++)
+		{
+			if (section->Characteristics & IMAGE_SCN_MEM_WRITE)
+				Include(base + section->VirtualAddress, section->Misc.VirtualSize);
+		}
+	}
+
+	void Crash::OnCrash(Enricher enricher)
+	{
+		Enrich = enricher;
 	}
 
 	void Crash::Shutdown()
@@ -149,14 +252,6 @@ namespace IzEngine
 			if (!ec && now - written > std::chrono::days(RetentionDays))
 				std::filesystem::remove(entry.path(), ec);
 		}
-	}
-
-	void Crash::Patch(uintptr_t base)
-	{
-		Memory::PatchImport(base, "kernel32.dll", "SetUnhandledExceptionFilter",
-			reinterpret_cast<void*>(&LockedSetUnhandledExceptionFilter));
-		Memory::PatchImport(base, "KERNELBASE.dll", "SetUnhandledExceptionFilter",
-			reinterpret_cast<void*>(&LockedSetUnhandledExceptionFilter));
 	}
 
 	// The same call crashpad makes: the reporter takes the envelope path and owns the file from there.
