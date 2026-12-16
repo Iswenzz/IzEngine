@@ -136,7 +136,7 @@ namespace IzEngine
 		case WM_KEYUP:
 		case WM_SYSKEYDOWN:
 		case WM_SYSKEYUP:
-			if (UI::KeyOpen.Input != Input_None && Input::MapKey(static_cast<int>(wParam)) == UI::KeyOpen.Input)
+			if (UI::MenuKeyEnabled && UI::KeyOpen.Input != Input_None && Input::MapKey(static_cast<int>(wParam)) == UI::KeyOpen.Input)
 				return true;
 			break;
 		}

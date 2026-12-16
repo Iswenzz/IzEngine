@@ -15,6 +15,7 @@ namespace IzEngine
 		static inline nlohmann::json Serialized;
 		static inline bool PersistLayout = true;
 		static inline Bind KeyOpen;
+		static inline bool MenuKeyEnabled = true;
 
 		static inline Frame* Modal = nullptr;
 		static inline bool Active = false;

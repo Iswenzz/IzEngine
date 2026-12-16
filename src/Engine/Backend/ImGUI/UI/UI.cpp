@@ -56,8 +56,9 @@ namespace IzEngine
 
 		Active = true;
 
+		// An app with the menu key off has no menu to announce, so it pushes no welcome at all.
 		static bool welcomed = false;
-		if (!welcomed)
+		if (!welcomed && MenuKeyEnabled)
 		{
 			welcomed = true;
 			constexpr auto english = "{} — Press {} to open the menu";
@@ -212,7 +213,7 @@ namespace IzEngine
 			// A key bound in the settings that the menu cannot use goes back to F10 at once
 			if (!IsMenuKey(KeyOpen.Input))
 				KeyOpen = Bind(Key_F10);
-			if (KeyOpen.IsPressed())
+			if (MenuKeyEnabled && KeyOpen.IsPressed())
 				Open = !Open;
 		}
 
