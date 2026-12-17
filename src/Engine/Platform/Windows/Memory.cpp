@@ -160,8 +160,10 @@ namespace IzEngine
 		uintptr_t at = anchor > window ? anchor - window : granularity;
 
 		// VirtualAlloc answers at or above the address asked for, so the search walks up from the bottom
-		// of the window until a free region lands inside it.
-		for (at -= at % granularity; at < anchor; at += granularity)
+		// of the window until a free region lands inside it. Game.dll sits at its fixed base near 256 MB,
+		// whose little space below can be full by the time it is patched: then the window above is searched.
+		const uintptr_t top = anchor + window;
+		for (at -= at % granularity; at < top; at += granularity)
 		{
 			void* page
 				= VirtualAlloc(reinterpret_cast<void*>(at), granularity, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
