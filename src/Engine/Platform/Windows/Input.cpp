@@ -6,6 +6,21 @@
 
 namespace IzEngine
 {
+	namespace
+	{
+		constexpr size_t PendingReports = 64;
+
+		void Take(const RAWINPUT& raw)
+		{
+			Mouse::LastDelta = {};
+
+			if (raw.header.dwType == RIM_TYPEMOUSE)
+				Mouse::ProcessRaw(&raw);
+			else if (raw.header.dwType == RIM_TYPEKEYBOARD)
+				Keyboard::ProcessRaw(&raw);
+		}
+	}
+
 	void Input::Initialize()
 	{
 		Inputs = {};
@@ -145,9 +160,31 @@ namespace IzEngine
 		if (read == 0 || read == static_cast<UINT>(-1))
 			return;
 
-		if (raw.header.dwType == RIM_TYPEMOUSE)
-			Mouse::ProcessRaw(&raw);
-		else if (raw.header.dwType == RIM_TYPEKEYBOARD)
-			Keyboard::ProcessRaw(&raw);
+		Take(raw);
+	}
+
+	// Every mouse and keyboard report waiting in the calling thread's queue, oldest first, taken out of it in one go: the
+	// thread gets no WM_INPUT for them. How many there were.
+	uint32_t Input::ProcessPending()
+	{
+		std::array<RAWINPUT, PendingReports> reports;
+		uint32_t taken = 0;
+
+		for (;;)
+		{
+			UINT size = static_cast<UINT>(sizeof(reports));
+			const UINT count = GetRawInputBuffer(reports.data(), &size, sizeof(RAWINPUTHEADER));
+			if (count == 0 || count == static_cast<UINT>(-1))
+				return taken;
+
+			const RAWINPUT* report = reports.data();
+			for (UINT i = 0; i < count; i++)
+			{
+				Take(*report);
+				report = reinterpret_cast<const RAWINPUT*>(
+					reinterpret_cast<const uint8_t*>(report) + ((report->header.dwSize + 7) & ~7u));
+			}
+			taken += count;
+		}
 	}
 }
