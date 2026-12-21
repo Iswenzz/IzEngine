@@ -7,6 +7,12 @@ namespace IzEngine
 	{
 	public:
 		static void Read(uintptr_t address, void* data, size_t size);
+		static void Probe(uintptr_t address, void* data, size_t size);
+		static void SetDirect(int mode);
+		static uint64_t Reads();
+		static uint64_t SystemReads();
+		static uint64_t CheckedReads();
+		static uint64_t DifferentReads();
 		static void Write(uintptr_t address, const std::string& bytes);
 		static void Write(uintptr_t address, const std::vector<uint8_t>& bytes);
 
