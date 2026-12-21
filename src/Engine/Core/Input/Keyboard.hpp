@@ -10,5 +10,6 @@ namespace IzEngine
 
 		static void Register();
 		static void Process(uint64_t msg, uint64_t state);
+		static void ProcessRaw(const void* input);
 	};
 }

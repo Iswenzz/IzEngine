@@ -1,6 +1,8 @@
 #include "Base.hpp"
 
 #include "Engine/Core/Input/Input.hpp"
+#include "Engine/Core/Input/Keyboard.hpp"
+#include "Engine/Core/Input/Mouse.hpp"
 
 namespace IzEngine
 {
@@ -129,5 +131,23 @@ namespace IzEngine
 			else if (input.OS >= 0 && input.OS < static_cast<int>(KeyboardOSToID.size()))
 				KeyboardOSToID[input.OS] = input.ID;
 		}
+	}
+
+	// A WM_INPUT handed to the mouse and the keyboard with a single read of it. A mouse or keyboard report always fits,
+	// a larger one fails the read.
+	void Input::ProcessRaw(uint64_t state)
+	{
+		Mouse::LastDelta = {};
+
+		RAWINPUT raw = { 0 };
+		UINT size = sizeof(raw);
+		const UINT read = GetRawInputData(reinterpret_cast<HRAWINPUT>(state), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER));
+		if (read == 0 || read == static_cast<UINT>(-1))
+			return;
+
+		if (raw.header.dwType == RIM_TYPEMOUSE)
+			Mouse::ProcessRaw(&raw);
+		else if (raw.header.dwType == RIM_TYPEKEYBOARD)
+			Keyboard::ProcessRaw(&raw);
 	}
 }

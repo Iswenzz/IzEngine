@@ -184,6 +184,7 @@ namespace IzEngine
 
 		static void Initialize();
 		static void Reset();
+		static void ProcessRaw(uint64_t state);
 
 		static bool IsUp(InputEnum input);
 		static bool IsDown(InputEnum input);

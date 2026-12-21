@@ -39,21 +39,28 @@ namespace IzEngine
 				return;
 			if (GetRawInputData(hRaw, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != size)
 				return;
-			if (raw.header.dwType != RIM_TYPEKEYBOARD)
-				return;
-
-			USHORT vk = raw.data.keyboard.VKey;
-			USHORT scancode = raw.data.keyboard.MakeCode;
-			USHORT flags = raw.data.keyboard.Flags;
-
-			if (vk == VK_SHIFT)
-				vk = (MapVirtualKey(scancode, MAPVK_VSC_TO_VK_EX) == VK_RSHIFT) ? VK_RSHIFT : VK_SHIFT;
-			else if (vk == VK_CONTROL)
-				vk = (flags & RI_KEY_E0) ? VK_RCONTROL : VK_CONTROL;
-			else if (vk == VK_MENU)
-				vk = (flags & RI_KEY_E0) ? VK_RMENU : VK_MENU;
-
-			Input::SetState(Input::MapKey(vk), (flags & RI_KEY_BREAK) ? INPUT_UP : INPUT_DOWN);
+			ProcessRaw(&raw);
 		}
+	}
+
+	// A raw input report already read, of any device.
+	void Keyboard::ProcessRaw(const void* input)
+	{
+		const RAWINPUT& raw = *static_cast<const RAWINPUT*>(input);
+		if (raw.header.dwType != RIM_TYPEKEYBOARD)
+			return;
+
+		USHORT vk = raw.data.keyboard.VKey;
+		USHORT scancode = raw.data.keyboard.MakeCode;
+		USHORT flags = raw.data.keyboard.Flags;
+
+		if (vk == VK_SHIFT)
+			vk = (MapVirtualKey(scancode, MAPVK_VSC_TO_VK_EX) == VK_RSHIFT) ? VK_RSHIFT : VK_SHIFT;
+		else if (vk == VK_CONTROL)
+			vk = (flags & RI_KEY_E0) ? VK_RCONTROL : VK_CONTROL;
+		else if (vk == VK_MENU)
+			vk = (flags & RI_KEY_E0) ? VK_RMENU : VK_MENU;
+
+		Input::SetState(Input::MapKey(vk), (flags & RI_KEY_BREAK) ? INPUT_UP : INPUT_DOWN);
 	}
 }
