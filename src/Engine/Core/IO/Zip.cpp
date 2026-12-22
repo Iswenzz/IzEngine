@@ -29,9 +29,16 @@ namespace IzEngine
 	// Streamed rather than read whole, so a large entry never needs one contiguous allocation in a
 	// 32-bit process. Any entry that fails fails the extraction: a caller installing the result would
 	// otherwise copy a partial set of files over a working one.
+	// The library takes its paths as UTF-8, which path::string() is not.
+	static std::string Utf8(const std::filesystem::path& path)
+	{
+		const auto text = path.u8string();
+		return { text.begin(), text.end() };
+	}
+
 	bool Zip::Extract(const std::filesystem::path& zipPath, const std::filesystem::path& destDir)
 	{
-		ZipArchive archive(zipPath.string());
+		ZipArchive archive(Utf8(zipPath));
 		if (!archive.open(ZipArchive::ReadOnly))
 			return false;
 
@@ -65,7 +72,7 @@ namespace IzEngine
 	// here has to be trusted: a caller may delete the sources on success.
 	bool Zip::Compress(const std::filesystem::path& sourceDir, const std::filesystem::path& zipPath)
 	{
-		ZipArchive archive(zipPath.string());
+		ZipArchive archive(Utf8(zipPath));
 		if (!archive.open(ZipArchive::New))
 			return false;
 
@@ -80,7 +87,7 @@ namespace IzEngine
 
 			// Zip entry names always use forward slashes.
 			const std::string key = std::filesystem::relative(it->path(), sourceDir).generic_string();
-			ok &= archive.addFile(key, it->path().string());
+			ok &= archive.addFile(key, Utf8(it->path()));
 		}
 		if (ec || !ok)
 		{
@@ -93,7 +100,7 @@ namespace IzEngine
 
 	bool Zip::Add(const std::filesystem::path& zipPath, const File& file)
 	{
-		ZipArchive archive(zipPath.string());
+		ZipArchive archive(Utf8(zipPath));
 		if (!archive.open(ZipArchive::Write))
 			return false;
 
@@ -107,7 +114,7 @@ namespace IzEngine
 
 	bool Zip::Remove(const std::filesystem::path& zipPath, const std::string& entryPath)
 	{
-		ZipArchive archive(zipPath.string());
+		ZipArchive archive(Utf8(zipPath));
 		if (!archive.open(ZipArchive::Write))
 			return false;
 
@@ -127,7 +134,7 @@ namespace IzEngine
 
 	bool Zip::Contains(const std::filesystem::path& zipPath, const std::string& entryPath)
 	{
-		ZipArchive archive(zipPath.string());
+		ZipArchive archive(Utf8(zipPath));
 		if (!archive.open(ZipArchive::ReadOnly))
 			return false;
 
@@ -139,7 +146,7 @@ namespace IzEngine
 	File Zip::Read(const std::filesystem::path& zipPath, const std::string& entryPath)
 	{
 		File file;
-		ZipArchive archive(zipPath.string());
+		ZipArchive archive(Utf8(zipPath));
 		if (!archive.open(ZipArchive::ReadOnly))
 			return file;
 

@@ -47,8 +47,19 @@ namespace IzEngine
 	{
 		IZ_ASSERT(Environment::Initialized, "Environment not initialized.");
 
-		std::ofstream file(Path(Directory::Configs) / filename);
-		file << json.dump(4);
+		const auto path = Path(Directory::Configs) / filename;
+		const auto pending = Path(Directory::Configs) / (filename + ".tmp");
+
+		// Written aside first, so a crash or a full disk halfway through leaves the last good file.
+		std::ofstream file(pending);
+		file << json.dump(4, ' ', false, nlohmann::json::error_handler_t::replace);
+		file.close();
+
+		std::error_code ec;
+		if (file)
+			std::filesystem::rename(pending, path, ec);
+		if (!file || ec)
+			Log::WriteLine(Channel::Error, "Could not save the config file: {}", filename);
 	}
 
 	const std::filesystem::path& Environment::Path(Directory directory)
