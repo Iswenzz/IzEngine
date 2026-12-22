@@ -126,6 +126,9 @@ namespace IzEngine
 		const WPARAM wParam = arg1;
 		const LPARAM lParam = arg2;
 
+		if (msg == WM_KILLFOCUS)
+			Input::Release();
+
 		// The menu key belongs to the overlay, so its own key messages go no further. Only those:
 		// dropping every message of the frame the key goes down also drops the releases ImGui needs,
 		// and a modifier it never sees released stays down for good, which leaves the menu unable to
@@ -143,8 +146,11 @@ namespace IzEngine
 
 		if (!UI::Open)
 			return false;
-		if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
-			return true;
+		{
+			std::scoped_lock lock(UI::InputMutex);
+			if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
+				return true;
+		}
 
 		// Alt and F10 send DefWindowProc into the system menu loop, and that loop swallows every
 		// keystroke until another Alt, an Escape or a click dismisses it. There is no menu bar to

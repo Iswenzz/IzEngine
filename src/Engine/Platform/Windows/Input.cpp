@@ -75,6 +75,7 @@ namespace IzEngine
 		add(Key_KeypadMultiply, VK_MULTIPLY, "Keypad Multiply");
 		add(Key_KeypadSubtract, VK_SUBTRACT, "Keypad Subtract");
 		add(Key_KeypadAdd, VK_ADD, "Keypad Add");
+		add(Key_KeypadEnter, VK_RETURN, "Keypad Enter");
 		add(Key_Shift, VK_SHIFT, "Shift");
 		add(Key_Ctrl, VK_CONTROL, "Ctrl");
 		add(Key_Alt, VK_MENU, "Alt");
@@ -143,7 +144,8 @@ namespace IzEngine
 
 			if (input.ID >= Button_Left)
 				MouseOSToID[input.OS] = input.ID;
-			else if (input.OS >= 0 && input.OS < static_cast<int>(KeyboardOSToID.size()))
+			// Both Enter keys share a code, which stands for the main one; raw input tells them apart.
+			else if (input.OS >= 0 && input.OS < static_cast<int>(KeyboardOSToID.size()) && !KeyboardOSToID[input.OS])
 				KeyboardOSToID[input.OS] = input.ID;
 		}
 	}

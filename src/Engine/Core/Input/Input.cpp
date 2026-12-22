@@ -16,6 +16,14 @@ namespace IzEngine
 		Keyboard::Char = 0;
 	}
 
+	// Raw input stops with the focus, so the release of anything held at that moment never comes.
+	void Input::Release()
+	{
+		for (auto& input : Inputs)
+			if (input.State == INPUT_DOWN)
+				input.State = INPUT_UP;
+	}
+
 	const InputInfo* Input::Find(InputEnum input)
 	{
 		if (input <= Input_None || input >= Input_Count)

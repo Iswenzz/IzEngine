@@ -61,6 +61,7 @@ namespace IzEngine
 		else if (vk == VK_MENU)
 			vk = (flags & RI_KEY_E0) ? VK_RMENU : VK_MENU;
 
-		Input::SetState(Input::MapKey(vk), (flags & RI_KEY_BREAK) ? INPUT_UP : INPUT_DOWN);
+		const bool keypadEnter = vk == VK_RETURN && (flags & RI_KEY_E0);
+		Input::SetState(keypadEnter ? Key_KeypadEnter : Input::MapKey(vk), (flags & RI_KEY_BREAK) ? INPUT_UP : INPUT_DOWN);
 	}
 }

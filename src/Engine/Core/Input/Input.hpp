@@ -184,6 +184,7 @@ namespace IzEngine
 
 		static void Initialize();
 		static void Reset();
+		static void Release();
 		static void ProcessRaw(uint64_t state);
 		static uint32_t ProcessPending();
 
