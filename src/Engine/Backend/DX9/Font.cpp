@@ -3,6 +3,8 @@
 
 #include "Engine/Core/System/AssetManager.hpp"
 
+#include <unordered_set>
+
 namespace IzEngine
 {
 	Ref<Font> DX9Font::Create(const FontSpecification& spec)
@@ -15,7 +17,9 @@ namespace IzEngine
 		if (AssetManager::Exists(id))
 			return AssetManager::Get<Font>(id);
 
-		if (spec.Source.IsValid())
+		// Windows keeps a memory font until the process ends, and adds another copy every time it is given one.
+		static std::unordered_set<std::string> installed;
+		if (spec.Source.IsValid() && installed.insert(name).second)
 		{
 			DWORD count = 0;
 			AddFontMemResourceEx(const_cast<uint8_t*>(spec.Source.Data.data()), spec.Source.Data.size(), nullptr,

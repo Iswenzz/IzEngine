@@ -32,6 +32,7 @@ namespace IzEngine
 		if (!font)
 		{
 			Log::WriteLine(Channel::Error, "Default font not found.");
+			System::Alert(APPLICATION_NAME, "Its default font is missing. Please reinstall it.");
 			exit(-1);
 		}
 		return font;

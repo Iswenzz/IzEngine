@@ -32,6 +32,7 @@ namespace IzEngine
 		if (!texture)
 		{
 			Log::WriteLine(Channel::Error, "Default texture not found.");
+			System::Alert(APPLICATION_NAME, "Its default texture is missing. Please reinstall it.");
 			exit(-1);
 		}
 		return texture;
