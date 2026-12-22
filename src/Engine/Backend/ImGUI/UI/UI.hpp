@@ -17,6 +17,10 @@ namespace IzEngine
 		static inline Bind KeyOpen;
 		static inline bool MenuKeyEnabled = true;
 
+		// ImGui's input queue: filled by the thread of the window, read by the one that renders. Recursive, since
+		// ImGui's handler can send the window another message.
+		static inline std::recursive_mutex InputMutex;
+
 		static inline Frame* Modal = nullptr;
 		static inline bool Active = false;
 		static inline bool Open = false;
@@ -30,6 +34,7 @@ namespace IzEngine
 		static void Initialize();
 		static void UpdateContext();
 		static void Setup();
+		static void Save();
 		static void Shutdown();
 
 		static double Time();

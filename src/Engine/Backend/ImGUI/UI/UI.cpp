@@ -145,18 +145,23 @@ namespace IzEngine
 		ImGui::MarkConfig.userData = nullptr;
 	}
 
+	void UI::Save()
+	{
+		for (const auto& [_, frame] : Frames)
+			frame->Serialize(Serialized[frame->Name]);
+
+		Serialized["KeyOpen"] = KeyOpen;
+		if (PersistLayout)
+			Environment::Save(Serialized, "ui.json");
+	}
+
 	void UI::Shutdown()
 	{
 		IZ_ASSERT(Active, "UI already shutdown.");
 
+		Save();
 		for (const auto& [_, frame] : Frames)
-		{
-			frame->Serialize(Serialized[frame->Name]);
 			frame->Release();
-		}
-		Serialized["KeyOpen"] = KeyOpen;
-		if (PersistLayout)
-			Environment::Save(Serialized, "ui.json");
 		Frames.clear();
 
 		UpdateContext();
@@ -164,6 +169,9 @@ namespace IzEngine
 		ImPlot::DestroyContext(PlotContext);
 		Context = nullptr;
 		PlotContext = nullptr;
+
+		// Their times are on the clock of the context that just went.
+		Notifications::Clear();
 
 		Modal = nullptr;
 		Open = false;
@@ -197,7 +205,10 @@ namespace IzEngine
 
 	void UI::Begin()
 	{
-		ImGui::NewFrame();
+		{
+			std::scoped_lock lock(InputMutex);
+			ImGui::NewFrame();
+		}
 		ImGui::ComputeRainbow();
 		Notifications::Render();
 
