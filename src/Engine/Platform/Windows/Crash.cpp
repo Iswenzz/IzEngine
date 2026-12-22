@@ -241,16 +241,15 @@ namespace IzEngine
 			if (entry.path().extension() != ".envelope")
 				continue;
 
-			if (HasMinidump(entry.path()))
-			{
-				if (std::filesystem::exists(reporter, ec))
-					Report(reporter, entry.path());
-				continue;
-			}
-
+			// A damaged one too, which the reporter can do nothing with and would be offered forever.
 			const auto written = entry.last_write_time(ec);
 			if (!ec && now - written > std::chrono::days(RetentionDays))
+			{
 				std::filesystem::remove(entry.path(), ec);
+				continue;
+			}
+			if (HasMinidump(entry.path()) && std::filesystem::exists(reporter, ec))
+				Report(reporter, entry.path());
 		}
 	}
 
