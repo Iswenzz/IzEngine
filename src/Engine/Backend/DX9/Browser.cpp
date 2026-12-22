@@ -14,8 +14,13 @@ namespace IzEngine
 		if (!Renderer::Active || !Instance || !buffer || dirtyRects.empty() || Browser::Paused)
 			return;
 
-		std::scoped_lock lock(Instance->TextureMutex);
-
+		// Never waited for: whoever holds it may be waiting for this thread to close the browser.
+		std::unique_lock lock(Instance->TextureMutex, std::try_to_lock);
+		if (!lock)
+		{
+			Instance->Repaint = true;
+			return;
+		}
 		if (!Renderer::Active || Browser::Paused)
 			return;
 

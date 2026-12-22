@@ -35,6 +35,7 @@ namespace IzEngine
 		CefRefPtr<BrowserClient> Client;
 		Ref<Texture> Texture;
 		std::mutex TextureMutex;
+		std::atomic<bool> Repaint = false;
 		Ref<BrowserFrame> Window = CreateRef<BrowserFrame>();
 		vec2 FrameSize = { 1920.0f, 1080.0f };
 		bool Open = false;

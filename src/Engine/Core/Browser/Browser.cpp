@@ -306,7 +306,11 @@ namespace IzEngine
 					.Level = 1,
 					.Usage = TextureUsage::Dynamic,
 					.Pool = TexturePool::Default });
+				instance->Repaint = true;
 			}
+			// CEF only paints what changes, so a paint that was dropped has to be asked for again.
+			if (instance && instance->Browser && instance->Repaint.exchange(false))
+				instance->Browser->GetHost()->Invalidate(PET_VIEW);
 			Frame(instance);
 		}
 	}
