@@ -109,6 +109,8 @@ public:                                                                         
 	virtual void Serialize(nlohmann::json& nlohmann_json_j) const                  \
 	{                                                                              \
 		const Type& nlohmann_json_t = *this;                                       \
+		if (!nlohmann_json_j.is_object())                                          \
+			nlohmann_json_j = nlohmann::json::object();                            \
 		NLOHMANN_JSON_EXPAND(NLOHMANN_JSON_PASTE(NLOHMANN_JSON_TO, __VA_ARGS__))   \
 	}                                                                              \
 	virtual void Deserialize(const nlohmann::json& nlohmann_json_j)                \

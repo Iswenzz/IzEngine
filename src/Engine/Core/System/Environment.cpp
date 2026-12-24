@@ -36,7 +36,7 @@ namespace IzEngine
 		if (file.is_open() && file.peek() != std::ifstream::traits_type::eof())
 		{
 			nlohmann::json parsed = nlohmann::json::parse(file, nullptr, false);
-			if (parsed.is_discarded())
+			if (!parsed.is_object())
 				Log::WriteLine(Channel::Warning, "Invalid config file, using defaults: {}", filename);
 			else
 				json = std::move(parsed);
