@@ -69,4 +69,16 @@ namespace IzEngine
 		}
 		return text;
 	}
+
+	// What the zip library takes paths in, which path::string() is not: that is the system's code page.
+	std::string StringUtils::ToUtf8(const std::filesystem::path& path)
+	{
+		const auto text = path.u8string();
+		return { text.begin(), text.end() };
+	}
+
+	std::filesystem::path StringUtils::FromUtf8(const std::string& path)
+	{
+		return std::u8string(path.begin(), path.end());
+	}
 }

@@ -3,6 +3,7 @@
 
 namespace IzEngine
 {
+	// Both paths are UTF-8.
 	struct FileInfo
 	{
 		std::string ArchivePath;
@@ -11,7 +12,7 @@ namespace IzEngine
 
 	struct IndexDescriptor
 	{
-		std::string Directory;
+		std::filesystem::path Directory;
 		std::string ArchiveExtension;
 		std::vector<std::string> Patterns;
 	};

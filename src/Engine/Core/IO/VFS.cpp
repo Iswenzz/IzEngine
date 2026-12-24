@@ -18,20 +18,19 @@ namespace IzEngine
 			const auto& path = entry.path();
 			const bool isArchive = !desc.ArchiveExtension.empty() && path.extension() == desc.ArchiveExtension;
 
-			auto relativeDir = std::filesystem::relative(path.parent_path(), desc.Directory);
-			if (relativeDir == ".")
-				relativeDir.clear();
+			const std::string source = StringUtils::NormalizePath(StringUtils::ToUtf8(path));
+
+			const auto relativeDir = std::filesystem::relative(path.parent_path(), desc.Directory);
+			const std::string prefix = relativeDir == "." ? "" : StringUtils::ToUtf8(relativeDir) + "/";
 
 			if (!desc.Patterns.empty()
 				&& !std::ranges::any_of(desc.Patterns, [&](const auto& p)
-					{ return StringUtils::NormalizePath(path.string()).contains(StringUtils::NormalizePath(p)); }))
+					{ return source.contains(StringUtils::NormalizePath(p)); }))
 				continue;
 
 			if (isArchive)
 			{
-				const std::string archivePath = StringUtils::NormalizePath(path.string());
-
-				ZipArchive archive(archivePath);
+				ZipArchive archive(source);
 				if (!archive.open(ZipArchive::ReadOnly))
 					continue;
 
@@ -40,16 +39,16 @@ namespace IzEngine
 					if (zipEntry.isDirectory())
 						continue;
 
-					std::string key = StringUtils::NormalizePath((relativeDir / zipEntry.getName()).string());
-					FileInfo value{ archivePath, zipEntry.getName() };
+					std::string key = StringUtils::NormalizePath(prefix + zipEntry.getName());
+					FileInfo value{ source, zipEntry.getName() };
 
 					Tree.emplace(std::move(key), std::move(value));
 				}
 				archive.close();
 				continue;
 			}
-			std::string key = StringUtils::NormalizePath((relativeDir / path.filename()).string());
-			FileInfo value{ "", StringUtils::NormalizePath(path.string()) };
+			std::string key = StringUtils::NormalizePath(prefix + StringUtils::ToUtf8(path.filename()));
+			FileInfo value{ "", source };
 			Tree.emplace(std::move(key), std::move(value));
 		}
 	}
@@ -67,7 +66,7 @@ namespace IzEngine
 
 		if (info.ArchivePath.empty())
 		{
-			std::ifstream stream(info.SourcePath, std::ios::binary);
+			std::ifstream stream(StringUtils::FromUtf8(info.SourcePath), std::ios::binary);
 			if (!stream)
 				return file;
 
