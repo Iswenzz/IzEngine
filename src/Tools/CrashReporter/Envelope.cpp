@@ -41,12 +41,13 @@ namespace IzEngine
 
 			if (item.Headers.contains("length") && item.Headers["length"].is_number_unsigned())
 			{
-				const size_t length = item.Headers["length"].get<size_t>();
-				if (pos + length > data.size())
+				// Compared as it was written: cut to 32 bits, or added to the position, it could pass and lead back.
+				const uint64_t length = item.Headers["length"].get<uint64_t>();
+				if (length > data.size() - pos)
 					return false;
 
-				item.Payload = data.substr(pos, length);
-				pos += length;
+				item.Payload = data.substr(pos, static_cast<size_t>(length));
+				pos += static_cast<size_t>(length);
 			}
 			else
 			{
@@ -79,13 +80,20 @@ namespace IzEngine
 	{
 		for (auto& item : Items)
 		{
-			if (item.Headers.value("type", "") != type)
+			if (Text(item.Headers, "type") != type)
 				continue;
-			if (!attachmentType.empty() && item.Headers.value("attachment_type", "") != attachmentType)
+			if (!attachmentType.empty() && Text(item.Headers, "attachment_type") != attachmentType)
 				continue;
 			return &item;
 		}
 		return nullptr;
+	}
+
+	// Empty for a value that is missing or not text, where json::value() throws.
+	std::string Envelope::Text(const nlohmann::json& json, const char* key)
+	{
+		const auto value = json.find(key);
+		return value != json.end() && value->is_string() ? value->get<std::string>() : std::string();
 	}
 
 	// scheme://publickey[:secret]@host[:port]/[path/]projectid

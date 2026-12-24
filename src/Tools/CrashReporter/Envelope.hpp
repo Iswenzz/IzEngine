@@ -33,6 +33,7 @@ namespace IzEngine
 		std::string Serialize() const;
 		EnvelopeItem* Find(const std::string& type, const std::string& attachmentType = "");
 
+		static std::string Text(const nlohmann::json& json, const char* key);
 		static DSN ParseDSN(const std::string& text);
 		static std::string EnvelopeURL(const DSN& dsn);
 		static std::string AuthHeader(const DSN& dsn, const std::string& client);

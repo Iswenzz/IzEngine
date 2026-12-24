@@ -164,8 +164,8 @@ namespace IzEngine
 		if (!dump)
 			return false;
 
-		report.EventId = report.Data.Headers.value("event_id", "");
-		report.Endpoint = Envelope::ParseDSN(report.Data.Headers.value("dsn", ""));
+		report.EventId = Envelope::Text(report.Data.Headers, "event_id");
+		report.Endpoint = Envelope::ParseDSN(Envelope::Text(report.Data.Headers, "dsn"));
 
 		nlohmann::json event;
 		if (const EnvelopeItem* item = report.Data.Find("event"))
@@ -174,7 +174,7 @@ namespace IzEngine
 			event = nlohmann::json::object();
 
 		// Release is "<app>@<version>", the form sentry gives it.
-		const std::string release = event.value("release", "");
+		const std::string release = Envelope::Text(event, "release");
 		const size_t at = release.find('@');
 
 		report.Application = release.substr(0, at);
@@ -184,7 +184,7 @@ namespace IzEngine
 			report.Application = "The application";
 
 		// The envelope lives in <reports>/<database>/external; the copy goes to <reports>.
-		std::string name = std::filesystem::path(dump->Headers.value("filename", "")).stem().string();
+		std::string name = std::filesystem::path(Envelope::Text(dump->Headers, "filename")).stem().string();
 		if (name.empty())
 			name = report.EventId.empty() ? "crash" : report.EventId;
 
@@ -284,7 +284,7 @@ namespace IzEngine
 		if (report.Fields.size() == known && event.contains("contexts") && event["contexts"].contains("os"))
 		{
 			const nlohmann::json& os = event["contexts"]["os"];
-			line("System", os.value("name", "") + " " + os.value("version", ""));
+			line("System", Envelope::Text(os, "name") + " " + Envelope::Text(os, "version"));
 		}
 		line("Report", report.EventId);
 		line("Dump", report.DumpPath.string());
