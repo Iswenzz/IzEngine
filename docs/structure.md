@@ -1,0 +1,61 @@
+# Structure
+
+```
+src/
+    Engine/
+        Assets/              pictures, DDS, simple shapes, the library of a scene
+        Backend/
+            DX9/  DX11/      one graphics API each, behind Renderer/Device
+            ImGUI/           the interface: windows, controls, themes, notifications
+            OpenXR/          headsets
+        Core/                window, files, input, memory, network, jobs, math, log
+        MCP/                 a server for an AI: its protocol, its tools and who may connect
+        Platform/Windows/    everything that calls Windows
+        Plugins/             the plugin interface and its manager
+        Renderer/
+            Device/          the graphics card behind one interface
+            Camera/          the camera and what moves it
+            Drawing/         Draw2D, Font, Text, HUD, Textures
+            Scene/           the 3D renderer
+            Renderer.cpp     the frames of a program
+        Scene/               entities, components, scene files, undo
+    Editor/                  the Editor, its scripts and its tools for an AI
+    Plugins/                 GLTF, and any plugin cloned beside it
+    Examples/                one program for each graphics API
+    Tools/                   the crash reporter and the browser's own process
+resources/shaders/           one set of shaders for every API
+```
+
+## The renderer in layers
+
+A program stops at the layer it needs.
+
+| Layer | What it gives | Needs |
+| --- | --- | --- |
+| `Renderer/Device` | Textures, buffers, programs, targets, drawing | An API |
+| `Renderer/Camera` | Where a picture is taken from | Nothing |
+| `Renderer/Drawing` | Shapes, pictures, text and HUD elements | A device |
+| `Renderer/Scene` | A whole lit 3D scene | A device and `BUILD_SCENE` |
+| `Renderer/Renderer` | Frames in the window: 2D first, ImGui over it | A device |
+
+## Who may know what
+
+- Only `Backend/DX9` and `Backend/DX11` include a DirectX header. Everything else asks `RHI::Device`.
+- Only `Platform/Windows` and the backends call Windows. Its functions implement classes that `Core` declares.
+- The 2D drawing knows neither ImGui nor scenes, so it works in a tool as well as over a game.
+- The window knows neither the renderer nor the interface. The interface listens to its messages.
+- What two programs need is a part of the engine: the Editor has no window, dialog, theme or control of its own.
+- The engine never names a plugin.
+- Nothing in `Engine` includes a file of `Editor`.
+
+## Adding a graphics API
+
+Write one class that fills in [`RHI::Device`](../src/Engine/Renderer/Device/Device.hpp) in a new `Backend` folder, and
+return it from [`Device::Create`](../src/Engine/Renderer/Device/Device.cpp). The shaders are HLSL and are compiled when
+the program runs, so an API that takes something else needs a translation step. The 2D and the 3D drawing follow by
+themselves. ImGui's own drawing needs a `Painter`.
+
+## Adding a system
+
+Windows is the only one so far. Another one needs its own folder beside `Platform/Windows` with the same functions, and
+a graphics API that runs there.
