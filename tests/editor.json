@@ -1,0 +1,8 @@
+{
+	// What each test with a file of its own opens, edits, saves, opens again and exports.
+	"scenes": [
+		{ "name": "lamps", "path": "scenes/lamps.glb", "reload": { "plugin": "GLTF", "times": 20 } },
+		{ "name": "moving", "path": "scenes/moving.glb" }
+	],
+	"debug": true
+}
