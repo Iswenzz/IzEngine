@@ -1,7 +1,7 @@
 #pragma once
 #include "Engine/Backend/ImGUI/Components/Frame.hpp"
 #include "Engine/Core/Common.hpp"
-#include "Engine/Renderer/Base/Texture.hpp"
+#include "Engine/Renderer/Device/Device.hpp"
 
 #include <cef_app.h>
 #include <cef_browser.h>
@@ -33,9 +33,13 @@ namespace IzEngine
 		std::string URL;
 		CefRefPtr<CefBrowser> Browser;
 		CefRefPtr<BrowserClient> Client;
-		Ref<Texture> Texture;
-		std::mutex TextureMutex;
-		std::atomic<bool> Repaint = false;
+		Ref<RHI::Texture> Texture;
+		// Written by CEF's thread.
+		std::mutex PixelsMutex;
+		std::vector<uint32_t> Pixels;
+		uint32_t PageWidth = 0;
+		int DirtyFrom = 0;
+		int DirtyTo = 0;
 		Ref<BrowserFrame> Window = CreateRef<BrowserFrame>();
 		vec2 FrameSize = { 1920.0f, 1080.0f };
 		bool Open = false;
@@ -94,12 +98,6 @@ namespace IzEngine
 		IMPLEMENT_REFCOUNTING(BrowserClient);
 	};
 
-	struct BrowserLock
-	{
-		Ref<BrowserInstance> Instance;
-		std::unique_lock<std::mutex> Lock;
-	};
-
 	class API Browser
 	{
 	public:
@@ -107,7 +105,6 @@ namespace IzEngine
 		static inline std::vector<Ref<BrowserInstance>> Instances;
 		static inline bool Multithreaded = false;
 		static inline bool Active = false;
-		static inline std::atomic<bool> Paused = false;
 
 		static void Initialize(bool multithreaded);
 		static void Shutdown();
@@ -122,13 +119,9 @@ namespace IzEngine
 		static void Frame(const Ref<BrowserInstance>& instance);
 		static void Frame();
 
-		static void Lock();
-		static void Unlock();
-
 		static void SetURL(const Ref<BrowserInstance>& instance, const std::string& url);
 
 	private:
-		static inline std::vector<BrowserLock> TextureLocks;
-		static inline int LockDepth = 0;
+		static void Upload(const Ref<BrowserInstance>& instance);
 	};
 }

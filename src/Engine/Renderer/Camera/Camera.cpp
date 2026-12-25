@@ -2,162 +2,70 @@
 
 namespace IzEngine
 {
-	Camera Camera::CreateOrthographic(float width, float height, float nearClip, float farClip)
+	vec3 Camera::Forward() const
 	{
-		Camera camera;
-		camera.SetOrthographic(width, height, nearClip, farClip);
-		return camera;
+		return Rotation * vec3(0.0f, 0.0f, -1.0f);
 	}
 
-	Camera Camera::CreatePerspective(float fov, float aspectRatio, float nearClip, float farClip)
+	vec3 Camera::Up() const
 	{
-		Camera camera;
-		camera.SetPerspective(fov, aspectRatio, nearClip, farClip);
-		return camera;
+		return Rotation * vec3(0.0f, 1.0f, 0.0f);
 	}
 
-	void Camera::SetOrthographic(float width, float height, float nearClip, float farClip)
+	vec3 Camera::Right() const
 	{
-		Mode = CameraMode::Orthographic;
-		Width = width;
-		Height = height;
-		NearClip = nearClip;
-		FarClip = farClip;
-
-		RecalculateProjection();
-		RecalculateViewProjection();
+		return Rotation * vec3(1.0f, 0.0f, 0.0f);
 	}
 
-	void Camera::SetPerspective(float fov, float aspectRatio, float nearClip, float farClip)
+	void Camera::LookAt(const vec3& target, const vec3& up)
 	{
-		Mode = CameraMode::Perspective;
-		FOV = fov;
-		AspectRatio = aspectRatio;
-		NearClip = nearClip;
-		FarClip = farClip;
-
-		RecalculateProjection();
-		RecalculateViewProjection();
-	}
-
-	void Camera::SetPosition(const vec3& position)
-	{
-		Position = position;
-		RecalculateView();
-		RecalculateViewProjection();
-	}
-
-	void Camera::SetRotation(const vec3& rotation)
-	{
-		Rotation = rotation;
-		RecalculateView();
-		RecalculateViewProjection();
-	}
-
-	void Camera::Resize(float width, float height)
-	{
-		if (width <= 0 || height <= 0)
+		const vec3 away = Position - target;
+		if (glm::dot(away, away) == 0.0f)
 			return;
 
-		Width = width;
-		Height = height;
-		AspectRatio = width / height;
+		const vec3 back = glm::normalize(away);
+		vec3 right = glm::cross(up, back);
 
-		RecalculateProjection();
-		RecalculateViewProjection();
+		if (glm::dot(right, right) < 1e-8f)
+			right = glm::cross(std::abs(back.z) < 0.9f ? vec3(0.0f, 0.0f, 1.0f) : vec3(0.0f, 1.0f, 0.0f), back);
+
+		right = glm::normalize(right);
+		Rotation = glm::normalize(glm::quat_cast(mat3(right, glm::cross(back, right), back)));
 	}
 
-	void Camera::RecalculateProjection()
+	mat4 Camera::View() const
 	{
+		const mat3 turn = glm::transpose(glm::mat3_cast(Rotation));
+		mat4 view = mat4(turn);
+
+		view[3] = vec4(turn * -Position, 1.0f);
+		return view;
+	}
+
+	// Depth runs from one at the near plane to zero at the far one, which keeps it exact far away.
+	mat4 Camera::Projection(float aspect) const
+	{
+		mat4 projection(0.0f);
 		if (Mode == CameraMode::Orthographic)
 		{
-			Projection = glm::ortho(0.0f, Width, Height, 0.0f, NearClip, FarClip);
+			projection[0][0] = 2.0f / (Height * aspect);
+			projection[1][1] = 2.0f / Height;
+			projection[2][2] = 1.0f / (Far - Near);
+			projection[3][2] = Far / (Far - Near);
+			projection[3][3] = 1.0f;
+			return projection;
 		}
-		else
-		{
-			Projection = glm::perspective(glm::radians(FOV), AspectRatio, NearClip, FarClip);
-		}
+		const float scale = 1.0f / std::tan(glm::radians(FieldOfView) * 0.5f);
+		projection[0][0] = scale / aspect;
+		projection[1][1] = scale;
+		projection[2][2] = Near / (Far - Near);
+		projection[2][3] = -1.0f;
+		projection[3][2] = Far * Near / (Far - Near);
+		return projection;
 	}
 
-	void Camera::RecalculateView()
+	mat4 Camera::ViewProjection(float aspect) const
 	{
-		mat4 transform = glm::translate(mat4(1.0f), Position)
-			* glm::rotate(mat4(1.0f), glm::radians(Rotation.x), vec3(1.0f, 0.0f, 0.0f))
-			* glm::rotate(mat4(1.0f), glm::radians(Rotation.y), vec3(0.0f, 1.0f, 0.0f))
-			* glm::rotate(mat4(1.0f), glm::radians(Rotation.z), vec3(0.0f, 0.0f, 1.0f));
-
-		View = glm::inverse(transform);
-	}
-
-	void Camera::RecalculateViewProjection()
-	{
-		ViewProjection = Projection * View;
-	}
-
-	const mat4& Camera::GetProjection() const
-	{
-		return Projection;
-	}
-
-	const mat4& Camera::GetView() const
-	{
-		return View;
-	}
-
-	const mat4& Camera::GetViewProjection() const
-	{
-		return ViewProjection;
-	}
-
-	const vec3& Camera::GetPosition() const
-	{
-		return Position;
-	}
-
-	const vec3& Camera::GetRotation() const
-	{
-		return Rotation;
-	}
-
-	CameraMode Camera::GetMode() const
-	{
-		return Mode;
-	}
-
-	float Camera::GetFOV() const
-	{
-		return FOV;
-	}
-
-	float Camera::GetAspectRatio() const
-	{
-		return AspectRatio;
-	}
-
-	float Camera::GetNearClip() const
-	{
-		return NearClip;
-	}
-
-	float Camera::GetFarClip() const
-	{
-		return FarClip;
-	}
-
-	vec3 Camera::GetForward() const
-	{
-		return glm::normalize(vec3(glm::cos(glm::radians(Rotation.y)) * glm::cos(glm::radians(Rotation.x)),
-			glm::sin(glm::radians(Rotation.x)),
-			glm::sin(glm::radians(Rotation.y)) * glm::cos(glm::radians(Rotation.x))));
-	}
-
-	vec3 Camera::GetRight() const
-	{
-		return glm::normalize(glm::cross(GetForward(), vec3(0.0f, 1.0f, 0.0f)));
-	}
-
-	vec3 Camera::GetUp() const
-	{
-		return glm::normalize(glm::cross(GetRight(), GetForward()));
+		return Projection(aspect) * View();
 	}
 }

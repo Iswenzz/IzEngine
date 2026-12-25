@@ -1,6 +1,6 @@
 #include "Math.hpp"
 
-#include "Engine/Renderer/UI/VirtualScreen.hpp"
+#include "Engine/Core/Math/Canvas.hpp"
 
 namespace IzEngine
 {
@@ -87,7 +87,6 @@ namespace IzEngine
 			split = !split;
 			std::swap(start, end);
 		}
-
 		return { AngleScreenProjection(start, tanHalfFov), AngleScreenProjection(end, tanHalfFov),
 			static_cast<float>(split) };
 	}

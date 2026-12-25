@@ -1,332 +1,337 @@
 #include "Draw2D.hpp"
 
-#include "Engine/Core/System/AssetManager.hpp"
-#include "Engine/Renderer/Base/Buffer.hpp"
-#include "Engine/Renderer/Base/PipelineState.hpp"
-#include "Engine/Renderer/Base/RenderCommand.hpp"
-#include "Engine/Renderer/Base/VertexArray.hpp"
+#include "Engine/Renderer/Device/Shaders.hpp"
+
+namespace IzEngine::RHI
+{
+	// Written by cmake/EmbedShaders.cmake from resources/shaders/Shared and Drawing.
+	extern const EmbeddedShader EmbeddedDrawingShaders[];
+	extern const size_t EmbeddedDrawingShaderCount;
+}
 
 namespace IzEngine
 {
-	static constexpr uint32_t MaxQuads = 10000;
-	static constexpr uint32_t MaxQuadVertices = MaxQuads * 4;
-	static constexpr uint32_t MaxQuadIndices = MaxQuads * 6;
-	static constexpr uint32_t MaxLines = 5000;
-	static constexpr uint32_t MaxLineVertices = MaxLines * 2;
-	static constexpr uint32_t MaxTextureSlots = 16;
+	static const bool ShadersAdded =
+		RHI::Shaders::Embed(RHI::EmbeddedDrawingShaders, RHI::EmbeddedDrawingShaderCount);
 
-	struct QuadVertex
+	// As many as 16-bit indices reach.
+	constexpr size_t MaxVertices = 65536;
+
+	struct Vertex2D
 	{
 		vec3 Position;
+		vec2 UV;
 		vec4 Color;
-		vec2 TexCoord;
-		float TexIndex;
 	};
 
-	struct LineVertex
+	struct Batch2D
 	{
-		vec3 Position;
-		vec4 Color;
+		Ref<RHI::Texture> Texture;
+		uint32_t First = 0;
+		uint32_t Count = 0;
+		bool Lines = false;
+		int Clip = -1;
 	};
 
 	struct Draw2DData
 	{
-		Ref<PipelineState> Pipeline;
+		RHI::Device* Device = nullptr;
+		Ref<RHI::Program> Program;
+		Ref<RHI::Buffer> VertexBuffer;
+		Ref<RHI::Buffer> QuadIndices;
+		Ref<RHI::Texture> White;
+
 		mat4 ViewProjection = mat4(1.0f);
+		std::vector<Vertex2D> Vertices;
+		std::vector<Batch2D> Batches;
+		std::vector<GlyphQuad> Letters;
+		std::vector<RHI::Rect> Clips;
+		std::vector<int> ClipStack;
 		Draw2DStatistics Stats;
-
-		Ref<VertexArray> QuadVertexArray;
-		Ref<VertexBuffer> QuadVertexBuffer;
-		Ref<Shader> QuadShader;
-
-		uint32_t QuadIndexCount = 0;
-		QuadVertex* QuadVertexBufferBase = nullptr;
-		QuadVertex* QuadVertexBufferPtr = nullptr;
-		vec4 QuadVertexPositions[4] = {};
-
-		Ref<VertexArray> LineVertexArray;
-		Ref<VertexBuffer> LineVertexBuffer;
-		Ref<Shader> LineShader;
-
-		uint32_t LineVertexCount = 0;
-		LineVertex* LineVertexBufferBase = nullptr;
-		LineVertex* LineVertexBufferPtr = nullptr;
-
-		std::array<Ref<Texture>, MaxTextureSlots> TextureSlots;
-		uint32_t TextureSlotIndex = 1;
+		bool Open = false;
 	};
 
 	static Draw2DData Data;
 
-	void Draw2D::Initialize()
+	uint32_t Draw2DStatistics::GetTotalVertexCount() const
 	{
-		Data.Pipeline = PipelineState::Default2D();
-
-		// Quad
-		Data.QuadVertexArray = VertexArray::Create();
-		Data.QuadVertexBuffer = VertexBuffer::Create(MaxQuadVertices * sizeof(QuadVertex));
-		Data.QuadVertexBuffer->SetLayout({ { ShaderDataType::Float3, "POSITION" }, { ShaderDataType::Float4, "COLOR" },
-			{ ShaderDataType::Float2, "TEXCOORD" }, { ShaderDataType::Float, "TEXCOORD" } });
-		Data.QuadVertexArray->AddVertexBuffer(Data.QuadVertexBuffer);
-		Data.QuadVertexBufferBase = new QuadVertex[MaxQuadVertices];
-
-		uint32_t* quadIndices = new uint32_t[MaxQuadIndices];
-		uint32_t offset = 0;
-		for (uint32_t i = 0; i < MaxQuadIndices; i += 6)
-		{
-			quadIndices[i + 0] = offset + 0;
-			quadIndices[i + 1] = offset + 1;
-			quadIndices[i + 2] = offset + 2;
-			quadIndices[i + 3] = offset + 2;
-			quadIndices[i + 4] = offset + 3;
-			quadIndices[i + 5] = offset + 0;
-			offset += 4;
-		}
-		Data.QuadVertexArray->SetIndexBuffer(IndexBuffer::Create(quadIndices, MaxQuadIndices));
-		delete[] quadIndices;
-
-		// Line
-		Data.LineVertexArray = VertexArray::Create();
-		Data.LineVertexBuffer = VertexBuffer::Create(MaxLineVertices * sizeof(LineVertex));
-		Data.LineVertexBuffer->SetLayout(
-			{ { ShaderDataType::Float3, "POSITION" }, { ShaderDataType::Float4, "COLOR" } });
-		Data.LineVertexArray->AddVertexBuffer(Data.LineVertexBuffer);
-		Data.LineVertexBufferBase = new LineVertex[MaxLineVertices];
-
-		// Black texture
-		Data.TextureSlots[0] = AssetManager::Get<Texture>(TEXTURE_WHITE);
-
-		// Unit quad positions — top-left origin
-		Data.QuadVertexPositions[0] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		Data.QuadVertexPositions[1] = { 1.0f, 0.0f, 0.0f, 1.0f };
-		Data.QuadVertexPositions[2] = { 1.0f, 1.0f, 0.0f, 1.0f };
-		Data.QuadVertexPositions[3] = { 0.0f, 1.0f, 0.0f, 1.0f };
-
-		// Shaders
-		Data.QuadShader = AssetManager::Get<Shader>(SHADER_QUAD);
-		Data.LineShader = AssetManager::Get<Shader>(SHADER_LINE);
+		return QuadCount * 4 + LineCount * 2;
 	}
 
+	uint32_t Draw2DStatistics::GetTotalIndexCount() const
+	{
+		return QuadCount * 6;
+	}
+
+	bool Draw2D::Initialize(RHI::Device& device)
+	{
+		Shutdown();
+		Data.Program = device.CreateProgram({ .File = "Draw2D.hlsl",
+			.Vertex = "VS",
+			.Pixel = "PS",
+			.Layout = { { "POSITION", 0, RHI::Format::RGB32F, offsetof(Vertex2D, Position) },
+				{ "TEXCOORD", 0, RHI::Format::RG32F, offsetof(Vertex2D, UV) },
+				{ "COLOR", 0, RHI::Format::RGBA32F, offsetof(Vertex2D, Color) } } });
+		Data.VertexBuffer = device.CreateBuffer(
+			{ .Name = "2D vertices", .Size = MaxVertices * sizeof(Vertex2D), .Stride = sizeof(Vertex2D), .Dynamic = true });
+
+		std::vector<uint16_t> indices;
+		for (uint32_t first = 0; first < MaxVertices; first += 4)
+		{
+			for (const uint32_t corner : { 0, 1, 2, 2, 3, 0 })
+				indices.push_back(static_cast<uint16_t>(first + corner));
+		}
+		Data.QuadIndices = device.CreateBuffer({ .Name = "2D quads",
+												   .Kind = RHI::BufferKind::Index,
+												   .Size = static_cast<uint32_t>(indices.size() * sizeof(uint16_t)),
+												   .Stride = sizeof(uint16_t) },
+			indices.data());
+
+		constexpr uint32_t white = 0xFFFFFFFF;
+		const RHI::TextureData pixel = { &white, 4, 4 };
+
+		Data.White = device.CreateTexture({ .Name = "2D white" }, { &pixel, 1 });
+		if (!Data.Program || !Data.VertexBuffer || !Data.QuadIndices || !Data.White)
+		{
+			Shutdown();
+			return false;
+		}
+		Data.Device = &device;
+		return true;
+	}
+
+	// Runs before the device goes.
 	void Draw2D::Shutdown()
 	{
-		delete[] Data.QuadVertexBufferBase;
-		delete[] Data.LineVertexBufferBase;
-
-		Data.QuadVertexBufferBase = nullptr;
-		Data.LineVertexBufferBase = nullptr;
-
-		Data.QuadVertexBufferPtr = nullptr;
-		Data.LineVertexBufferPtr = nullptr;
-
-		Data.QuadVertexArray = nullptr;
-		Data.QuadVertexBuffer = nullptr;
-		Data.QuadShader = nullptr;
-
-		Data.LineVertexArray = nullptr;
-		Data.LineVertexBuffer = nullptr;
-		Data.LineShader = nullptr;
-
-		for (auto& slot : Data.TextureSlots)
-			slot = nullptr;
-
-		Data.QuadIndexCount = 0;
-		Data.LineVertexCount = 0;
-		Data.TextureSlotIndex = 1;
+		Data = {};
+		Font::Release();
+		Textures::Clear();
 	}
 
-	void Draw2D::Begin(const Camera& camera)
+	RHI::Device* Draw2D::Device()
 	{
-		Data.ViewProjection = camera.GetViewProjection();
-		StartBatch();
+		return Data.Device;
+	}
+
+	// Pixels from the top left corner. Depth is only the order things are drawn in, so none of it is cut off.
+	void Draw2D::Begin(const vec2& size)
+	{
+		Screen.Size = size;
+		mat4 view(1.0f);
+		view[0][0] = 2.0f / std::max(size.x, 1.0f);
+		view[1][1] = -2.0f / std::max(size.y, 1.0f);
+		view[2][2] = 0.0f;
+		view[3] = vec4(-1.0f, 1.0f, 0.0f, 1.0f);
+		Begin(view);
+	}
+
+	void Draw2D::Begin(const Camera& camera, const vec2& size)
+	{
+		Begin(camera.ViewProjection(size.x / std::max(size.y, 1.0f)));
+	}
+
+	void Draw2D::Begin(const mat4& viewProjection)
+	{
+		IZ_ASSERT(!Data.Open, "Draw2D has already begun.");
+		Data.ViewProjection = viewProjection;
+		Data.Open = Data.Device != nullptr;
 	}
 
 	void Draw2D::End()
 	{
+		IZ_ASSERT(Data.ClipStack.empty(), "A clip was never popped.");
+		Data.ClipStack.clear();
 		Flush();
+		Data.Open = false;
 	}
 
-	void Draw2D::StartBatch()
+	void Draw2D::PushClip(const Rect2D& pixels)
 	{
-		Data.QuadIndexCount = 0;
-		Data.QuadVertexBufferPtr = Data.QuadVertexBufferBase;
+		glm::ivec2 start = glm::max(glm::ivec2(glm::round(pixels.Position)), glm::ivec2(0));
+		glm::ivec2 end = glm::round(pixels.Position + pixels.Size);
 
-		Data.LineVertexCount = 0;
-		Data.LineVertexBufferPtr = Data.LineVertexBufferBase;
-
-		Data.TextureSlotIndex = 1;
+		if (!Data.ClipStack.empty())
+		{
+			const RHI::Rect& outer = Data.Clips[Data.ClipStack.back()];
+			start = glm::max(start, glm::ivec2(outer.X, outer.Y));
+			end = glm::min(end, glm::ivec2(outer.X + outer.Width, outer.Y + outer.Height));
+		}
+		const glm::ivec2 size = glm::max(end - start, glm::ivec2(0));
+		Data.ClipStack.push_back(static_cast<int>(Data.Clips.size()));
+		Data.Clips.push_back({ start.x, start.y, size.x, size.y });
 	}
 
-	void Draw2D::NextBatch()
+	void Draw2D::PopClip()
 	{
-		Flush();
-		StartBatch();
+		IZ_ASSERT(!Data.ClipStack.empty(), "There is no clip to pop.");
+		if (!Data.ClipStack.empty())
+			Data.ClipStack.pop_back();
+		if (Data.ClipStack.empty() && Data.Batches.empty())
+			Data.Clips.clear();
 	}
 
-	// Text flushes before every draw, so an empty batch must not cost a pipeline bind.
 	void Draw2D::Flush()
 	{
-		if (!Data.QuadIndexCount && !Data.LineVertexCount)
+		if (Data.Batches.empty())
 			return;
 
-		Data.Pipeline->Bind();
+		RHI::Device& device = *Data.Device;
+		device.UpdateBuffer(*Data.VertexBuffer, Data.Vertices.data(),
+			static_cast<uint32_t>(Data.Vertices.size() * sizeof(Vertex2D)));
+		device.SetProgram(Data.Program.get());
 
-		FlushQuads();
-		FlushLines();
-	}
+		RHI::RenderState state = { .Cull = RHI::CullMode::None,
+			.Blend = RHI::BlendMode::Overlay,
+			.DepthTest = false,
+			.DepthWrite = false };
+		device.SetState(state);
+		const mat4 rows = glm::transpose(Data.ViewProjection);
+		device.SetConstants(0, &rows, sizeof(rows));
+		device.SetVertexBuffer(0, Data.VertexBuffer.get());
+		device.SetVertexBuffer(1, nullptr);
+		device.SetIndexBuffer(Data.QuadIndices.get());
 
-	void Draw2D::FlushQuads()
-	{
-		if (!Data.QuadIndexCount)
-			return;
-
-		uint32_t dataSize = (uint32_t)((uint8_t*)Data.QuadVertexBufferPtr - (uint8_t*)Data.QuadVertexBufferBase);
-		Data.QuadVertexBuffer->SetData(Data.QuadVertexBufferBase, dataSize);
-
-		for (uint32_t i = 0; i < Data.TextureSlotIndex; i++)
+		for (const Batch2D& batch : Data.Batches)
 		{
-			if (Data.TextureSlots[i])
-				Data.TextureSlots[i]->Bind(i);
+			if (state.Scissor != (batch.Clip >= 0))
+			{
+				state.Scissor = batch.Clip >= 0;
+				device.SetState(state);
+			}
+			if (state.Scissor)
+				device.SetScissor(Data.Clips[batch.Clip]);
+
+			device.SetTexture(0, batch.Texture.get(),
+				{ RHI::Filter::Linear, RHI::Address::Clamp, RHI::Address::Clamp });
+			device.SetTopology(batch.Lines ? RHI::Topology::Lines : RHI::Topology::Triangles);
+
+			if (batch.Lines)
+				device.Draw(batch.Count, batch.First);
+			else
+				device.DrawIndexed(batch.Count / 4 * 6, batch.First / 4 * 6);
 		}
-		Data.QuadShader->Bind();
-		Data.QuadShader->SetMat4("ViewProjection", Data.ViewProjection);
-		RenderCommand::DrawIndexed(Data.QuadVertexArray, Data.QuadIndexCount);
-		Data.Stats.DrawCalls++;
+		Data.Stats.DrawCalls += static_cast<uint32_t>(Data.Batches.size());
+		Data.Vertices.clear();
+		Data.Batches.clear();
+
+		if (Data.ClipStack.empty())
+			Data.Clips.clear();
 	}
 
-	void Draw2D::FlushLines()
+	static Vertex2D* Append(const Ref<RHI::Texture>& texture, bool lines)
 	{
-		if (!Data.LineVertexCount)
-			return;
+		const uint32_t count = lines ? 2 : 4;
+		const int clip = Data.ClipStack.empty() ? -1 : Data.ClipStack.back();
 
-		uint32_t dataSize = (uint32_t)((uint8_t*)Data.LineVertexBufferPtr - (uint8_t*)Data.LineVertexBufferBase);
-		Data.LineVertexBuffer->SetData(Data.LineVertexBufferBase, dataSize);
-
-		Data.LineShader->Bind();
-		Data.LineShader->SetMat4("ViewProjection", Data.ViewProjection);
-		RenderCommand::DrawLines(Data.LineVertexArray, Data.LineVertexCount);
-		Data.Stats.DrawCalls++;
+		if (Data.Batches.empty() || Data.Batches.back().Lines != lines || Data.Batches.back().Texture != texture
+			|| Data.Batches.back().Clip != clip)
+		{
+			// A quad's indices start at a multiple of four.
+			if (!lines)
+				Data.Vertices.resize((Data.Vertices.size() + 3) / 4 * 4);
+			Data.Batches.push_back({ texture, static_cast<uint32_t>(Data.Vertices.size()), 0, lines, clip });
+		}
+		Data.Batches.back().Count += count;
+		Data.Vertices.resize(Data.Vertices.size() + count);
+		return &Data.Vertices[Data.Vertices.size() - count];
 	}
 
 	void Draw2D::DrawQuad(const vec3& position, const vec2& size, const vec4& color)
 	{
-		DrawQuad(position, size, Data.TextureSlots[0], color);
+		DrawQuad(position, size, 0.0f, nullptr, color);
 	}
 
-	float Draw2D::ResolveTextureSlot(const Ref<Texture>& texture)
+	void Draw2D::DrawQuad(const vec3& position, const vec2& size, const Ref<RHI::Texture>& texture, const vec4& color)
 	{
-		const Ref<Texture>& target = texture ? texture : Data.TextureSlots[0];
-
-		for (uint32_t i = 0; i < Data.TextureSlotIndex; i++)
-		{
-			if (Data.TextureSlots[i] == target)
-				return (float)i;
-		}
-		if (Data.TextureSlotIndex >= MaxTextureSlots)
-			NextBatch();
-
-		const float index = (float)Data.TextureSlotIndex;
-		Data.TextureSlots[Data.TextureSlotIndex++] = target;
-		return index;
-	}
-
-	void Draw2D::DrawQuad(const vec3& position, const vec2& size, const Ref<Texture>& texture, const vec4& color)
-	{
-		if (!Data.QuadVertexBufferPtr)
-			return;
-
-		if (Data.QuadIndexCount >= MaxQuadIndices)
-			NextBatch();
-
-		const float textureIndex = ResolveTextureSlot(texture);
-
-		mat4 transform = glm::translate(mat4(1.0f), position) * glm::scale(mat4(1.0f), { size.x, size.y, 1.0f });
-		constexpr vec2 texCoords[4] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
-
-		for (int i = 0; i < 4; i++)
-		{
-			Data.QuadVertexBufferPtr->Position = transform * Data.QuadVertexPositions[i];
-			Data.QuadVertexBufferPtr->Color = color;
-			Data.QuadVertexBufferPtr->TexCoord = texCoords[i];
-			Data.QuadVertexBufferPtr->TexIndex = textureIndex;
-			Data.QuadVertexBufferPtr++;
-		}
-		Data.QuadIndexCount += 6;
-		Data.Stats.QuadCount++;
+		DrawQuad(position, size, 0.0f, texture, color);
 	}
 
 	void Draw2D::DrawQuad(const vec3& position, const vec2& size, float rotation, const vec4& color)
 	{
-		DrawQuad(position, size, rotation, Data.TextureSlots[0], color);
+		DrawQuad(position, size, rotation, nullptr, color);
 	}
 
-	void Draw2D::DrawQuad(const vec3& position, const vec2& size, float rotation, const Ref<Texture>& texture,
+	// Rotation is in degrees, about the middle.
+	void Draw2D::DrawQuad(const vec3& position, const vec2& size, float rotation, const Ref<RHI::Texture>& texture,
 		const vec4& color)
 	{
-		if (!Data.QuadVertexBufferPtr)
+		if (!Data.Open)
 			return;
+		if (Data.Vertices.size() + 8 > MaxVertices)
+			Flush();
 
-		if (Data.QuadIndexCount >= MaxQuadIndices)
-			NextBatch();
+		const vec2 half = size * 0.5f;
+		const float angle = glm::radians(rotation);
+		const vec2 across = rotation != 0.0f ? vec2(std::cos(angle), std::sin(angle)) : vec2(1.0f, 0.0f);
+		const vec2 down(-across.y, across.x);
+		Vertex2D* corner = Append(texture ? texture : Data.White, false);
 
-		const float textureIndex = ResolveTextureSlot(texture);
-
-		vec3 center = { position.x + size.x * 0.5f, position.y + size.y * 0.5f, position.z };
-
-		mat4 transform = glm::translate(mat4(1.0f), center)
-			* glm::rotate(mat4(1.0f), glm::radians(rotation), { 0.0f, 0.0f, 1.0f })
-			* glm::translate(mat4(1.0f), { -size.x * 0.5f, -size.y * 0.5f, 0.0f })
-			* glm::scale(mat4(1.0f), { size.x, size.y, 1.0f });
-
-		constexpr vec2 texCoords[4] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
-
-		for (int i = 0; i < 4; i++)
+		for (const vec2 uv : { vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(1.0f, 1.0f), vec2(0.0f, 1.0f) })
 		{
-			Data.QuadVertexBufferPtr->Position = transform * Data.QuadVertexPositions[i];
-			Data.QuadVertexBufferPtr->Color = color;
-			Data.QuadVertexBufferPtr->TexCoord = texCoords[i];
-			Data.QuadVertexBufferPtr->TexIndex = textureIndex;
-			Data.QuadVertexBufferPtr++;
+			const vec2 from = (uv * 2.0f - 1.0f) * half;
+			*corner++ = { position + vec3(half + across * from.x + down * from.y, 0.0f), uv, color };
 		}
-		Data.QuadIndexCount += 6;
 		Data.Stats.QuadCount++;
 	}
 
 	void Draw2D::DrawLine(const vec3& start, const vec3& end, const vec4& color)
 	{
-		if (!Data.LineVertexBufferPtr)
+		if (!Data.Open)
 			return;
+		if (Data.Vertices.size() + 2 > MaxVertices)
+			Flush();
 
-		if (Data.LineVertexCount >= MaxLineVertices)
-			NextBatch();
-
-		Data.LineVertexBufferPtr->Position = start;
-		Data.LineVertexBufferPtr->Color = color;
-		Data.LineVertexBufferPtr++;
-
-		Data.LineVertexBufferPtr->Position = end;
-		Data.LineVertexBufferPtr->Color = color;
-		Data.LineVertexBufferPtr++;
-
-		Data.LineVertexCount += 2;
+		Vertex2D* ends = Append(Data.White, true);
+		ends[0] = { start, vec2(0.0f), color };
+		ends[1] = { end, vec2(0.0f), color };
 		Data.Stats.LineCount++;
 	}
 
 	void Draw2D::DrawRect(const vec3& position, const vec2& size, const vec4& color)
 	{
-		vec3 tl = { position.x, position.y, position.z };
-		vec3 tr = { position.x + size.x, position.y, position.z };
-		vec3 br = { position.x + size.x, position.y + size.y, position.z };
-		vec3 bl = { position.x, position.y + size.y, position.z };
+		const vec3 right = position + vec3(size.x, 0.0f, 0.0f);
+		const vec3 across = position + vec3(size, 0.0f);
+		const vec3 below = position + vec3(0.0f, size.y, 0.0f);
 
-		DrawLine(tl, tr, color);
-		DrawLine(tr, br, color);
-		DrawLine(br, bl, color);
-		DrawLine(bl, tl, color);
+		DrawLine(position, right, color);
+		DrawLine(right, across, color);
+		DrawLine(across, below, color);
+		DrawLine(below, position, color);
+	}
+
+	// On whole pixels, where letters are sharp. Skew slants the whole screen: a text further down moves further.
+	void Draw2D::DrawText(const std::string& text, const Ref<Font>& font, const vec3& position, const vec4& color,
+		const vec2& skew)
+	{
+		const Ref<Font> shown = font ? font : Font::Default();
+		if (!Data.Open || !shown)
+			return;
+
+		const Ref<RHI::Texture> picture = shown->Layout(text, Data.Letters);
+		if (!picture)
+			return;
+
+		const vec2 origin = glm::trunc(vec2(position));
+		for (const GlyphQuad& letter : Data.Letters)
+		{
+			if (Data.Vertices.size() + 8 > MaxVertices)
+				Flush();
+
+			Vertex2D* corner = Append(picture, false);
+			for (const vec2 side : { vec2(0.0f, 0.0f), vec2(1.0f, 0.0f), vec2(1.0f, 1.0f), vec2(0.0f, 1.0f) })
+			{
+				const vec2 at = origin + letter.Position + letter.Size * side;
+				*corner++ = { vec3(at.x + at.y * skew.x, at.y + at.x * skew.y, position.z),
+					glm::mix(letter.Min, letter.Max, side), color };
+			}
+			Data.Stats.QuadCount++;
+		}
 	}
 
 	vec2 Draw2D::GetTextSize(const std::string& text, const Ref<Font>& font)
 	{
-		return font->GetTextSize(text);
+		const Ref<Font> shown = font ? font : Font::Default();
+		return shown ? shown->GetTextSize(text) : vec2(0.0f);
 	}
 
 	Draw2DStatistics Draw2D::GetStatistics()

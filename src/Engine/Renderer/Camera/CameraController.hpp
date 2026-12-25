@@ -5,32 +5,30 @@ namespace IzEngine
 {
 	struct CameraControllerSettings
 	{
+		// Degrees for each pixel the mouse moves.
+		float RotationSpeed = 0.15f;
+		// Units a second.
 		float TranslationSpeed = 5.0f;
-		float RotationSpeed = 0.3f;
 		float ZoomSpeed = 1.0f;
-		float MinZoom = 0.1f;
-		float MaxZoom = 100.0f;
+		float MinHeight = 0.1f;
+		float MaxHeight = 10000.0f;
 	};
 
-	class CameraController
+	class API CameraController
 	{
 	public:
-		CameraController(Camera& camera, const CameraControllerSettings& settings = {});
+		CameraControllerSettings Settings;
+		vec3 Pivot = vec3(0.0f);
+		vec3 Velocity = vec3(0.0f);
 
-		void OnUpdate(float deltaTime);
-		void OnResize(float width, float height);
+		void Look(Camera& camera, const vec2& motion) const;
+		void Orbit(Camera& camera, const vec2& motion) const;
+		void Slide(Camera& camera, const vec2& motion, float height);
+		void Fly(Camera& camera, const vec3& wanted, float delta, float slowest = 1e-4f);
 
-		Camera& GetCamera();
-		const CameraControllerSettings& GetSettings() const;
-		void SetSettings(const CameraControllerSettings& settings);
+		void Update(Camera& camera, float delta);
 
 	private:
-		Camera& Cam;
-		CameraControllerSettings Settings;
-		vec2 LastMousePosition;
-		float Zoom = 1.0f;
-
-		void UpdateOrthographic(float deltaTime);
-		void UpdatePerspective(float deltaTime);
+		vec2 LastMouse = vec2(0.0f);
 	};
 }

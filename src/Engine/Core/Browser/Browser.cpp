@@ -1,6 +1,7 @@
 #include "Browser.hpp"
 
 #include "Engine/Core/System/Environment.hpp"
+#include "Engine/Renderer/Renderer.hpp"
 
 namespace IzEngine
 {
@@ -11,6 +12,7 @@ namespace IzEngine
 		CefMainArgs args(GetModuleHandle(nullptr));
 		App = new BrowserApp();
 		Multithreaded = multithreaded;
+
 		int code = CefExecuteProcess(args, App, nullptr);
 		if (code >= 0)
 			return;
@@ -43,10 +45,6 @@ namespace IzEngine
 	{
 		if (!Active)
 			return;
-
-		LockDepth = 0;
-		TextureLocks.clear();
-		Paused = false;
 
 		for (auto& instance : Instances)
 			Stop(instance);
@@ -114,6 +112,7 @@ namespace IzEngine
 				auto elapsed = std::chrono::steady_clock::now() - start;
 				if (elapsed > std::chrono::seconds(3))
 					break;
+
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));
 			}
 		}
@@ -129,10 +128,17 @@ namespace IzEngine
 		if (!Active || !instance->Open)
 			return;
 
+		{
+			// Not left to CEF, whose thread may be the last to let go of the page.
+			std::scoped_lock lock(instance->PixelsMutex);
+			instance->Texture = nullptr;
+			instance->Pixels.clear();
+		}
 		if (!instance->Browser)
 		{
 			if (instance->Client)
 				instance->Client->RequestClose();
+
 			instance->Client = nullptr;
 			instance->Open = false;
 			return;
@@ -148,6 +154,7 @@ namespace IzEngine
 				auto elapsed = std::chrono::steady_clock::now() - start;
 				if (elapsed > std::chrono::seconds(3))
 					break;
+
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));
 			}
 		}
@@ -161,7 +168,6 @@ namespace IzEngine
 
 	BrowserFrame::BrowserFrame()
 	{
-		SetRectAlignment(Horizontal::Left, Vertical::Top);
 		SetFlags(ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse
 			| ImGuiWindowFlags_NoResize);
 	}
@@ -177,11 +183,10 @@ namespace IzEngine
 		Hovered = ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(PagePosition, PagePosition + PageSize, false);
 		Focused = ImGui::IsWindowFocused();
 
-		std::scoped_lock lock(Instance->TextureMutex);
 		ImGui::GetWindowDrawList()->AddRectFilled(PagePosition, PagePosition + PageSize, IM_COL32_BLACK);
 
 		if (Instance->Texture)
-			ImGui::Image(reinterpret_cast<ImTextureID>(Instance->Texture->GetHandle()), PageSize);
+			ImGui::Image(reinterpret_cast<ImTextureID>(Instance->Texture->Native()), PageSize);
 
 		End();
 	}
@@ -208,7 +213,7 @@ namespace IzEngine
 		if (Input::IsDown(Key_Alt) || Input::IsDown(Key_RightAlt))
 			modifiers |= EVENTFLAG_ALT_DOWN;
 
-		// Held buttons ride on every move, which is what makes it a drag rather than a hover.
+		// CEF takes a move for a hover unless the held buttons are among its flags.
 		if (instance->LeftDown)
 			modifiers |= EVENTFLAG_LEFT_MOUSE_BUTTON;
 		if (instance->RightDown)
@@ -246,8 +251,6 @@ namespace IzEngine
 		if (hovered && Mouse::ScrollDelta)
 			host->SendMouseWheelEvent(mouseEvent, 0, static_cast<int>(Mouse::ScrollDelta * WHEEL_DELTA));
 
-		// Keys only reach the page while its window holds the focus, so typing in the rest of the
-		// menu does not leak into it.
 		if (!instance->Window->Focused)
 			return;
 
@@ -295,51 +298,41 @@ namespace IzEngine
 
 		for (auto& instance : Instances)
 		{
-			// Made here on the render thread rather than on CEF's in OnPaint. One level only: a chain
-			// would leave every level below the paint uninitialized, and a minified draw such as the
-			// preview window blends into those and washes the page out.
-			if (instance && instance->Open && !instance->Texture)
-			{
-				std::scoped_lock lock(instance->TextureMutex);
-				instance->Texture = Texture::Create({ .ID = "browser_" + instance->ID,
-					.Size = instance->FrameSize,
-					.Level = 1,
-					.Usage = TextureUsage::Dynamic,
-					.Pool = TexturePool::Default });
-				instance->Repaint = true;
-			}
-			// CEF only paints what changes, so a paint that was dropped has to be asked for again.
-			if (instance && instance->Browser && instance->Repaint.exchange(false))
-				instance->Browser->GetHost()->Invalidate(PET_VIEW);
+			Upload(instance);
 			Frame(instance);
 		}
 	}
 
-	void Browser::Lock()
+	void Browser::Upload(const Ref<BrowserInstance>& instance)
 	{
-		if (LockDepth++)
+		RHI::Device* device = Renderer::Device();
+		std::scoped_lock lock(instance->PixelsMutex);
+
+		if (!device || !instance->Open || instance->Pixels.empty())
 			return;
 
-		Paused = true;
+		const uint32_t width = instance->PageWidth;
+		const auto height = static_cast<uint32_t>(instance->Pixels.size() / width);
+		const uint32_t pitch = width * 4;
 
-		for (const auto& instance : Instances)
-			if (instance)
-				TextureLocks.push_back({ instance, std::unique_lock(instance->TextureMutex) });
-	}
-
-	void Browser::Unlock()
-	{
-		if (!LockDepth || --LockDepth)
-			return;
-
-		TextureLocks.clear();
-		Paused = false;
-
-		// A Reset recreates the default pool texture with undefined contents, and CEF only repaints what
-		// changes, so a still page would otherwise stay blank.
-		for (const auto& instance : Instances)
-			if (instance && instance->Browser)
-				instance->Browser->GetHost()->Invalidate(PET_VIEW);
+		if (!instance->Texture || !instance->Texture->IsAlive() || instance->Texture->Desc.Width != width
+			|| instance->Texture->Desc.Height != height)
+		{
+			const RHI::TextureData data = { instance->Pixels.data(), pitch, pitch * height };
+			instance->Texture = device->CreateTexture(
+				{ .Name = "Browser " + instance->ID, .Format = RHI::Format::BGRA8, .Width = width, .Height = height },
+				{ &data, 1 });
+		}
+		else if (instance->DirtyTo > instance->DirtyFrom)
+		{
+			const RHI::Rect rows = { 0, instance->DirtyFrom, static_cast<int>(width),
+				instance->DirtyTo - instance->DirtyFrom };
+			const RHI::TextureData data = { &instance->Pixels[static_cast<size_t>(rows.Y) * width], pitch,
+				pitch * static_cast<uint32_t>(rows.Height) };
+			device->UpdateTexture(*instance->Texture, 0, 0, data, &rows);
+		}
+		instance->DirtyFrom = static_cast<int>(height);
+		instance->DirtyTo = 0;
 	}
 
 	void Browser::SetURL(const Ref<BrowserInstance>& instance, const std::string& url)
@@ -382,7 +375,7 @@ namespace IzEngine
 		model->Clear();
 	}
 
-	// Same for a popup: it would come up as a separate top-level window, so keep it in the page.
+	// A popup would come up as a separate top-level window, so it is kept in the page.
 	bool BrowserClient::OnBeforePopup(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, int popupId,
 		const CefString& targetUrl, const CefString& targetFrameName, WindowOpenDisposition targetDisposition,
 		bool userGesture, const CefPopupFeatures& popupFeatures, CefWindowInfo& windowInfo,
@@ -397,6 +390,40 @@ namespace IzEngine
 	void BrowserClient::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect)
 	{
 		rect = CefRect(0, 0, Instance->FrameSize.x, Instance->FrameSize.y);
+	}
+
+	// On a thread of CEF. The page is opaque whatever its alpha says.
+	void BrowserClient::OnPaint(CefRefPtr<CefBrowser> browser, PaintElementType type, const RectList& dirtyRects,
+		const void* buffer, int width, int height)
+	{
+		// A popup such as an open <select> paints in its own coordinates, and would land in the corner.
+		if (type != PET_VIEW || !buffer || width <= 0 || height <= 0)
+			return;
+
+		std::scoped_lock lock(Instance->PixelsMutex);
+		RectList painted = dirtyRects;
+		const size_t size = static_cast<size_t>(width) * height;
+
+		if (Instance->Pixels.size() != size || Instance->PageWidth != static_cast<uint32_t>(width))
+		{
+			Instance->Pixels.resize(size);
+			Instance->PageWidth = width;
+			painted = { CefRect(0, 0, width, height) };
+		}
+		const auto* source = static_cast<const uint32_t*>(buffer);
+		for (const CefRect& rect : painted)
+		{
+			for (int y = rect.y; y < rect.y + rect.height; y++)
+			{
+				for (int x = rect.x; x < rect.x + rect.width; x++)
+				{
+					const size_t at = static_cast<size_t>(y) * width + x;
+					Instance->Pixels[at] = source[at] | 0xFF000000;
+				}
+			}
+			Instance->DirtyFrom = std::min(Instance->DirtyFrom, rect.y);
+			Instance->DirtyTo = std::max(Instance->DirtyTo, rect.y + rect.height);
+		}
 	}
 
 	void BrowserClient::OnAfterCreated(CefRefPtr<CefBrowser> browser)
@@ -414,8 +441,8 @@ namespace IzEngine
 		Closed.store(false);
 	}
 
-	// For a browser Stop gave up on before CEF finished creating it: CefShutdown with one still open
-	// hangs or crashes, so whichever of the two comes second closes it.
+	// CefShutdown hangs or crashes with a browser still open. Stop may give up before CEF finished creating
+	// one, so whichever of the two comes second closes it.
 	void BrowserClient::RequestClose()
 	{
 		std::scoped_lock lock(CreateMutex);

@@ -1,0 +1,37 @@
+#pragma once
+#include "Engine/Core/Common.hpp"
+#include "Engine/Renderer/Device/Device.hpp"
+
+namespace IzEngine
+{
+	class Painter;
+
+	class API Renderer
+	{
+	public:
+		static inline bool Active = false;
+		static inline bool VSync = false;
+		// Makes another device when this one is gone for good. Off for a program whose resources could not follow.
+		static inline bool Restarts = true;
+		static inline vec4 Background = vec4(0.0f, 0.0f, 0.0f, 1.0f);
+
+		static bool Initialize(const RHI::DeviceDesc& desc = {});
+		static void Shutdown();
+		static bool Restart();
+		static RHI::Device* Device();
+
+		static bool Ready();
+		static void Begin();
+		static void End();
+		static void Frame();
+		static bool Picture(std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height);
+
+		static void BeforeReset();
+		static bool AfterReset();
+
+	private:
+		static Scope<RHI::Device> Create();
+		static bool Prepare();
+		static Ref<RHI::Texture> Target();
+	};
+}

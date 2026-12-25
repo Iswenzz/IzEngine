@@ -1,105 +1,69 @@
 #include "CameraController.hpp"
 
 #include "Engine/Core/Input/Input.hpp"
-#include "Engine/Core/Input/Keyboard.hpp"
 #include "Engine/Core/Input/Mouse.hpp"
 
 namespace IzEngine
 {
-	CameraController::CameraController(Camera& camera, const CameraControllerSettings& settings)
-		: Cam(camera), Settings(settings)
+	void CameraController::Look(Camera& camera, const vec2& motion) const
 	{
+		const vec3 forward = camera.Forward();
+		const float yaw = std::atan2(forward.x, -forward.z) + glm::radians(motion.x * Settings.RotationSpeed);
+		const float pitch =
+			std::asin(std::clamp(forward.y, -1.0f, 1.0f)) - glm::radians(motion.y * Settings.RotationSpeed);
+		camera.Rotation = glm::angleAxis(-yaw, vec3(0, 1, 0))
+			* glm::angleAxis(std::clamp(pitch, glm::radians(-89.5f), glm::radians(89.5f)), vec3(1, 0, 0));
 	}
 
-	void CameraController::OnUpdate(float deltaTime)
+	void CameraController::Orbit(Camera& camera, const vec2& motion) const
 	{
-		if (Cam.GetMode() == CameraMode::Orthographic)
-			UpdateOrthographic(deltaTime);
-		else
-			UpdatePerspective(deltaTime);
+		const float distance = glm::distance(camera.Position, Pivot);
+		Look(camera, motion);
+		camera.Position = Pivot - camera.Forward() * distance;
 	}
 
-	void CameraController::OnResize(float width, float height)
+	// What is as far as the pivot stays under the mouse. Height is that of the picture.
+	void CameraController::Slide(Camera& camera, const vec2& motion, float height)
 	{
-		Cam.Resize(width, height);
+		const float seen = camera.Mode == CameraMode::Orthographic
+			? camera.Height
+			: 2.0f * std::tan(glm::radians(camera.FieldOfView) * 0.5f) * glm::distance(camera.Position, Pivot);
+		const vec3 step = (camera.Up() * motion.y - camera.Right() * motion.x) * (seen / std::max(height, 1.0f));
+
+		camera.Position += step;
+		Pivot += step;
 	}
 
-	void CameraController::UpdateOrthographic(float deltaTime)
+	void CameraController::Fly(Camera& camera, const vec3& wanted, float delta, float slowest)
 	{
-		vec3 position = Cam.GetPosition();
+		const float step = std::min(delta, 0.1f);
+		Velocity += (wanted - Velocity) * (1.0f - std::exp(-step * 14.0f));
+		if (glm::length(Velocity) < slowest)
+			Velocity = vec3(0.0f);
+		camera.Position += Velocity * step;
+	}
 
-		if (Input::IsDown(Key_W))
-			position.y -= Settings.TranslationSpeed * Zoom * deltaTime;
-		if (Input::IsDown(Key_S))
-			position.y += Settings.TranslationSpeed * Zoom * deltaTime;
-		if (Input::IsDown(Key_A))
-			position.x -= Settings.TranslationSpeed * Zoom * deltaTime;
-		if (Input::IsDown(Key_D))
-			position.x += Settings.TranslationSpeed * Zoom * deltaTime;
+	// Right button to look, W, A, S, D, Q and E to move, and the wheel to zoom a camera without perspective.
+	void CameraController::Update(Camera& camera, float delta)
+	{
+		const vec2 motion = Mouse::Position - LastMouse;
+		LastMouse = Mouse::Position;
+		const auto key = [](InputEnum id) { return Input::IsDown(id) ? 1.0f : 0.0f; };
+		const float across = key(Key_D) - key(Key_A);
+		const float ahead = key(Key_W) - key(Key_S);
 
-		float scroll = Mouse::ScrollDelta;
-		if (scroll != 0.0f)
+		if (camera.Mode == CameraMode::Orthographic)
 		{
-			Zoom -= scroll * Settings.ZoomSpeed * 0.1f;
-			Zoom = glm::clamp(Zoom, Settings.MinZoom, Settings.MaxZoom);
-			Cam.SetOrthographic(Cam.GetAspectRatio() * 2.0f * Zoom, 2.0f * Zoom, Cam.GetNearClip(), Cam.GetFarClip());
+			camera.Height = std::clamp(camera.Height * std::pow(1.0f - 0.1f * Settings.ZoomSpeed, Mouse::ScrollDelta),
+				Settings.MinHeight, Settings.MaxHeight);
+			Fly(camera, (camera.Right() * across + camera.Up() * ahead) * Settings.TranslationSpeed, delta);
+			return;
 		}
-		Cam.SetPosition(position);
-	}
-
-	void CameraController::UpdatePerspective(float deltaTime)
-	{
-		vec3 position = Cam.GetPosition();
-		vec3 rotation = Cam.GetRotation();
-
 		if (Input::IsDown(Button_Right))
-		{
-			vec2 mousePos = Mouse::Position;
-			vec2 delta = (mousePos - LastMousePosition) * Settings.RotationSpeed;
-			LastMousePosition = mousePos;
+			Look(camera, motion);
 
-			rotation.y += delta.x;
-			rotation.x = glm::clamp(rotation.x - delta.y, -89.0f, 89.0f);
-
-			Cam.SetRotation(rotation);
-		}
-		else
-		{
-			LastMousePosition = Mouse::Position;
-		}
-		vec3 forward = Cam.GetForward();
-		vec3 right = Cam.GetRight();
-		vec3 up = Cam.GetUp();
-		float speed = Settings.TranslationSpeed * deltaTime;
-
-		if (Input::IsDown(Key_W))
-			position += forward * speed;
-		if (Input::IsDown(Key_S))
-			position -= forward * speed;
-		if (Input::IsDown(Key_A))
-			position -= right * speed;
-		if (Input::IsDown(Key_D))
-			position += right * speed;
-		if (Input::IsDown(Key_Q))
-			position -= up * speed;
-		if (Input::IsDown(Key_E))
-			position += up * speed;
-
-		Cam.SetPosition(position);
-	}
-
-	Camera& CameraController::GetCamera()
-	{
-		return Cam;
-	}
-
-	const CameraControllerSettings& CameraController::GetSettings() const
-	{
-		return Settings;
-	}
-
-	void CameraController::SetSettings(const CameraControllerSettings& settings)
-	{
-		Settings = settings;
+		const vec3 wanted =
+			camera.Forward() * ahead + camera.Right() * across + vec3(0, 1, 0) * (key(Key_E) - key(Key_Q));
+		Fly(camera, wanted * Settings.TranslationSpeed, delta);
 	}
 }

@@ -1,6 +1,6 @@
 if(BUILD_CEF)
 	add_subdirectory(CEF)
 endif()
-if(PLATFORM_WINDOWS)
+if(PLATFORM_WINDOWS AND BUILD_CRASH)
 	add_subdirectory(CrashReporter)
 endif()

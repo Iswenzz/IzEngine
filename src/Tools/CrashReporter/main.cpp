@@ -3,18 +3,8 @@
 
 #include "Engine/Core/Network/HTTP.hpp"
 
-void Application::Prepare() { }
-void Application::Initialize() { }
-void Application::Shutdown() { }
-
-void Application::Dispatch(Event& event)
-{
-	UI::Dispatch(event);
-}
-
-// Crashpad launches this with the envelope it packed the crash into, and the game's sweep does the
-// same for one a previous run left behind. An envelope without a dump is the header sentry
-// pre-writes for every run: nothing to show, and loading it is what deletes it.
+// Launched by crashpad with the envelope, or by the game's sweep for one a previous run left behind.
+// One without a dump is the header sentry pre-writes for every run; loading it deletes it.
 static int Run(const std::filesystem::path& envelope)
 {
 	// The reporter lives in <root>/<app>/Bin and the engine's fonts in <root>/<app>/Resources.
@@ -26,6 +16,8 @@ static int Run(const std::filesystem::path& envelope)
 
 	ThreadPool::Initialize(1);
 	HTTP::Initialize();
+	Application::Listen(UI::Dispatch);
+
 	const int code = IzEngine::Reporter::Run(report);
 	HTTP::Shutdown();
 	ThreadPool::Shutdown();

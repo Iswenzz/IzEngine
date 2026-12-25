@@ -30,18 +30,16 @@ namespace IzEngine
 
 		UI::PersistLayout = false;
 
-		Window::Size = WindowSize * scale;
-		Window::Initialize("Crash Reporter");
-		Window::SetDarkMode(true);
+		Window::Initialize({ .Title = "Crash Reporter",
+			.Width = static_cast<uint32_t>(WindowSize.x * scale),
+			.Height = static_cast<uint32_t>(WindowSize.y * scale) });
 
-		if (!Renderer::Initialize(RendererBackend::DX9))
+		if (!Renderer::Initialize({ .VSync = true }))
 		{
 			Window::Shutdown();
 			Fallback(report);
 			return 0;
 		}
-
-		// The engine greets the player on its first frame; there is no one to greet here.
 		Notifications::Clear();
 
 		Reporter reporter(report, scale);
@@ -50,21 +48,19 @@ namespace IzEngine
 
 		while (Window::Frame() && !reporter.Closed)
 		{
-			// The UI sizes its font from the window height, which suits a game filling the screen;
-			// a dialog wants the display's own scale, and a resize puts the height back.
+			// The UI sizes its font from the window height, but a dialog wants the display's own scale. A resize
+			// puts the height back.
 			ImGui::GetStyle().FontScaleMain = scale;
 			Renderer::Frame();
 			Input::Reset();
 			reporter.Poll();
 		}
-
 		// The title bar can close the window mid-upload; the answer still lands on this object.
 		while (reporter.Sending)
 		{
 			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 			reporter.Poll();
 		}
-
 		UI::Modal = nullptr;
 		Renderer::Shutdown();
 		Window::Shutdown();
@@ -85,7 +81,6 @@ namespace IzEngine
 			| ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse
 			| ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-		// The overlay draws its own cursor over the game; a dialog keeps the system one.
 		ImGui::GetIO().MouseDrawCursor = false;
 
 		ImGui::SetNextWindowPos(vec2(0, 0));
@@ -97,6 +92,7 @@ namespace IzEngine
 
 		if (ImGui::Begin("##CrashReporter", nullptr, flags))
 			Content();
+
 		ImGui::End();
 
 		ImGui::PopStyleColor();
@@ -142,10 +138,10 @@ namespace IzEngine
 		ImGui::TextDisabled("Crash details");
 		ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize("Copy").x
 			- ImGui::GetStyle().FramePadding.x * 2);
+
 		if (ImGui::SmallButton("Copy"))
 			ImGui::SetClipboardText(Current->Details.c_str());
 
-		// What is left above the status line and the buttons.
 		const float footer = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeight() + gap * 3;
 		Details(std::max(ImGui::GetContentRegionAvail().y - footer, 80.0f * Scale));
 		ImGui::Dummy(vec2(0, gap));
@@ -169,6 +165,7 @@ namespace IzEngine
 		{
 			ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed, LabelWidth * Scale);
 			ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+
 			for (const auto& [label, value] : Current->Fields)
 			{
 				ImGui::TableNextRow();
@@ -179,7 +176,6 @@ namespace IzEngine
 			}
 			ImGui::EndTable();
 		}
-
 		ImGui::EndChild();
 		ImGui::PopStyleVar(2);
 		ImGui::PopStyleColor();
@@ -205,6 +201,7 @@ namespace IzEngine
 
 		ImGui::SameLine();
 		ImGui::SetCursorPosX(ImGui::GetWindowContentRegionMax().x - width(close) - sendWidth);
+
 		if (ImGui::Button(close, vec2(width(close), height)))
 			Closed = true;
 
@@ -214,11 +211,11 @@ namespace IzEngine
 			ImGui::PushStyleColor(ImGuiCol_Button, ColorAccent);
 			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ColorAccentHovered);
 			ImGui::PushStyleColor(ImGuiCol_ButtonActive, ColorAccentActive);
+
 			if (ImGui::Button(send, vec2(width(send), height)))
 				StartSend();
 			ImGui::PopStyleColor(3);
 		}
-
 		ImGui::EndDisabled();
 	}
 
@@ -252,7 +249,6 @@ namespace IzEngine
 			Closed = true;
 			return;
 		}
-
 		std::scoped_lock lock(Lock);
 		Failed = true;
 		Status = "Sending failed: " + Error;

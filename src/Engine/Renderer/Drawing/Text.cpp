@@ -2,97 +2,105 @@
 #include "Draw2D.hpp"
 
 #include "Engine/Backend/ImGUI/Common.hpp"
-#include "Engine/Core/System/AssetManager.hpp"
 
 namespace IzEngine
 {
+	Text::Text()
+	{
+		SetSizing(Sizing::Fit, Sizing::Fit);
+	}
+
 	Text::Text(const std::string& text, const std::string& font, float x, float y, float size, const vec4& color)
+		: Element2D({ x, y }, vec2(0.0f), color), Value(text), FontName(font), FontSize(size)
 	{
-		Value = text;
-		Position = { x, y };
-		Color = color;
-		FontName = font;
-		FontSize = size;
+		SetSizing(Sizing::Fit, Sizing::Fit);
 	}
 
-	void Text::SetRectAlignment(Horizontal horizontal, Vertical vertical)
+	int Text::PixelHeight() const
 	{
-		HorizontalAlign = horizontal;
-		VerticalAlign = vertical;
-	}
-
-	void Text::SetAlignment(Alignment horizontal, Alignment vertical)
-	{
-		AlignX = horizontal;
-		AlignY = vertical;
+		return static_cast<int>(std::floor(Draw2D::Screen.PixelsPerUnit() * FontSize * FontRescale));
 	}
 
 	void Text::SetFont(const std::string& font)
 	{
-		int fontSize = floor(UI::Size * FontSize * FontRescale);
-
-		Font = Font::Create({ .ID = font, .Height = fontSize });
+		FontHeight = PixelHeight();
 		FontName = font;
-		FontIndex =
-			std::distance(AssetManager::FontNames.begin(), std::ranges::find(AssetManager::FontNames, FontName));
+		Font = Font::Create({ .ID = font, .Height = FontHeight });
 	}
 
-	void Text::ComputeAlignment(vec2& position)
+	// The width is in pixels.
+	std::vector<std::string> Text::Lines(float width)
 	{
-		if (AlignX == Alignment::Center)
-			position.x += -(Size.x / 2.f);
-		else if (AlignX == Alignment::Right)
-			position.x += -Size.x;
+		std::vector<std::string> lines;
+		for (const auto part : std::views::split(Value, '\n'))
+		{
+			std::string rest(part.begin(), part.end());
+			size_t end = 0;
 
-		if (AlignY == Alignment::Middle)
-			position.y += Size.y / 2.f;
-		else if (AlignY == Alignment::Bottom)
-			position.y += Size.y;
+			while (Wrap && (end = rest.find(' ', end)) != std::string::npos)
+			{
+				const size_t next = std::min(rest.find(' ', end + 1), rest.size());
+				if (end > 0 && Draw2D::GetTextSize(rest.substr(0, next), Font).x > width)
+				{
+					lines.push_back(rest.substr(0, end));
+					rest.erase(0, end + 1);
+					end = 0;
+				}
+				else
+					end++;
+			}
+			lines.push_back(std::move(rest));
+		}
+		return lines;
 	}
 
-	void Text::Menu(const std::string& label, bool open)
+	vec2 Text::Measure(const vec2& room)
 	{
-		if (!ImGui::BeginSection(label, open))
+		if (!Font || FontHeight != PixelHeight())
+			SetFont(FontName);
+
+		const float scale = Draw2D::Screen.PixelsPerUnit();
+		if (!Wrap)
+			return Draw2D::GetTextSize(Value, Font) / scale;
+
+		vec2 size(0.0f);
+
+		// Half a pixel of grace, for what was rounded on the way to units and back.
+		for (const std::string& line : Lines(room.x * scale + 0.5f))
+			size = { std::max(size.x, Draw2D::GetTextSize(line, Font).x), size.y + static_cast<float>(FontHeight) };
+		return size / scale;
+	}
+
+	void Text::Draw()
+	{
+		if (!Font || FontHeight != PixelHeight())
+			SetFont(FontName);
+		if (!Wrap && Align == 0.0f)
+		{
+			Draw2D::DrawText(Value, Font, vec3(RenderPosition, 0.0f), Color, Skew);
 			return;
-
-		ImGui::Property("Position");
-		ImGui::DragFloat2("##position", &Position.x);
-		ImGui::Property("Skew");
-		ImGui::DragFloat2("##skew", &Skew.x, 0.01, -0.5, 0.5);
-		ImGui::Property("Color");
-		ImGui::ColorEdit4("##color", &Color.x, ImGuiColorEditFlags_Float);
-
-		ImGui::Property("Font Size");
-		if (ImGui::InputFloat("##fontsize", &FontSize, 0.1))
-			SetFont(FontName);
-
-		const auto& fonts = AssetManager::FontNames;
-		ImGui::Property("Font");
-		if (ImGui::Combo("##font", &FontIndex, fonts))
-			SetFont(fonts[FontIndex]);
-
-		ImGui::ComboAlign(&AlignX, &AlignY);
-		ImGui::ComboAlignRect(&HorizontalAlign, &VerticalAlign);
-
-		ImGui::EndSection();
+		}
+		vec2 at = RenderPosition;
+		for (const std::string& line : Lines(RenderSize.x + 0.5f))
+		{
+			const float left = RenderSize.x - Draw2D::GetTextSize(line, Font).x;
+			Draw2D::DrawText(line, Font, vec3(at.x + left * Align, at.y, 0.0f), Color, Skew);
+			at.y += static_cast<float>(FontHeight);
+		}
 	}
 
-	void Text::Render()
+	void Text::Properties()
 	{
-		if (!Font)
-			SetFont(FontName);
+		ImGui::Property("Skew");
+		ImGui::DragFloat2("##skew", &Skew.x, 0.01f, -0.5f, 0.5f);
+		ImGui::Property("Font Size");
+		ImGui::InputFloat("##fontsize", &FontSize, 0.1f);
 
-		RenderSize = Draw2D::GetTextSize(Value, Font);
-		Size = UI::Screen.RealToVirtual * RenderSize;
+		const std::vector<std::string>& fonts = Font::Names();
+		int index = static_cast<int>(std::distance(fonts.begin(), std::ranges::find(fonts, FontName)));
 
-		vec2 position = Position;
-		vec2 size = Size;
-
-		ComputeAlignment(position);
-		UI::Screen.Apply(position, HorizontalAlign, VerticalAlign);
-		RenderPosition = position;
-
-		ImGui::Movable(ID, Position, Size, RenderPosition, RenderSize);
-		Draw2D::DrawText(Value, Font, vec3(RenderPosition, 0), RenderSize.x, Color, Skew);
+		ImGui::Property("Font");
+		if (ImGui::Combo("##font", &index, fonts))
+			SetFont(fonts[index]);
 	}
 }
