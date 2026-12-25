@@ -1,28 +1,24 @@
 #pragma once
-#include "Base.hpp"
+#include "Volatile.hpp"
 
-#include "Engine/Renderer/Base/Texture.hpp"
-
-namespace IzEngine
+namespace IzEngine::RHI
 {
-	class DX9Texture : public Texture
+	class DX9Texture : public Texture, public DX9Volatile
 	{
 	public:
-		IDirect3DTexture9* Data = nullptr;
-		IDirect3DSurface9* Surface = nullptr;
+		std::weak_ptr<DX9Device> Owner;
+		ComPtr<IDirect3DBaseTexture9> Resource;
+		ComPtr<IDirect3DSurface9> Surface;
+		D3DFORMAT Native9 = D3DFMT_UNKNOWN;
+		uint64_t Bytes = 0;
+		bool Volatile = false;
+		bool Window = false;
 
-		DX9Texture() = default;
 		~DX9Texture() override;
-
-		void Bind(uint32_t slot) const override;
-		void Unbind(uint32_t slot) const override;
+		void* Native() const override;
+		bool IsAlive() const override;
 		void Release() override;
-		void OnBeforeReset() override;
-		void OnAfterReset() override;
-
-		vec2 GetSize() const override;
-		void* GetHandle() const override;
-
-		static Ref<Texture> Create(const TextureSpecification& spec);
+		bool Recreate() override;
+		ComPtr<IDirect3DSurface9> Level(uint32_t mip, uint32_t layer) const;
 	};
 }

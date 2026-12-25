@@ -1,24 +1,16 @@
 #pragma once
 #include "Base.hpp"
 
-#include "Engine/Renderer/Base/GPUResource.hpp"
-
-namespace IzEngine
+namespace IzEngine::RHI
 {
-	class API DX9StateBlock : public GPUResource
+	class API DX9StateBlock
 	{
 	public:
-		DX9StateBlock();
-		~DX9StateBlock() override;
-
-		void Capture();
+		void Capture(IDirect3DDevice9* device);
 		void Apply();
-
-		void Release() override;
-		void OnBeforeReset() override;
-		void OnAfterReset() override;
+		void Release();
 
 	private:
-		IDirect3DStateBlock9* StateBlock = nullptr;
+		ComPtr<IDirect3DStateBlock9> Block;
 	};
 }

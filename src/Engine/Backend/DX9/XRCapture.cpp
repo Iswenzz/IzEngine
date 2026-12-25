@@ -19,24 +19,18 @@ namespace IzEngine
 		}
 	}
 
-	DX9XRCapture::DX9XRCapture()
-	{
-		GPUResource::RegisterResource(this);
-	}
-
 	DX9XRCapture::~DX9XRCapture()
 	{
-		GPUResource::UnregisterResource(this);
 		DX9XRCapture::ReleaseCaptures();
 		SafeRelease(Target);
 		SafeRelease(CanvasSurface);
 		SafeRelease(CanvasTexture);
 	}
 
-	// Everything in D3DPOOL_DEFAULT, which the device has to be rid of before a reset. The renderer has
-	// let go of the stand-in back buffer by then, so our reference is the last.
+	// The renderer has let go of the stand-in back buffer by then, so our reference is the last.
 	void DX9XRCapture::Release()
 	{
+		State.Release();
 		ReleaseCaptures();
 		SafeRelease(Target);
 		SafeRelease(CanvasSurface);
@@ -58,13 +52,11 @@ namespace IzEngine
 
 	void DX9XRCapture::Resized() { }
 
-	// Shows the canvas in the window by a way of the bridge's own; false leaves it to the device's back buffer.
 	bool DX9XRCapture::Present(HWND window)
 	{
 		return false;
 	}
 
-	// Whether the bridge can carry frames from this device.
 	bool DX9XRCapture::Attach(IDirect3DDevice9* device)
 	{
 		return device != nullptr;
@@ -128,8 +120,6 @@ namespace IzEngine
 		Captured[2] = SUCCEEDED(D3D9->StretchRect(source, &area, PanelSurface, nullptr, D3DTEXF_LINEAR));
 	}
 
-	// The window's own back buffer: the left eye cropped to fill it around where the eye looks, and the
-	// panel over it at its own proportions, or the panel alone when no world was drawn.
 	void DX9XRCapture::Mirror(IDirect3DSurface9* screen, bool eyes, bool panel, const vec2& focus)
 	{
 		if (!screen || !D3D9 || EyeSize.x <= 0 || EyeSize.y <= 0)
@@ -145,7 +135,6 @@ namespace IzEngine
 			DrawQuad(PanelTexture, screen, Fit(screen, PanelSize));
 	}
 
-	// Whatever the renderer drew into a surface of the eye's size, kept to its proportions.
 	void DX9XRCapture::Mirror(IDirect3DSurface9* screen, IDirect3DSurface9* source)
 	{
 		if (!screen || !source || !D3D9 || EyeSize.x <= 0 || EyeSize.y <= 0)
@@ -156,7 +145,6 @@ namespace IzEngine
 		D3D9->StretchRect(source, nullptr, screen, &rect, D3DTEXF_LINEAR);
 	}
 
-	// Where an image of this size goes in the window, kept to its proportions and centred.
 	RECT DX9XRCapture::Fit(IDirect3DSurface9* screen, const glm::ivec2& size) const
 	{
 		D3DSURFACE_DESC desc = {};
@@ -170,7 +158,6 @@ namespace IzEngine
 		return { left, top, left + width, top + height };
 	}
 
-	// The largest part of the eye shaped like the window, centred on the focus as far as the eye reaches.
 	RECT DX9XRCapture::Crop(IDirect3DSurface9* screen, const vec2& focus) const
 	{
 		D3DSURFACE_DESC desc = {};
@@ -186,9 +173,8 @@ namespace IzEngine
 		return { std::lround(left), std::lround(top), std::lround(left + width), std::lround(top + height) };
 	}
 
-	// A render target for the renderer to draw into in place of its back buffer, so everything it sizes
-	// to the display is drawn at the headset's size while the window keeps its own. The caller takes a
-	// reference, as it would from GetBackBuffer.
+	// Stands in for the renderer's back buffer, so what it sizes to the display is drawn at the headset's
+	// size. The caller takes a reference, as it would from GetBackBuffer.
 	IDirect3DSurface9* DX9XRCapture::RenderTarget(IDirect3DDevice9* device, const glm::ivec2& size,
 		D3DMULTISAMPLE_TYPE samples, DWORD quality)
 	{
@@ -201,8 +187,7 @@ namespace IzEngine
 		return Target;
 	}
 
-	// A render target of the window's size, for whatever is laid out for the window when the back buffer
-	// is smaller than it. The caller does not take a reference.
+	// Of the window's size, for when the back buffer is smaller. The caller does not take a reference.
 	IDirect3DSurface9* DX9XRCapture::Canvas(IDirect3DDevice9* device, const glm::ivec2& size)
 	{
 		if (CanvasSurface && CanvasSize == size)
@@ -210,6 +195,7 @@ namespace IzEngine
 
 		SafeRelease(CanvasSurface);
 		SafeRelease(CanvasTexture);
+
 		if (FAILED(device->CreateTexture(size.x, size.y, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT,
 				&CanvasTexture, nullptr))
 			|| FAILED(CanvasTexture->GetSurfaceLevel(0, &CanvasSurface)))
@@ -221,21 +207,20 @@ namespace IzEngine
 		return CanvasSurface;
 	}
 
-	// Draws through the fixed function pipeline, bracketed by a state block so the device comes back
-	// exactly as the renderer's own state cache believes it to be. The texture is premultiplied, hence
-	// ONE rather than SRCALPHA.
+	// Fixed function, in a state block so the device comes back as the renderer's state cache believes it.
+	// The texture is premultiplied, hence ONE rather than SRCALPHA.
 	void DX9XRCapture::DrawQuad(IDirect3DTexture9* texture, IDirect3DSurface9* target, const RECT& rect)
 	{
 		if (!texture || !target)
 			return;
 
-		// The depth buffer is the renderer's, at its own size and sample count, which a target of another
-		// size or count cannot be drawn with.
+		// The renderer's depth buffer cannot be used with a target of another size or sample count.
 		IDirect3DSurface9* previous = nullptr;
 		IDirect3DSurface9* depth = nullptr;
+
 		D3D9->GetRenderTarget(0, &previous);
 		D3D9->GetDepthStencilSurface(&depth);
-		State.Capture();
+		State.Capture(D3D9);
 
 		D3D9->SetRenderTarget(0, target);
 		D3D9->SetDepthStencilSurface(nullptr);

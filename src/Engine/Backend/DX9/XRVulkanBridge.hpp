@@ -1,14 +1,12 @@
 #pragma once
-#include "Base.hpp"
 #include "DXVK.hpp"
 #include "StateBlock.hpp"
+#include "Volatile.hpp"
 
 #include "Engine/Backend/OpenXR/OpenXR.hpp"
-#include "Engine/Renderer/Base/GPUResource.hpp"
 
 namespace IzEngine
 {
-	// The Vulkan device entry points the copies use, from the loader DXVK runs on.
 	struct DX9VulkanFunctions
 	{
 		PFN_vkGetDeviceProcAddr GetDeviceProcAddr = nullptr;
@@ -27,7 +25,6 @@ namespace IzEngine
 		PFN_vkResetFences ResetFences = nullptr;
 	};
 
-	// One recorded copy, and the fence that says when its command buffer may be recorded again.
 	struct DX9VulkanCopy
 	{
 		VkCommandBuffer Commands = VK_NULL_HANDLE;
@@ -35,8 +32,7 @@ namespace IzEngine
 		bool Submitted = false;
 	};
 
-	// What a swapchain is fed from: a DXVK render target of its size, holding the last capture. Its VkImage is
-	// asked for at every copy, as DXVK may move the image to other memory.
+	// The VkImage is asked for at every copy, as DXVK may move the image to other memory.
 	struct DX9VulkanTarget
 	{
 		IDirect3DSurface9* Staging = nullptr;
@@ -46,10 +42,9 @@ namespace IzEngine
 		bool Captured = false;
 	};
 
-	// Carries what a D3D9 renderer running on DXVK draws to OpenXR's Vulkan swapchains. The session runs on
-	// DXVK's own Vulkan device, so a capture is copied on the GPU within the frame. DXVK submits from its own
-	// thread, so its queue is held for every submission, the runtime's included.
-	class API DX9XRVulkanBridge : public GPUResource
+	// The session runs on DXVK's own Vulkan device. DXVK submits from its own thread, so its queue is held
+	// for every submission, the runtime's included.
+	class API DX9XRVulkanBridge : public RHI::DX9Guest
 	{
 	public:
 		bool Antialiasing = false;
@@ -83,7 +78,7 @@ namespace IzEngine
 		IDirect3DSurface9* EdgesSurface = nullptr;
 		IDirect3DPixelShader9* Fxaa = nullptr;
 		bool FxaaFailed = false;
-		DX9StateBlock State;
+		RHI::DX9StateBlock State;
 
 		bool CreateCommands();
 		bool Capture(DX9VulkanTarget& target, const XRSwapchain& swapchain, IDirect3DSurface9* source);
@@ -98,9 +93,8 @@ namespace IzEngine
 		void Wait();
 	};
 
-	// The Vulkan extensions DXVK makes its instance and device with. DXVK asks for them from the OpenXR
-	// provider it loads as wineopenxr.dll; a game answers that load with Provider(), the module that exports
-	// the two functions it calls.
+	// DXVK asks for its Vulkan extensions from the OpenXR provider it loads as wineopenxr.dll; a game answers
+	// that load with Provider(), the module that exports the two functions it calls.
 	class API DXVKExtensions
 	{
 	public:

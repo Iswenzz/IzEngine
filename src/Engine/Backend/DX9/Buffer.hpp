@@ -1,56 +1,24 @@
 #pragma once
-#include "Base.hpp"
+#include "Volatile.hpp"
 
-#include "Engine/Renderer/Base/Buffer.hpp"
-
-namespace IzEngine
+namespace IzEngine::RHI
 {
-	class DX9VertexBuffer : public VertexBuffer
+	class DX9Buffer : public Buffer, public DX9Volatile
 	{
 	public:
-		DX9VertexBuffer(uint32_t size);
-		DX9VertexBuffer(float* vertices, uint32_t size);
-		~DX9VertexBuffer() override;
+		std::weak_ptr<DX9Device> Owner;
+		ComPtr<IDirect3DVertexBuffer9> Vertices;
+		ComPtr<IDirect3DIndexBuffer9> Indices;
 
-		void Bind() const override;
-		void Unbind() const override;
+		~DX9Buffer() override;
 		void Release() override;
-		void OnBeforeReset() override;
-		void OnAfterReset() override;
-
-		void SetData(const void* data, uint32_t size) override;
-		const BufferLayout& GetLayout() const override;
-		void SetLayout(const BufferLayout& layout) override;
-
-	private:
-		IDirect3DVertexBuffer9* VertexBuffer = nullptr;
-		BufferLayout Layout;
-		uint32_t Size = 0;
-		bool Dynamic = true;
-
-		bool Create();
+		bool Recreate() override;
+		void Write(const void* data, uint32_t size);
 	};
 
-	class DX9IndexBuffer : public IndexBuffer
+	struct DX9Stream
 	{
-	public:
-		DX9IndexBuffer(uint32_t* indices, uint32_t count);
-		~DX9IndexBuffer() override;
-
-		void Bind() const override;
-		void Unbind() const override;
-		void Release() override;
-		void OnBeforeReset() override;
-		void OnAfterReset() override;
-
-		uint32_t GetCount() const override;
-
-	private:
-		IDirect3DIndexBuffer9* IndexBuffer = nullptr;
-		std::vector<uint32_t> Indices;
-		uint32_t Count = 0;
-
-		bool Create();
-		bool Upload();
+		DX9Buffer* Buffer = nullptr;
+		uint32_t Offset = 0;
 	};
 }

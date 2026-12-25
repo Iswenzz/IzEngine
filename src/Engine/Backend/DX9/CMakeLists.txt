@@ -1,37 +1,32 @@
-target_precompile_headers(IzEngine PRIVATE
-	Base.hpp
-	Common.hpp)
+if(BUILD_TESTING AND BUILD_SCENE)
+	add_subdirectory(__test__)
+endif()
 
 target_sources(IzEngine PRIVATE
 	Base.hpp
 	Buffer.hpp
 	Buffer.cpp
-	Common.hpp
-	Draw2D.cpp
-	Font.hpp
-	Font.cpp
-	FrameBuffer.hpp
-	FrameBuffer.cpp
-	GraphicsContext.hpp
-	GraphicsContext.cpp
-	PipelineState.hpp
-	PipelineState.cpp
-	RendererAPI.hpp
-	RendererAPI.cpp
-	Shader.hpp
-	Shader.cpp
+	Device.hpp
+	Device.cpp
+	Draw.cpp
+	Painter.hpp
+	Painter.cpp
+	Program.hpp
+	Program.cpp
+	Readback.hpp
+	Readback.cpp
+	State.cpp
 	StateBlock.hpp
 	StateBlock.cpp
 	Texture.hpp
 	Texture.cpp
-	UniformBuffer.hpp
-	UniformBuffer.cpp
-	VertexArray.hpp
-	VertexArray.cpp)
+	Timer.hpp
+	Timer.cpp
+	Volatile.hpp
+	Volatile.cpp)
 
-if(BUILD_CEF)
-	target_sources(IzEngine PRIVATE Browser.cpp)
-endif()
+target_link_libraries(IzEngine PUBLIC d3d9)
+
 
 if(BUILD_OPENXR)
 	target_sources(IzEngine PRIVATE

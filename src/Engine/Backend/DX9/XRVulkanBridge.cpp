@@ -1,10 +1,11 @@
 #include "XRVulkanBridge.hpp"
 
+#include <d3dcompiler.h>
+
 namespace
 {
-	// What Meta's and SteamVR's runtimes ask of the Vulkan instance and device, plus what DXVK enables on its
-	// own. DXVK is handed these whether a headset is found or not, so one connected after the game started
-	// still finds them in DXVK's device.
+	// What Meta's and SteamVR's runtimes ask for, plus what DXVK enables. Handed over without a headset too,
+	// so one connected after the game started still finds them in DXVK's device.
 	constexpr const char* KnownInstance[] = {
 		"VK_KHR_surface",
 		"VK_KHR_win32_surface",
@@ -42,14 +43,14 @@ namespace
 		return std::ranges::any_of(available, [&](const VkExtensionProperties& e) { return name == e.extensionName; });
 	}
 
-	// DXVK enables whatever its extension provider lists without asking the driver, and a single name the
-	// driver lacks fails its whole Vulkan instance or device, and the game with it. Only what the loader and
-	// every GPU support is passed on; a runtime that needs the rest is refused a session later.
+	// DXVK enables these without asking the driver, and one name it lacks fails the whole instance or device.
+	// Only what the loader and every GPU support is passed on.
 	void KeepSupported(std::vector<std::string>& instance, std::vector<std::string>& device)
 	{
 		const HMODULE vulkan = LoadLibraryA("vulkan-1.dll");
 		const auto proc =
 			vulkan ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(vulkan, "vkGetInstanceProcAddr")) : nullptr;
+
 		if (!proc)
 		{
 			instance.clear();
@@ -98,8 +99,7 @@ namespace
 		destroy(probe, nullptr);
 	}
 
-	// FXAA over the eye: luma edges from the four diagonals, then a blend along the edge across up to eight
-	// texels. The game's bytes are gamma encoded, which is the space FXAA's luma expects.
+	// FXAA. The game's bytes are gamma encoded, which is the space its luma expects.
 	constexpr const char* FxaaSource = R"(
 sampler2D Source : register(s0);
 float4 Texel : register(c0);
@@ -145,8 +145,8 @@ float4 main(float2 uv : TEXCOORD0) : COLOR0
 		float U, V;
 	};
 
-	// DXVK's provider contract: space separated, NUL terminated, the size counted with the terminator, 0 for
-	// success. An empty list is a failure: DXVK would read the terminator as an extension named "".
+	// DXVK's contract: space separated, NUL terminated, size counted with the terminator, 0 for success.
+	// An empty list is a failure: DXVK would read the terminator as an extension named "".
 	int WriteExtensions(const std::vector<std::string>& names, uint32_t capacity, uint32_t* count, char* buffer)
 	{
 		if (names.empty() || !count)
@@ -170,23 +170,19 @@ float4 main(float2 uv : TEXCOORD0) : COLOR0
 
 namespace IzEngine
 {
-	DX9XRVulkanBridge::DX9XRVulkanBridge(XRVulkan& graphics) : Graphics(graphics)
-	{
-		GPUResource::RegisterResource(this);
-	}
+	DX9XRVulkanBridge::DX9XRVulkanBridge(XRVulkan& graphics) : Graphics(graphics) { }
 
 	DX9XRVulkanBridge::~DX9XRVulkanBridge()
 	{
-		GPUResource::UnregisterResource(this);
 		Detach();
 	}
 
-	// Only DXVK answers the interop query; the system d3d9 has no Vulkan device to share. The binding gets
-	// DXVK's device and its queue lock, so the session can be made next.
+	// Only DXVK answers the interop query; the system d3d9 has no Vulkan device to share.
 	bool DX9XRVulkanBridge::Attach(IDirect3DDevice9* device, std::string& error)
 	{
 		if (Interop && device == D3D9)
 			return true;
+
 		Detach();
 
 		if (!device || FAILED(device->QueryInterface(__uuidof(ID3D9VkInteropDevice), reinterpret_cast<void**>(&Interop))))
@@ -225,6 +221,7 @@ namespace IzEngine
 		Release();
 		if (Fxaa)
 			Fxaa->Release();
+
 		Fxaa = nullptr;
 		FxaaFailed = false;
 		Wait();
@@ -238,10 +235,12 @@ namespace IzEngine
 		}
 		if (Pool)
 			Vk.DestroyCommandPool(Device, Pool, nullptr);
+
 		Pool = VK_NULL_HANDLE;
 
 		if (Interop)
 			Interop->Release();
+
 		Interop = nullptr;
 		D3D9 = nullptr;
 		Device = VK_NULL_HANDLE;
@@ -268,21 +267,21 @@ namespace IzEngine
 			&& resolve("vkQueueSubmit", Vk.QueueSubmit) && resolve("vkCreateFence", Vk.CreateFence)
 			&& resolve("vkDestroyFence", Vk.DestroyFence) && resolve("vkWaitForFences", Vk.WaitForFences)
 			&& resolve("vkResetFences", Vk.ResetFences);
+
 		if (!resolved)
 		{
 			LastError = "Vulkan entry points are missing";
 			return false;
 		}
-
 		VkCommandPoolCreateInfo pool{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
 		pool.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
 		pool.queueFamilyIndex = QueueFamily;
+
 		if (Vk.CreateCommandPool(Device, &pool, nullptr, &Pool) != VK_SUCCESS)
 		{
 			LastError = "vkCreateCommandPool failed";
 			return false;
 		}
-
 		VkCommandBufferAllocateInfo allocate{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
 		allocate.commandPool = Pool;
 		allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
@@ -325,8 +324,7 @@ namespace IzEngine
 		return Capture(Targets[2], OpenXR::PanelSwapchain, source);
 	}
 
-	// Copies the captures into the runtime's images for the layers asked for, and drops a layer whose copy
-	// failed. An eye not captured this frame is copied again from its last capture.
+	// Drops a layer whose copy failed. An eye not captured this frame is copied from its last capture.
 	void DX9XRVulkanBridge::Submit(XRLayers& layers)
 	{
 		if (!Interop)
@@ -335,9 +333,7 @@ namespace IzEngine
 			layers.Panel = false;
 			return;
 		}
-
-		// What DXVK recorded goes to its submission thread first, so the captures reach the queue ahead of the
-		// copies that read them.
+		// DXVK's work goes to its submission thread first, so the captures reach the queue before their copies.
 		Interop->FlushRenderingCommands();
 
 		if (layers.Eyes)
@@ -351,9 +347,10 @@ namespace IzEngine
 		return LastError;
 	}
 
-	// The staging targets are D3DPOOL_DEFAULT, which the device has to be rid of before a reset.
+	// The staging targets are D3DPOOL_DEFAULT, which has to go before a reset.
 	void DX9XRVulkanBridge::Release()
 	{
+		State.Release();
 		for (DX9VulkanTarget& target : Targets)
 			ReleaseTarget(target);
 
@@ -361,6 +358,7 @@ namespace IzEngine
 			EdgesSurface->Release();
 		if (Edges)
 			Edges->Release();
+
 		EdgesSurface = nullptr;
 		Edges = nullptr;
 	}
@@ -374,6 +372,7 @@ namespace IzEngine
 		ID3DBlob* errors = nullptr;
 		const HRESULT hr = D3DCompile(FxaaSource, std::strlen(FxaaSource), "FXAA", nullptr, nullptr, "main", "ps_3_0",
 			D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, &errors);
+
 		if (errors)
 		{
 			if (FAILED(hr))
@@ -389,8 +388,7 @@ namespace IzEngine
 		return created;
 	}
 
-	// The frame goes through a texture of the eye's size, which FXAA samples, into the staging target. The
-	// device comes back as the renderer left it: its targets by hand, the rest through a state block.
+	// The state block does not cover the targets, so those are put back by hand.
 	bool DX9XRVulkanBridge::Antialias(DX9VulkanTarget& target, IDirect3DSurface9* source)
 	{
 		if (!CreateFxaa())
@@ -399,7 +397,6 @@ namespace IzEngine
 			LastError = "FXAA could not be compiled";
 			return false;
 		}
-
 		if (Edges)
 		{
 			D3DSURFACE_DESC current = {};
@@ -420,12 +417,12 @@ namespace IzEngine
 			{
 				if (Edges)
 					Edges->Release();
+
 				Edges = nullptr;
 				EdgesSurface = nullptr;
 				return false;
 			}
 		}
-
 		D3DSURFACE_DESC desc = {};
 		source->GetDesc(&desc);
 		const bool scaled = static_cast<int>(desc.Width) != target.Width || static_cast<int>(desc.Height) != target.Height;
@@ -435,13 +432,15 @@ namespace IzEngine
 		IDirect3DSurface9* targets[4] = {};
 		for (DWORD i = 0; i < 4; i++)
 			D3D9->GetRenderTarget(i, &targets[i]);
+
 		IDirect3DSurface9* depth = nullptr;
 		D3D9->GetDepthStencilSurface(&depth);
-		State.Capture();
+		State.Capture(D3D9);
 
 		D3D9->SetRenderTarget(0, target.Staging);
 		for (DWORD i = 1; i < 4; i++)
 			D3D9->SetRenderTarget(i, nullptr);
+
 		D3D9->SetDepthStencilSurface(nullptr);
 
 		const D3DVIEWPORT9 viewport = { 0, 0, static_cast<DWORD>(target.Width), static_cast<DWORD>(target.Height), 0, 1 };
@@ -493,6 +492,7 @@ namespace IzEngine
 		D3D9->SetDepthStencilSurface(depth);
 		if (depth)
 			depth->Release();
+
 		State.Apply();
 
 		target.Captured = target.Captured || drawn;
@@ -511,7 +511,6 @@ namespace IzEngine
 		target = {};
 	}
 
-	// A frame of another size than the swapchain is scaled to it.
 	bool DX9XRVulkanBridge::Capture(DX9VulkanTarget& target, const XRSwapchain& swapchain, IDirect3DSurface9* source)
 	{
 		if (!D3D9 || !source || !swapchain.Handle)
@@ -527,6 +526,7 @@ namespace IzEngine
 
 		if (FAILED(D3D9->StretchRect(source, nullptr, target.Staging, nullptr, scaled ? D3DTEXF_LINEAR : D3DTEXF_NONE)))
 			return false;
+
 		target.Captured = true;
 		return true;
 	}
@@ -542,7 +542,6 @@ namespace IzEngine
 			LastError = "the staging render target could not be created";
 			return false;
 		}
-
 		VkImageCreateInfo info{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
 		const bool mapped = SUCCEEDED(target.Staging->QueryInterface(__uuidof(ID3D9VkInteropTexture),
 								reinterpret_cast<void**>(&target.Texture)))
@@ -577,11 +576,12 @@ namespace IzEngine
 		submit.commandBufferCount = 1;
 		submit.pCommandBuffers = &copy->Commands;
 
-		// DXVK moves images to defragment memory, swapping the handle when a command list closes and freeing the
-		// old image once that list completes. Asked for after Submit's flush, under the lock, it is the live one.
+		// DXVK moves images to defragment memory and frees the old one when its command list completes.
+		// Asked for after Submit's flush, under the lock, it is the live one.
 		Interop->LockSubmissionQueue();
 		VkImage staging = VK_NULL_HANDLE;
 		VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+
 		if (SUCCEEDED(target.Texture->GetVulkanImageInfo(&staging, &layout, nullptr)))
 		{
 			Record(target, staging, layout, copy->Commands, reinterpret_cast<VkImage>(image));
@@ -593,8 +593,7 @@ namespace IzEngine
 		return copy->Submitted;
 	}
 
-	// Staging goes from DXVK's resting layout to a copy source and back, the runtime's image from colour
-	// attachment to copy destination and back, which is the layout OpenXR hands it over and takes it back in.
+	// OpenXR hands its image over as a colour attachment and takes it back the same way.
 	void DX9XRVulkanBridge::Record(const DX9VulkanTarget& target, VkImage staging, VkImageLayout layout,
 		VkCommandBuffer commands, VkImage image) const
 	{
@@ -615,6 +614,7 @@ namespace IzEngine
 		before[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 		before[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 		before[1].image = image;
+
 		for (VkImageMemoryBarrier& barrier : before)
 		{
 			barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -647,8 +647,7 @@ namespace IzEngine
 		Vk.EndCommandBuffer(commands);
 	}
 
-	// The next command buffer in the ring, once the GPU is done with its last copy. Waited on outside the
-	// queue lock, so DXVK keeps submitting meanwhile.
+	// Waited on outside the queue lock, so DXVK keeps submitting meanwhile.
 	DX9VulkanCopy* DX9XRVulkanBridge::NextCopy()
 	{
 		DX9VulkanCopy& copy = Copies[Next++ % Copies.size()];
@@ -656,6 +655,7 @@ namespace IzEngine
 		{
 			if (Vk.WaitForFences(Device, 1, &copy.Fence, VK_TRUE, UINT64_MAX) != VK_SUCCESS)
 				return nullptr;
+
 			copy.Submitted = false;
 		}
 		Vk.ResetFences(Device, 1, &copy.Fence);
@@ -663,7 +663,7 @@ namespace IzEngine
 		return &copy;
 	}
 
-	// For the copies still in flight, before an image they read or write goes away.
+	// Has to run before an image that copies in flight read or write goes away.
 	void DX9XRVulkanBridge::Wait()
 	{
 		for (DX9VulkanCopy& copy : Copies)
@@ -674,7 +674,6 @@ namespace IzEngine
 		}
 	}
 
-	// What DXVK is handed at startup: the known lists, and the runtime's own when a headset is already there.
 	void DXVKExtensions::Prepare(const XRVulkan& graphics)
 	{
 		Instance.assign(std::begin(KnownInstance), std::end(KnownInstance));
@@ -684,7 +683,6 @@ namespace IzEngine
 		KeepSupported(Instance, Device);
 	}
 
-	// The runtime's Vulkan extensions DXVK was not given: a session on a device without them is left unmade.
 	std::vector<std::string> DXVKExtensions::Missing(const XRVulkan& graphics)
 	{
 		std::vector<std::string> missing;
@@ -701,7 +699,7 @@ namespace IzEngine
 		return missing;
 	}
 
-	// The module these exports live in. The handle holds a reference, which DXVK's FreeLibrary returns.
+	// The handle holds a reference, which DXVK's FreeLibrary returns.
 	HMODULE DXVKExtensions::Provider()
 	{
 		if (Instance.empty() && Device.empty())

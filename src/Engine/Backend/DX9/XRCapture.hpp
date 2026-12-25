@@ -1,19 +1,14 @@
 #pragma once
-#include "Base.hpp"
 #include "StateBlock.hpp"
+#include "Volatile.hpp"
 
 #include "Engine/Backend/OpenXR/OpenXR.hpp"
-#include "Engine/Renderer/Base/GPUResource.hpp"
 
 namespace IzEngine
 {
-	// The D3D9 side of carrying a renderer's frames to OpenXR: the eyes and the panel captured into textures
-	// of their own, the frame buffer the renderer draws into at the headset's size, and the window's mirror.
-	// How the captures reach the runtime is left to the bridge built on it.
-	class API DX9XRCapture : public GPUResource
+	class API DX9XRCapture : public RHI::DX9Guest
 	{
 	public:
-		DX9XRCapture();
 		~DX9XRCapture() override;
 
 		bool Prepare(IDirect3DDevice9* device, const glm::ivec2& eyeSize, const glm::ivec2& panelSize);
@@ -49,7 +44,7 @@ namespace IzEngine
 
 	private:
 		IDirect3DSurface9* Target = nullptr;
-		DX9StateBlock State;
+		RHI::DX9StateBlock State;
 
 		RECT Fit(IDirect3DSurface9* screen, const glm::ivec2& size) const;
 		RECT Crop(IDirect3DSurface9* screen, const vec2& focus) const;

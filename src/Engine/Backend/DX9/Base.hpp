@@ -1,17 +1,15 @@
 #pragma once
-#include "Engine/Core/Common.hpp"
-
-#ifdef PLATFORM_WINDOWS
-	#include "Engine/Platform/Windows/Base.hpp"
-#endif
-
-#pragma warning(push)
-#pragma warning(disable : 26495)
+#include "Engine/Platform/Windows/Base.hpp"
+#include "Engine/Renderer/Device/Device.hpp"
 
 #include <d3d9.h>
-#include <d3dcompiler.h>
-#include <d3dx9.h>
+#include <wrl/client.h>
 
-#undef DrawText
+namespace IzEngine::RHI
+{
+	using Microsoft::WRL::ComPtr;
 
-#pragma warning(pop)
+	constexpr D3DFORMAT DepthTexture = static_cast<D3DFORMAT>(MAKEFOURCC('I', 'N', 'T', 'Z'));
+
+	class DX9Device;
+}
