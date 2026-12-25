@@ -35,7 +35,11 @@ namespace IzEngine
 	class API Log
 	{
 	public:
+		using Listener = std::function<void(const std::string& msg)>;
+
 		static void Write(const std::string& msg);
+		static void Listen(Listener listener);
+		static void SetFile(const std::filesystem::path& path);
 
 		template <typename... Args>
 		static void Write(std::format_string<Args...> fmt, Args&&... args)

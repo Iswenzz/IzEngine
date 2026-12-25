@@ -2,6 +2,12 @@
 
 namespace IzEngine
 {
+	void Window::Close()
+	{
+		if (!OnClose || OnClose())
+			Open = false;
+	}
+
 	void Window::SetCapture(bool state)
 	{
 		IsCapture = state;

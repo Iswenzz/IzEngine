@@ -1,0 +1,85 @@
+#pragma once
+#include "Engine/Core/Base.hpp"
+#include "Engine/Core/Base/Ref.hpp"
+
+namespace IzEngine
+{
+	enum class JobState : int
+	{
+		Waiting,
+		Running,
+		// Its work is over; the main thread still has to take the result.
+		Finishing,
+		Done,
+		Failed,
+		Cancelled,
+	};
+
+	class API JobContext
+	{
+	public:
+		void Progress(float fraction, const std::string& text = {});
+		void Fail(const std::string& reason);
+		bool IsCancelled() const;
+
+	private:
+		friend class Jobs;
+		friend class Job;
+
+		std::atomic<bool> Cancel = false;
+		mutable std::mutex Guard;
+		float Fraction = 0.0f;
+		std::string Text;
+		std::string Error;
+	};
+
+	class API JobCancelled : public std::exception
+	{
+	public:
+		const char* what() const noexcept override;
+	};
+
+	struct JobDesc
+	{
+		std::string Name;
+		std::vector<std::string> Plugins;
+		std::function<void(JobContext&)> Work;
+		// Runs on the main thread afterwards, whatever the outcome.
+		std::function<void(JobState, const std::string& error)> Done;
+	};
+
+	class API Job
+	{
+	public:
+		uint64_t Id = 0;
+		std::string Name;
+		std::vector<std::string> Plugins;
+
+		JobState State() const;
+		float Progress() const;
+		std::string Text() const;
+		std::string Error() const;
+		void Cancel();
+		bool IsOver() const;
+
+	private:
+		friend class Jobs;
+
+		JobContext Context;
+		std::atomic<int> Phase = 0;
+		JobDesc Desc;
+		std::thread Thread;
+	};
+
+	class API Jobs
+	{
+	public:
+		static Ref<Job> Start(JobDesc desc);
+		static void Pump();
+		static std::vector<Ref<Job>> List();
+		static bool IsBusy();
+		static void StopPlugin(const std::string& plugin);
+		static void StopAll();
+		static void Wait(const Ref<Job>& job);
+	};
+}

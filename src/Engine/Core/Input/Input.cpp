@@ -1,5 +1,8 @@
 #include "Input.hpp"
 
+#include "Keyboard.hpp"
+#include "Mouse.hpp"
+
 namespace IzEngine
 {
 	void Input::Reset()
@@ -8,6 +11,7 @@ namespace IzEngine
 		{
 			input.PrevState = input.State;
 			input.Pressed = false;
+
 			if (input.State == INPUT_UP)
 				input.State = INPUT_NONE;
 		}

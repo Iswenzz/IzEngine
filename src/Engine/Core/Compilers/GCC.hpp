@@ -20,3 +20,9 @@
 #define INLINE [[gnu::always_inline]]
 #define NOINLINE [[gnu::noinline]]
 #define ALIGN(n) [[gnu::aligned(n)]]
+#define COMPILER_VERSION (__GNUC__ * 100 + __GNUC_MINOR__)
+#if defined(_GLIBCXX_DEBUG)
+	#define COMPILER_CHECKED_CONTAINERS 1
+#else
+	#define COMPILER_CHECKED_CONTAINERS 0
+#endif

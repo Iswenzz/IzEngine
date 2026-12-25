@@ -40,7 +40,6 @@
 #define IZ_CPP extern "C++"
 #define IZ_ASM extern
 
-#define PLUGIN IZ_C EXPORT
 #define ENTRY IZ_C EXPORT
 #define BIT(n) (1U << (n))
 

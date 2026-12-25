@@ -8,5 +8,7 @@ namespace IzEngine
 	public:
 		static std::string ToLower(const std::string& str);
 		static std::string NormalizePath(const std::string& path);
+		static std::vector<uint32_t> Codepoints(const std::string& text);
+		static std::string Base64(std::span<const uint8_t> bytes);
 	};
 }

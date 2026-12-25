@@ -1,62 +1,101 @@
 #include "Base.hpp"
 
+#include "Engine/Core/Input/Keyboard.hpp"
+#include "Engine/Core/Input/Mouse.hpp"
 #include "Engine/Core/System/Window.hpp"
-#include "Engine/Renderer/Base/Renderer.hpp"
+#include "Unicode.hpp"
 
 #include <dwmapi.h>
+#include <shellapi.h>
 
 namespace IzEngine
 {
-	void Window::Initialize(const std::string& name)
+	constexpr COLORREF DarkCaption = RGB(21, 21, 21);
+
+	static std::vector<std::filesystem::path> TakeFiles(HDROP drop)
 	{
-		HINSTANCE instance = GetModuleHandle(nullptr);
-
-		const auto WndProc = [](HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
-		{ return static_cast<LRESULT>(Window::Update(hWnd, uMsg, wParam, lParam)); };
-
-		WNDCLASSEX wc = { 0 };
-		wc.cbSize = sizeof(wc);
-		wc.style = CS_CLASSDC;
-		wc.lpfnWndProc = static_cast<WNDPROC>(WndProc);
-		wc.cbClsExtra = 0;
-		wc.cbWndExtra = 0;
-		wc.hInstance = instance;
-		wc.hIcon = LoadIcon(0, IDI_APPLICATION);
-		wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-		wc.hbrBackground = nullptr;
-		wc.lpszMenuName = nullptr;
-		wc.lpszClassName = "WindowClass";
-		wc.hIconSm = LoadIcon(0, IDI_APPLICATION);
-		RegisterClassEx(&wc);
-
-		RECT screen;
-		GetWindowRect(GetDesktopWindow(), &screen);
-		Position = vec2((screen.right - Size.x) / 2, (screen.bottom - Size.y) / 2);
-
-		DWORD style = WS_OVERLAPPEDWINDOW;
-		HWND hwnd = CreateWindowEx(0, wc.lpszClassName, name.c_str(), style, Position.x, Position.y, Size.x, Size.y,
-			nullptr, nullptr, instance, nullptr);
-
-		ShowWindow(hwnd, SW_SHOW);
-		UpdateWindow(hwnd);
-
-		Handle = hwnd;
-		Open = Handle;
-
-		Input::Initialize();
-		Keyboard::Register();
-		Mouse::Register();
+		std::vector<std::filesystem::path> files;
+		for (UINT i = 0; i < DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0); i++)
+		{
+			std::wstring name(DragQueryFileW(drop, i, nullptr, 0) + 1, L'\0');
+			DragQueryFileW(drop, i, name.data(), static_cast<UINT>(name.size()));
+			name.pop_back();
+			files.emplace_back(name);
+		}
+		DragFinish(drop);
+		return files;
 	}
 
+	static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+	{
+		return Window::Update(hwnd, static_cast<int>(msg), wParam, lParam);
+	}
+
+	// The program's own icon is the first of its resources.
+	static HICON LoadProgramIcon(HINSTANCE instance)
+	{
+		const HICON icon = LoadIconW(instance, MAKEINTRESOURCEW(1));
+		return icon ? icon : LoadIconW(nullptr, reinterpret_cast<LPCWSTR>(IDI_APPLICATION));
+	}
+
+	bool Window::Initialize(const WindowDesc& desc)
+	{
+		Desc = desc;
+		IsSwapped = false;
+		IsHidden = desc.Hidden;
+		SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+		WNDCLASSEXW wc = { 0 };
+		wc.cbSize = sizeof(wc);
+		wc.style = CS_CLASSDC;
+		wc.lpfnWndProc = WndProc;
+		wc.hInstance = GetModuleHandleW(nullptr);
+		wc.hIcon = LoadProgramIcon(wc.hInstance);
+		wc.hCursor = LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_ARROW));
+		wc.hbrBackground = desc.Dark ? CreateSolidBrush(DarkCaption) : nullptr;
+		wc.lpszClassName = L"IzEngine";
+		RegisterClassExW(&wc);
+
+		RECT area = { 0 };
+		SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+		const LONG roomWidth = area.right - area.left;
+		const LONG roomHeight = area.bottom - area.top;
+		const LONG width = desc.Hidden ? desc.Width : std::min<LONG>(desc.Width, roomWidth);
+		const LONG height = desc.Hidden ? desc.Height : std::min<LONG>(desc.Height, roomHeight);
+
+		const HWND hwnd = CreateWindowExW(0, wc.lpszClassName, Unicode::Widen(desc.Title).c_str(),
+			desc.Hidden ? WS_POPUP : WS_OVERLAPPEDWINDOW, area.left + (roomWidth - width) / 2,
+			area.top + (roomHeight - height) / 2, width, height, nullptr, nullptr, wc.hInstance, nullptr);
+		if (!hwnd)
+		{
+			Log::WriteLine(Channel::Error, "Failed to open the window.");
+			return false;
+		}
+		Attach(hwnd);
+		SetDarkMode(desc.Dark);
+		DragAcceptFiles(hwnd, TRUE);
+
+		if (!desc.Hidden)
+			ShowWindow(hwnd, desc.Maximized ? SW_SHOWMAXIMIZED : SW_SHOWDEFAULT);
+		return true;
+	}
+
+	// Takes over a window of somebody else's, who goes on handling its messages and closes it.
 	void Window::Swap(void* handle)
 	{
-		Swapped = true;
+		IsSwapped = true;
+		IsHidden = false;
+		Attach(handle);
+	}
 
+	void Window::Attach(void* handle)
+	{
 		const HWND hwnd = reinterpret_cast<HWND>(handle);
 		Handle = handle;
 		Open = handle;
+		IsMinimized = false;
 
-		RECT rect;
+		RECT rect = { 0 };
 		GetWindowRect(hwnd, &rect);
 		Position = vec2(rect.left, rect.top);
 		GetClientRect(hwnd, &rect);
@@ -69,11 +108,18 @@ namespace IzEngine
 
 	void Window::Shutdown()
 	{
-		if (Handle)
+		Mouse::Hold(false);
+		if (Handle && !IsSwapped)
 			DestroyWindow(reinterpret_cast<HWND>(Handle));
+
+		Handle = nullptr;
+		Open = false;
+		OnClose = {};
+		OnDrop = {};
+		OnEnd = {};
 	}
 
-	int Window::Update(void* handle, int msg, uintptr_t arg1, uintptr_t arg2)
+	intptr_t Window::Update(void* handle, int msg, uintptr_t arg1, uintptr_t arg2)
 	{
 		const HWND hwnd = reinterpret_cast<HWND>(handle);
 		const WPARAM wParam = arg1;
@@ -95,96 +141,83 @@ namespace IzEngine
 			break;
 
 		case WM_MOVE:
-			Position = vec2(LOWORD(lParam), HIWORD(lParam));
+			Position = vec2(static_cast<int16_t>(LOWORD(lParam)), static_cast<int16_t>(HIWORD(lParam)));
 			break;
 
 		case WM_SIZE:
-			Size = vec2(LOWORD(lParam), HIWORD(lParam));
 			IsMinimized = wParam == SIZE_MINIMIZED;
-			if (Renderer::Active && !IsMinimized)
-				Renderer::Resize(Size);
+			if (IsMinimized)
+				break;
+
+			Size = vec2(LOWORD(lParam), HIWORD(lParam));
 			break;
+
+		case WM_GETMINMAXINFO:
+			reinterpret_cast<MINMAXINFO*>(lParam)->ptMinTrackSize = { static_cast<LONG>(Desc.MinWidth),
+				static_cast<LONG>(Desc.MinHeight) };
+			return 0;
+
+		case WM_DROPFILES:
+			if (OnDrop)
+				OnDrop(TakeFiles(reinterpret_cast<HDROP>(wParam)));
+			return 0;
 
 		case WM_CLOSE:
-			Open = false;
-			UI::Open = false;
-			DestroyWindow(hwnd);
-			break;
-
-		case WM_DESTROY:
-			PostQuitMessage(0);
-			break;
-		}
-		if (Intercept(hwnd, msg, wParam, lParam))
+			Close();
 			return 0;
-		return DefWindowProc(hwnd, msg, wParam, lParam);
+
+		case WM_ENDSESSION:
+			if (wParam && OnEnd)
+				OnEnd();
+			return 0;
+		}
+		// Windows shows its own cursor again over an answer of zero.
+		if (Intercept(hwnd, msg, wParam, lParam))
+			return msg == WM_SETCURSOR;
+		return DefWindowProcW(hwnd, msg, wParam, lParam);
 	}
 
+	// What a hooked window's owner asks with each message: whether it stays with the engine.
 	bool Window::Intercept(void* handle, int msg, uintptr_t arg1, uintptr_t arg2)
 	{
-		const HWND hwnd = reinterpret_cast<HWND>(handle);
-		const WPARAM wParam = arg1;
-		const LPARAM lParam = arg2;
-
 		if (msg == WM_KILLFOCUS)
 			Input::Release();
 
-		// The menu key belongs to the overlay, so its own key messages go no further. Only those:
-		// dropping every message of the frame the key goes down also drops the releases ImGui needs,
-		// and a modifier it never sees released stays down for good, which leaves the menu unable to
-		// take text.
-		switch (msg)
-		{
-		case WM_KEYDOWN:
-		case WM_KEYUP:
-		case WM_SYSKEYDOWN:
-		case WM_SYSKEYUP:
-			if (UI::MenuKeyEnabled && UI::KeyOpen.Input != Input_None && Input::MapKey(static_cast<int>(wParam)) == UI::KeyOpen.Input)
-				return true;
-			break;
-		}
-
-		if (!UI::Open)
-			return false;
-		{
-			std::scoped_lock lock(UI::InputMutex);
-			if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
-				return true;
-		}
-
-		// Alt and F10 send DefWindowProc into the system menu loop, and that loop swallows every
-		// keystroke until another Alt, an Escape or a click dismisses it. There is no menu bar to
-		// reach that way, and the menu key is F10 by default. Only while the overlay is open: closed,
-		// the key is the host application's to bind.
-		switch (msg)
-		{
-		case WM_SYSKEYDOWN:
-		case WM_SYSKEYUP:
-			return wParam == VK_MENU || wParam == VK_F10;
-		case WM_SYSCHAR:
-			return true;
-		case WM_SYSCOMMAND:
-			return (wParam & 0xFFF0) == SC_KEYMENU || (wParam & 0xFFF0) == SC_MOUSEMENU;
-		}
-		return false;
+		const WindowFilter filter = Filter;
+		return filter && filter(handle, msg, arg1, arg2);
 	}
 
+	// Takes what the system has sent. False once the window is closed.
 	bool Window::Frame()
 	{
 		const HWND hwnd = reinterpret_cast<HWND>(Handle);
 
 		MSG msg = { 0 };
-		while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
+		while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
 		{
 			TranslateMessage(&msg);
-			DispatchMessage(&msg);
+			DispatchMessageW(&msg);
 		}
-		if (AppliedCapture != IsCapture)
+		Mouse::Follow();
+
+		if (!IsHidden && AppliedCapture != IsCapture)
 		{
 			SetWindowDisplayAffinity(hwnd, IsCapture ? WDA_NONE : WDA_EXCLUDEFROMCAPTURE);
 			AppliedCapture = IsCapture;
 		}
 		return Open;
+	}
+
+	void Window::Restore()
+	{
+		if (IsHidden)
+			return;
+
+		const HWND hwnd = reinterpret_cast<HWND>(Handle);
+		if (IsIconic(hwnd))
+			ShowWindow(hwnd, SW_RESTORE);
+		if (IsBehind())
+			SetForegroundWindow(hwnd);
 	}
 
 	void Window::BorderlessFullscreen()
@@ -210,17 +243,62 @@ namespace IzEngine
 		SetWindowLongPtr(hwnd, GWL_STYLE, value);
 	}
 
+	void Window::SetTitle(const std::string& title)
+	{
+		if (title == Desc.Title)
+			return;
+
+		Desc.Title = title;
+		SetWindowTextW(reinterpret_cast<HWND>(Handle), Unicode::Widen(title).c_str());
+	}
+
 	void Window::SetDarkMode(bool state)
 	{
 		const HWND hwnd = reinterpret_cast<HWND>(Window::Handle);
-		BOOL dark = state;
-		if (FAILED(DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark))))
-			DwmSetWindowAttribute(hwnd, 19, &dark, sizeof(dark));
+		const BOOL dark = state;
+		const COLORREF caption = state ? DarkCaption : DWMWA_COLOR_DEFAULT;
+
+		// Before Windows 10 20H1 the attribute had another number.
+		if (FAILED(DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark))))
+			DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE - 1, &dark, sizeof(dark));
+		DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
 	}
 
+	// Of the monitor the window is on, or the main one while there is no window.
 	float Window::GetDisplayScale()
 	{
-		return static_cast<float>(GetDpiForSystem()) / 96.0f;
+		if (IsHidden)
+			return 1.0f;
+
+		const HWND hwnd = reinterpret_cast<HWND>(Handle);
+		return static_cast<float>(hwnd ? GetDpiForWindow(hwnd) : GetDpiForSystem()) / 96.0f;
+	}
+
+	WindowDesc Window::GetPlacement()
+	{
+		WindowDesc desc = Desc;
+		WINDOWPLACEMENT place = { 0 };
+
+		place.length = sizeof(place);
+		if (GetWindowPlacement(reinterpret_cast<HWND>(Handle), &place))
+		{
+			desc.Width = place.rcNormalPosition.right - place.rcNormalPosition.left;
+			desc.Height = place.rcNormalPosition.bottom - place.rcNormalPosition.top;
+			desc.Maximized = place.showCmd == SW_SHOWMAXIMIZED || place.flags & WPF_RESTORETOMAXIMIZED;
+		}
+		return desc;
+	}
+
+	// Another program has the keyboard. Panels torn off into windows of their own still count as this one.
+	bool Window::IsBehind()
+	{
+		const HWND front = GetForegroundWindow();
+		if (IsHidden || !front)
+			return false;
+
+		DWORD process = 0;
+		GetWindowThreadProcessId(front, &process);
+		return process != GetCurrentProcessId();
 	}
 
 	bool Window::IsCursorVisible()

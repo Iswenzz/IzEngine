@@ -28,6 +28,7 @@ namespace IzEngine
 		{
 			const int x = static_cast<int16_t>(LOWORD(static_cast<DWORD>(state)));
 			const int y = static_cast<int16_t>(HIWORD(static_cast<DWORD>(state)));
+
 			Position = { x, y };
 			return;
 		}
@@ -46,11 +47,11 @@ namespace IzEngine
 				return;
 			if (GetRawInputData(hRaw, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != size)
 				return;
+
 			ProcessRaw(&raw);
 		}
 	}
 
-	// A raw input report already read, of any device.
 	void Mouse::ProcessRaw(const void* input)
 	{
 		const RAWINPUT& raw = *static_cast<const RAWINPUT*>(input);
@@ -77,5 +78,48 @@ namespace IzEngine
 			Input::SetState(Button_Middle, INPUT_DOWN);
 		if (raw.data.mouse.usButtonFlags & RI_MOUSE_BUTTON_3_UP)
 			Input::SetState(Button_Middle, INPUT_UP);
+	}
+
+	// Hides the cursor and keeps it in place, so that a drag never ends at the edge of the screen.
+	void Mouse::Hold(bool state)
+	{
+		if (state == Held || Window::IsHidden)
+			return;
+
+		Held = state;
+		HeldDelta = {};
+
+		if (!state)
+		{
+			while (ShowCursor(TRUE) < 0)
+				;
+			return;
+		}
+		POINT at = { 0 };
+		GetCursorPos(&at);
+		HeldAt = vec2(at.x, at.y);
+
+		while (ShowCursor(FALSE) >= 0)
+			;
+	}
+
+	bool Mouse::IsHeld()
+	{
+		return Held;
+	}
+
+	// Once a frame. Lets go when another program comes to the front.
+	void Mouse::Follow()
+	{
+		if (!Held)
+			return;
+
+		POINT at = { 0 };
+		GetCursorPos(&at);
+		HeldDelta = vec2(at.x, at.y) - HeldAt;
+		SetCursorPos(static_cast<int>(HeldAt.x), static_cast<int>(HeldAt.y));
+
+		if (Window::IsBehind())
+			Hold(false);
 	}
 }

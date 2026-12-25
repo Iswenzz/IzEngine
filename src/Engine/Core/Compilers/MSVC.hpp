@@ -20,3 +20,5 @@
 #define FASTCALL __fastcall
 #define STDCALL __stdcall
 #define ALIGN(n) __declspec(align(n))
+#define COMPILER_VERSION _MSC_VER
+#define COMPILER_CHECKED_CONTAINERS _ITERATOR_DEBUG_LEVEL
