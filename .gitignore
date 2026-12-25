@@ -1,3 +1,8 @@
 .vs/
 .vscode/
 build/
+*.log
+
+# Plugins of others, each cloned here from its own repository
+/src/Plugins/*/
+!/src/Plugins/GLTF/
