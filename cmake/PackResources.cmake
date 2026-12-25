@@ -1,5 +1,5 @@
-# Run with cmake -P from the archive's staging directory: copies the files under each of DIRS (joined with |)
-# into TOP/, later directories replacing earlier ones, skips paths matching EXCLUDE, and zips TOP into OUTPUT.
+# Run with cmake -P from the archive's staging directory. DIRS is joined with |, and later directories
+# replace earlier ones.
 string(REPLACE "|" ";" DIRS "${DIRS}")
 string(REPLACE "|" ";" EXCLUDE "${EXCLUDE}")
 

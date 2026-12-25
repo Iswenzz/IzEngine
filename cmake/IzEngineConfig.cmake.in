@@ -1,0 +1,11 @@
+# This build of the engine, for a plugin with a solution of its own: find_package(IzEngine CONFIG REQUIRED).
+include(CMakeFindDependencyMacro)
+find_dependency(glm CONFIG)
+find_dependency(imgui CONFIG)
+find_dependency(implot CONFIG)
+find_dependency(libzippp CONFIG)
+find_dependency(nlohmann_json CONFIG)
+
+set(IzEngine_BIN "@IzEngine_BIN@")
+include("${CMAKE_CURRENT_LIST_DIR}/IzEngineTargets.cmake")
+include("@PROJECT_SOURCE_DIR@/cmake/Plugins.cmake")

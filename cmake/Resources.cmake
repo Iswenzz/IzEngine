@@ -1,6 +1,5 @@
-# Resource archives (fonts.zip, shaders.zip, textures.zip, ...) built from loose folders instead of committed
-# zips: resources/<name>/ of the engine, then of the app, packed under a capitalised top folder (fonts/ goes
-# to Fonts/). An app file replaces the engine file at the same path.
+# Packs resources/<name>/ of the engine, then of the app, under a capitalised top folder.
+# An app file replaces the engine file at the same path.
 set(IZ_ENGINE_RESOURCES ${CMAKE_CURRENT_LIST_DIR}/../resources CACHE INTERNAL "")
 set(IZ_PACK_RESOURCES ${CMAKE_CURRENT_LIST_DIR}/PackResources.cmake CACHE INTERNAL "")
 
@@ -11,14 +10,21 @@ function(iz_resource_archives)
 
 	foreach(NAME ${ARG_NAMES})
 		set(DIRS ${IZ_ENGINE_RESOURCES}/${NAME} ${ARG_SOURCE}/${NAME})
+		if(NAME STREQUAL "shaders")
+			set(DIRS ${ARG_SOURCE}/${NAME})
+		endif()
 		set(FILES)
 		foreach(DIR ${DIRS})
 			file(GLOB_RECURSE FOUND CONFIGURE_DEPENDS ${DIR}/*)
 			list(APPEND FILES ${FOUND})
 		endforeach()
-		foreach(PATTERN ${ARG_EXCLUDE})
+		set(EXCLUDE ${ARG_EXCLUDE})
+		foreach(PATTERN ${EXCLUDE})
 			list(FILTER FILES EXCLUDE REGEX ${PATTERN})
 		endforeach()
+		if(NOT FILES)
+			continue()
+		endif()
 
 		string(SUBSTRING ${NAME} 0 1 FIRST)
 		string(SUBSTRING ${NAME} 1 -1 REST)
@@ -29,7 +35,7 @@ function(iz_resource_archives)
 
 		# Lists go to the script joined with | since a ; would split the argument.
 		string(JOIN "|" DIR_ARG ${DIRS})
-		string(JOIN "|" EXCLUDE_ARG ${ARG_EXCLUDE})
+		string(JOIN "|" EXCLUDE_ARG ${EXCLUDE})
 		add_custom_command(
 			OUTPUT ${OUTPUT}
 			COMMAND ${CMAKE_COMMAND} -DDIRS=${DIR_ARG} -DEXCLUDE=${EXCLUDE_ARG} -DTOP=${FIRST}${REST}

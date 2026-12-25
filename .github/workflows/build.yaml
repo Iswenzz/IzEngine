@@ -9,18 +9,21 @@ on:
 env:
   BUILD_TYPE: Release
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
     - name: CMake
-      uses: lukka/get-cmake@latest
+      uses: lukka/get-cmake@bfa51c43844b33e09e8759b33b95d6b66f879944 # latest
 
     - name: Vcpkg
-      uses: lukka/run-vcpkg@v11
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11
       with:
         vcpkgGitCommitId: bd136dad4da8059ba93f71412f52b2ec7c09d377
 
@@ -31,7 +34,31 @@ jobs:
         cmake --build . --config ${{env.BUILD_TYPE}}
 
     - name: Artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: build-artifact
         path: build
+
+  editor:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: CMake
+      uses: lukka/get-cmake@bfa51c43844b33e09e8759b33b95d6b66f879944 # latest
+
+    - name: Vcpkg
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165 # v11
+      with:
+        vcpkgGitCommitId: bd136dad4da8059ba93f71412f52b2ec7c09d377
+
+    - name: Build
+      run: |
+        cmake --preset x64-windows-editor-tests -B build -DBUILD_TESTING=ON
+        cmake --build build --config ${{env.BUILD_TYPE}} --parallel
+
+    # Without a graphics card this draws on Microsoft's software one, so Render, which compares the two, stays out.
+    - name: Test
+      run: ctest --test-dir build -C ${{env.BUILD_TYPE}} --output-on-failure -E "Render"

@@ -1,0 +1,15 @@
+# The toolchain of a plugin with a solution of its own: the packages of its vcpkg.json, and those it shares with this
+# build of the engine in the engine's versions.
+set(VCPKG_TARGET_TRIPLET @VCPKG_TARGET_TRIPLET@)
+set(VCPKG_MANIFEST_NO_DEFAULT_FEATURES ON)
+set(VCPKG_MANIFEST_FEATURES "@PLUGIN_FEATURES@")
+set(VCPKG_MANIFEST_DIR ${CMAKE_BINARY_DIR}/manifest)
+set(IzEngine_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE PATH "The engine's build folder")
+
+get_property(TRYING GLOBAL PROPERTY IN_TRY_COMPILE)
+if(NOT TRYING)
+	include("@PROJECT_SOURCE_DIR@/cmake/PluginManifest.cmake")
+	iz_plugin_manifest(${CMAKE_SOURCE_DIR}/vcpkg.json ${VCPKG_MANIFEST_DIR})
+endif()
+
+include("@VCPKG_ROOT@/scripts/buildsystems/vcpkg.cmake")

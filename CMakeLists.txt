@@ -3,24 +3,55 @@ project(IzEngine VERSION 1.0.0 LANGUAGES CXX)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-# CMake
 set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 include(ClangTools)
+include(Plugins)
 include(Resources)
+include(Shaders)
 
-# Dependencies
-find_package(CURL REQUIRED)
+option(BUILD_HOOKS "Build the packages of Memory's hooks and assembler" ON)
+option(BUILD_NETWORK "Build HTTP and WebSocket" ON)
+option(BUILD_CRASH "Build crash reports" ON)
+option(BUILD_SCENE "Build scenes, their assets, plugins and renderer" ${PROJECT_IS_TOP_LEVEL})
+option(BUILD_EXAMPLES "Build the example programs" ${PROJECT_IS_TOP_LEVEL})
+option(BUILD_EDITOR "Build the Editor and its plugins, with the engine as a DLL" OFF)
+option(BUILD_EDITOR_TESTS "Build the Editor's interface tests" OFF)
+
+if(BUILD_CRASH AND NOT (BUILD_HOOKS AND BUILD_NETWORK))
+	message(FATAL_ERROR "ERROR: BUILD_CRASH needs BUILD_HOOKS and BUILD_NETWORK.")
+endif()
+
+if(BUILD_EXAMPLES AND NOT BUILD_SCENE)
+	message(FATAL_ERROR "ERROR: BUILD_EXAMPLES needs BUILD_SCENE.")
+endif()
+
+if(BUILD_EDITOR)
+	if(NOT BUILD_SCENE)
+		message(FATAL_ERROR "ERROR: BUILD_EDITOR needs BUILD_SCENE.")
+	endif()
+	set(IzEngine_BIN ${CMAKE_BINARY_DIR}/bin)
+	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${IzEngine_BIN})
+endif()
+
 find_package(glm CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(implot CONFIG REQUIRED)
 find_package(libzippp CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-find_package(PolyHook_2 CONFIG REQUIRED)
-find_package(sentry CONFIG REQUIRED)
+find_package(Stb REQUIRED)
 
-if(GRAPHICS_API_DX9)
-	find_package(DirectXSDK REQUIRED)
+if(BUILD_HOOKS)
+	find_package(PolyHook_2 CONFIG REQUIRED)
+endif()
+
+if(BUILD_NETWORK)
+	find_package(CURL REQUIRED)
+endif()
+
+if(BUILD_CRASH)
+	find_package(sentry CONFIG REQUIRED)
 endif()
 
 if(BUILD_CEF)
@@ -35,11 +66,11 @@ if(BUILD_VULKAN)
 	find_package(VulkanHeaders CONFIG REQUIRED)
 endif()
 
-# Tests
 if(BUILD_TESTING)
 	include(CTest)
 	find_package(GTest CONFIG REQUIRED)
 	add_executable(IzEngine.Tests)
+	set_target_properties(IzEngine.Tests PROPERTIES PROJECT_LABEL Engine.Tests FOLDER Tests)
 	add_test(NAME IzEngine COMMAND IzEngine.Tests)
 
 	target_link_libraries(IzEngine.Tests PRIVATE
@@ -48,7 +79,26 @@ if(BUILD_TESTING)
 		GTest::gtest_main
 		GTest::gmock
 		GTest::gmock_main)
+	if(BUILD_EDITOR)
+		target_compile_definitions(IzEngine.Tests PRIVATE
+			TEST_PLUGINS="${CMAKE_BINARY_DIR}/bin/$<CONFIG>/TestPlugins"
+			REAL_PLUGINS="${CMAKE_BINARY_DIR}/bin/$<CONFIG>/Plugins"
+			TEST_SCENES="${PROJECT_SOURCE_DIR}/tests/scenes")
+	endif()
 endif()
 
-# Build
 add_subdirectory(src)
+
+if(BUILD_EDITOR AND BUILD_TESTING)
+	add_subdirectory(tests)
+endif()
+
+# For plugins that have a solution of their own
+if(BUILD_EDITOR)
+	set(PLUGIN_FEATURES ${VCPKG_MANIFEST_FEATURES})
+	list(REMOVE_DUPLICATES PLUGIN_FEATURES)
+	list(REMOVE_ITEM PLUGIN_FEATURES tests)
+	export(TARGETS IzEngine FILE ${CMAKE_BINARY_DIR}/IzEngineTargets.cmake)
+	configure_file(cmake/IzEngineConfig.cmake.in IzEngineConfig.cmake @ONLY)
+	configure_file(cmake/IzEngineToolchain.cmake.in IzEngineToolchain.cmake @ONLY)
+endif()

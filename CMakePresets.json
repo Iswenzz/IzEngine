@@ -15,6 +15,33 @@
 				"PLATFORM_WINDOWS": true,
 				"GRAPHICS_API_DX9": true
 			}
+		},
+		{
+			"name": "x64-windows-editor",
+			"generator": "Visual Studio 18 2026",
+			"architecture": "x64",
+			"cacheVariables": {
+				"CMAKE_TOOLCHAIN_FILE": ".vcpkg/x64-windows.cmake",
+				"PLATFORM_WINDOWS": true,
+				"GRAPHICS_API_DX9": true,
+				"GRAPHICS_API_DX11": true,
+				"BUILD_HOOKS": false,
+				"BUILD_NETWORK": false,
+				"BUILD_CRASH": false,
+				"BUILD_EDITOR": true,
+				"BUILD_TESTING": true,
+				"VCPKG_MANIFEST_NO_DEFAULT_FEATURES": true,
+				"VCPKG_MANIFEST_FEATURES": "editor"
+			}
+		},
+		{
+			"name": "x64-windows-editor-tests",
+			"inherits": "x64-windows-editor",
+			"cacheVariables": {
+				"BUILD_TESTING": false,
+				"BUILD_EDITOR_TESTS": true,
+				"VCPKG_MANIFEST_FEATURES": "editor;editor-tests"
+			}
 		}
 	]
 }

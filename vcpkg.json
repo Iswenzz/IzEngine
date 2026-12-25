@@ -3,7 +3,34 @@
 	"version": "1.0.0",
 	"description": "A modern cross-platform engine framework for creating modded game clients.",
   	"homepage": "https://github.com/Iswenzz/IzEngine",
+	"default-features": ["hooks", "network", "crash"],
 	"features": {
+		"hooks": {
+			"description": "Build hooks",
+			"dependencies": ["polyhook2"]
+		},
+		"network": {
+			"description": "Build HTTP and WebSocket",
+			"dependencies": [
+				{ "name": "curl", "features": ["non-http", "openssl", "ssh"], "default-features": false }
+			]
+		},
+		"crash": {
+			"description": "Build crash reports",
+			"dependencies": ["sentry-native"]
+		},
+		"editor": {
+			"description": "Build the Editor",
+			"dependencies": [
+				{ "name": "imgui", "features": ["docking-experimental"] }
+			]
+		},
+		"editor-tests": {
+			"description": "Build the Editor's own tests",
+			"dependencies": [
+				{ "name": "imgui", "features": ["test-engine"] }
+			]
+		},
 		"windows": {
 			"description": "Build Windows",
 			"dependencies": [
@@ -13,8 +40,13 @@
 		"dx9": {
 			"description": "Build DX9",
 			"dependencies": [
-				{ "name": "imgui", "features": ["dx9-binding"] },
-				"dxsdk-d3dx"
+				{ "name": "imgui", "features": ["dx9-binding"] }
+			]
+		},
+		"dx11": {
+			"description": "Build DX11",
+			"dependencies": [
+				{ "name": "imgui", "features": ["dx11-binding"] }
 			]
 		},
 		"cef": {
@@ -35,28 +67,26 @@
 		}
 	},
 	"dependencies": [
-		{ "name": "curl", "features": ["non-http", "openssl", "ssh"], "default-features": false },
 		"glm",
 		{ "name": "imgui", "features": ["club", "markdown"] },
 		"implot",
 		"libzippp",
 		"nlohmann-json",
-		"polyhook2",
-		"sentry-native"
+		"stb"
 	],
 	"overrides": [
 		{ "name": "cef", "version": "149.0.6" },
 		{ "name": "curl", "version": "8.14.1" },
-        { "name": "dxsdk-d3dx", "version": "9.29.952.8#7" },
 		{ "name": "glm", "version": "1.0.1#2" },
 		{ "name": "gtest", "version": "1.14.0#1" },
-        { "name": "imgui", "version": "1.92.8" },
-        { "name": "implot", "version": "0.16#1" },
-		{ "name": "libzippp", "version": "7.1-1.10.1"},
-        { "name": "nlohmann-json", "version": "3.11.3" },
+		{ "name": "imgui", "version": "1.92.8#1" },
+		{ "name": "implot", "version": "0.16#1" },
+		{ "name": "libzippp", "version": "7.1-1.10.1" },
+		{ "name": "nlohmann-json", "version": "3.11.3" },
 		{ "name": "openxr-loader", "version": "1.0.22#3" },
-        { "name": "polyhook2", "version": "2024-02-08" },
-        { "name": "sentry-native", "version": "0.12.1" },
+		{ "name": "polyhook2", "version": "2024-02-08" },
+		{ "name": "sentry-native", "version": "0.12.1" },
+		{ "name": "stb", "version": "2023-04-11#1" },
 		{ "name": "vulkan-headers", "version": "1.4.309.0" }
-    ]
+	]
 }

@@ -5,5 +5,5 @@ echo [+] Build
 rmdir build /s /q
 mkdir build
 cd build
-cmake .. --preset x86-windows-dx9
+cmake .. --preset x64-windows-editor
 cmake --build . --config Release
