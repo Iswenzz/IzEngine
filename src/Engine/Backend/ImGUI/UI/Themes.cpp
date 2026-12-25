@@ -170,10 +170,12 @@ namespace IzEngine::UC
 		Style = ImGui::GetStyle();
 		PlotStyle = ImPlot::GetStyle();
 
+		UI::HUDMenu();
 		if (ImGui::Button(UI::Text("engine.theme.default", "Default Theme").c_str()))
 			Default();
 
 		ImGui::Separator();
+
 		// Both editors name their tabs and fields alike: without a scope each, ImGui reports conflicting ids
 		ImGui::PushID("ImGui");
 		ImGui::ShowStyleEditor();

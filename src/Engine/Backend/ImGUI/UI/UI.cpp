@@ -1,6 +1,7 @@
 #include "UI.hpp"
 
 #include "Memory.hpp"
+#include "Theme.hpp"
 #include "Themes.hpp"
 
 #include "Engine/Backend/ImGUI/Common.hpp"
@@ -12,9 +13,13 @@
 
 namespace IzEngine
 {
-	// Only keys nothing else uses: a mouse button, a letter or Space as the menu key toggled the menu on every click or keystroke,
-	// the one meant to rebind it included
-	static bool IsMenuKey(InputEnum key)
+	constexpr float MinHUDScale = 0.5f;
+	constexpr float MaxHUDScale = 2.0f;
+	constexpr float MaxSafeArea = 0.15f;
+
+	// Only keys nothing else uses: a mouse button, a letter or Space would toggle the menu on every click
+	// or keystroke.
+	static bool CanOpenMenu(InputEnum key)
 	{
 		switch (key)
 		{
@@ -33,8 +38,7 @@ namespace IzEngine
 		IZ_ASSERT(!Active, "UI already initialized.");
 		IZ_ASSERT(Window::Handle, "Window is not initialized.");
 
-		Screen = VirtualScreen(Window::Size);
-		Size = Screen.VirtualToReal.y * Scale;
+		Resize(Window::Size);
 
 		Context = ImGui::CreateContext();
 		PlotContext = ImPlot::CreateContext();
@@ -42,40 +46,58 @@ namespace IzEngine
 
 		if (PersistLayout)
 			Environment::Load(Serialized, "ui.json");
-
-		KeyOpen = Bind(Key_F10);
-		if (Serialized.contains("KeyOpen"))
-			KeyOpen = Serialized["KeyOpen"];
-		if (!IsMenuKey(KeyOpen.Input))
-			KeyOpen = Bind(Key_F10);
-
-		Add<UC::Themes>();
-		Add<UC::Memory>();
+		if (Overlay)
+			LoadOverlay();
 
 		Setup();
 
 		Active = true;
+		Open = !Overlay;
+		Window::Filter = &UI::Process;
 
-		// An app with the menu key off has no menu to announce, so it pushes no welcome at all.
-		static bool welcomed = false;
-		if (!welcomed && MenuKeyEnabled)
+		if (Overlay && MenuKeyEnabled)
+			Welcome();
+	}
+
+	// The menu's key, the HUD's size and the windows every overlay has.
+	void UI::LoadOverlay()
+	{
+		KeyOpen = Bind(Key_F10);
+		if (Serialized.contains("KeyOpen"))
+			KeyOpen = Serialized["KeyOpen"];
+		if (!CanOpenMenu(KeyOpen.Input))
+			KeyOpen = Bind(Key_F10);
+		if (Serialized.contains("HUD") && Serialized["HUD"].is_object())
 		{
-			welcomed = true;
-			constexpr auto english = "{} — Press {} to open the menu";
-			const std::string_view name = APPLICATION_NAME;
-			const char* bound = Input::GetName(KeyOpen.Input);
-			const std::string_view key = bound ? bound : "";
-			std::string message;
-			try
-			{
-				message = std::vformat(Text("engine.welcome", english), std::make_format_args(name, key));
-			}
-			catch (const std::format_error&)
-			{
-				message = std::vformat(english, std::make_format_args(name, key));
-			}
-			Notifications::Push(message, NotificationLevel::Info, 6.0f, 2.0f);
+			const nlohmann::json& hud = Serialized["HUD"];
+			Draw2D::Screen.Scale = std::clamp(hud.value("Scale", 1.0f), MinHUDScale, MaxHUDScale);
+			Draw2D::Screen.SafeArea = std::clamp(hud.value("SafeArea", 0.0f), 0.0f, MaxSafeArea);
 		}
+		Add<UC::Themes>();
+		Add<UC::Memory>();
+	}
+
+	void UI::Welcome()
+	{
+		static bool welcomed = false;
+		if (std::exchange(welcomed, true))
+			return;
+
+		constexpr auto english = "{} — Press {} to open the menu";
+		const std::string_view name = APPLICATION_NAME;
+		const char* bound = Input::GetName(KeyOpen.Input);
+		const std::string_view key = bound ? bound : "";
+		std::string message;
+
+		try
+		{
+			message = std::vformat(Text("engine.welcome", english), std::make_format_args(name, key));
+		}
+		catch (const std::format_error&)
+		{
+			message = std::vformat(english, std::make_format_args(name, key));
+		}
+		Notifications::Push(message, NotificationLevel::Info, 6.0f, 2.0f);
 	}
 
 	void UI::UpdateContext()
@@ -91,13 +113,45 @@ namespace IzEngine
 		ImGuiIO& io = ImGui::GetIO();
 		io.IniFilename = nullptr;
 		io.ConfigWindowsMoveFromTitleBarOnly = true;
+#ifdef IMGUI_HAS_DOCK
+		if (Docking)
+		{
+			io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+			io.ConfigViewportsNoTaskBarIcon = true;
 
+			if (!Window::IsHidden)
+				io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+		}
+#endif
+		if (Overlay)
+		{
+			LoadFonts();
+			ImGui::GetStyle().FontScaleMain = Size / 2;
+		}
+		else
+		{
+			Theme::LoadFonts();
+			Theme::Apply(Window::GetDisplayScale());
+		}
+		ImGui::MarkConfig.linkIcon = ICON_FA_LINK;
+		ImGui::MarkConfig.linkCallback = MarkdownLink;
+		ImGui::MarkConfig.imageCallback = MarkdownImage;
+		ImGui::MarkConfig.formatCallback = MarkdownFormat;
+		ImGui::MarkConfig.tooltipCallback = nullptr;
+		ImGui::MarkConfig.headingFormats[0] = { ImGui::H1, true };
+		ImGui::MarkConfig.headingFormats[1] = { ImGui::H2, true };
+		ImGui::MarkConfig.headingFormats[2] = { ImGui::H3, false };
+		ImGui::MarkConfig.userData = nullptr;
+	}
+
+	void UI::LoadFonts()
+	{
+		ImGuiIO& io = ImGui::GetIO();
 		static auto openSans = VFS::GetFile("Fonts/OpenSans-Regular.ttf");
 		static auto faRegular = VFS::GetFile("Fonts/fa-regular-400.ttf");
 		static auto faSolid = VFS::GetFile("Fonts/fa-solid-900.ttf");
 		static auto faBrands = VFS::GetFile("Fonts/fa-brands-400.ttf");
 
-		ImGui::GetStyle().FontScaleMain = Size / 2;
 		const float fontSize = 16;
 		const float iconSize = fontSize * 0.8;
 
@@ -133,16 +187,6 @@ namespace IzEngine
 		}
 		if (io.Fonts->Fonts.empty())
 			io.Fonts->AddFontDefault();
-
-		ImGui::MarkConfig.linkIcon = ICON_FA_LINK;
-		ImGui::MarkConfig.linkCallback = MarkdownLink;
-		ImGui::MarkConfig.imageCallback = MarkdownImage;
-		ImGui::MarkConfig.formatCallback = MarkdownFormat;
-		ImGui::MarkConfig.tooltipCallback = nullptr;
-		ImGui::MarkConfig.headingFormats[0] = { ImGui::H1, true };
-		ImGui::MarkConfig.headingFormats[1] = { ImGui::H2, true };
-		ImGui::MarkConfig.headingFormats[2] = { ImGui::H3, false };
-		ImGui::MarkConfig.userData = nullptr;
 	}
 
 	void UI::Save()
@@ -150,7 +194,11 @@ namespace IzEngine
 		for (const auto& [_, frame] : Frames)
 			frame->Serialize(Serialized[frame->Name]);
 
-		Serialized["KeyOpen"] = KeyOpen;
+		if (Overlay)
+		{
+			Serialized["KeyOpen"] = KeyOpen;
+			Serialized["HUD"] = { { "Scale", Draw2D::Screen.Scale }, { "SafeArea", Draw2D::Screen.SafeArea } };
+		}
 		if (PersistLayout)
 			Environment::Save(Serialized, "ui.json");
 	}
@@ -159,9 +207,12 @@ namespace IzEngine
 	{
 		IZ_ASSERT(Active, "UI already shutdown.");
 
+		Window::Filter = nullptr;
 		Save();
+
 		for (const auto& [_, frame] : Frames)
 			frame->Release();
+
 		Frames.clear();
 
 		UpdateContext();
@@ -205,6 +256,11 @@ namespace IzEngine
 
 	void UI::Begin()
 	{
+		if (Screen.Size != Window::Size)
+			Resize(Window::Size);
+		if (Window::IsHidden)
+			ImGui::GetIO().DisplaySize = Window::Size;
+
 		{
 			std::scoped_lock lock(InputMutex);
 			ImGui::NewFrame();
@@ -212,6 +268,13 @@ namespace IzEngine
 		ImGui::ComputeRainbow();
 		Notifications::Render();
 
+		if (Overlay)
+			Toggle();
+	}
+
+	// Opens and closes the interface over a game, which gets a cursor of its own.
+	void UI::Toggle()
+	{
 		if (Modal)
 		{
 			Open = true;
@@ -221,13 +284,11 @@ namespace IzEngine
 			if (Input::IsPressed(Key_Escape))
 				Open = false;
 
-			// A key bound in the settings that the menu cannot use goes back to F10 at once
-			if (!IsMenuKey(KeyOpen.Input))
+			if (!CanOpenMenu(KeyOpen.Input))
 				KeyOpen = Bind(Key_F10);
 			if (MenuKeyEnabled && KeyOpen.IsPressed())
 				Open = !Open;
 		}
-
 		ImGui::GetIO().MousePos = Mouse::Position;
 		ImGui::GetIO().MouseDrawCursor = UI::Open;
 	}
@@ -237,12 +298,25 @@ namespace IzEngine
 		ImGui::Render();
 	}
 
+	// The windows that were torn off the main one.
+	void UI::DrawViewports()
+	{
+#ifdef IMGUI_HAS_VIEWPORT
+		if (!(ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable))
+			return;
+
+		ImGui::UpdatePlatformWindows();
+		ImGui::RenderPlatformWindowsDefault();
+#endif
+	}
+
 	void UI::Resize(const vec2& size)
 	{
-		Screen = VirtualScreen(size);
-		Size = Screen.VirtualToReal.y * Scale;
+		Screen.Size = size;
+		Draw2D::Screen.Size = size;
+		Size = Screen.PixelsPerUnit() * Scale;
 
-		if (Active)
+		if (Active && Overlay)
 		{
 			Open = Modal != nullptr;
 			ImGui::GetStyle().FontScaleMain = Size / 2;
@@ -263,6 +337,28 @@ namespace IzEngine
 	std::string UI::Text(const std::string& key, const std::string& english)
 	{
 		return Translator ? Translator(key, english) : english;
+	}
+
+	void UI::HUDMenu()
+	{
+		if (!ImGui::BeginSection(Text("engine.hud", "HUD")))
+			return;
+
+		ImGui::Property(Text("engine.hud.edit", "Move Elements"));
+		ImGui::Switch("##edit", &DesignMode);
+		ImGui::Property(Text("engine.hud.scale", "Scale"));
+		ImGui::SliderFloat("##scale", &Draw2D::Screen.Scale, MinHUDScale, MaxHUDScale, "%.2f",
+			ImGuiSliderFlags_AlwaysClamp);
+		ImGui::Property(Text("engine.hud.safearea", "Safe Area"));
+		ImGui::SliderFloat("##safearea", &Draw2D::Screen.SafeArea, 0.0f, MaxSafeArea, "%.2f",
+			ImGuiSliderFlags_AlwaysClamp);
+		ImGui::EndSection();
+	}
+
+	// Whether this key is the menu's, which the program then sees nothing of.
+	bool UI::IsMenuKey(InputEnum key)
+	{
+		return Overlay && MenuKeyEnabled && key != Input_None && key == KeyOpen.Input;
 	}
 
 	void UI::OpenMenu()
@@ -299,6 +395,7 @@ namespace IzEngine
 	{
 		ImTextureRef image = ImGui::GetIO().Fonts->TexID;
 		ImGui::MarkdownImageData imageData;
+
 		imageData.isValid = true;
 		imageData.useLinkCallback = false;
 		imageData.user_texture_id = image.GetTexID();

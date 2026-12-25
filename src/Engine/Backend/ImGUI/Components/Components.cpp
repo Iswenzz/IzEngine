@@ -4,7 +4,6 @@
 
 namespace
 {
-	// Drawn over whatever the window is, so they read on every theme.
 	constexpr auto SectionHeaderColor = ImVec4(0.00f, 0.00f, 0.00f, 0.45f);
 	constexpr auto SectionHeaderHoveredColor = ImVec4(0.00f, 0.00f, 0.00f, 0.35f);
 	constexpr auto SectionBodyColor = ImVec4(0.00f, 0.00f, 0.00f, 0.20f);
@@ -125,44 +124,45 @@ namespace ImGui
 		return Combo(label.c_str(), item, list.data(), list.size(), maxHeight);
 	}
 
-	bool ComboAlign(Alignment* x, Alignment* y)
+	bool ComboAnchor(const std::string& label, vec2* anchor)
 	{
-		bool state = false;
-		int index = static_cast<int>(*x) / 4;
-		Property("Align X");
-		if (Combo("##alignx", &index, Horizontals.data(), Horizontals.size()))
-		{
-			*x = static_cast<Alignment>(index * 4);
-			state = true;
-		}
-		index = static_cast<int>(*y);
-		Property("Align Y");
-		if (Combo("##aligny", &index, Verticals.data(), Verticals.size()))
-		{
-			*y = static_cast<Alignment>(index);
-			state = true;
-		}
-		return state;
+		constexpr std::array<const char*, 9> names = { "Top Left", "Top", "Top Right", "Left", "Center", "Right",
+			"Bottom Left", "Bottom", "Bottom Right" };
+
+		const glm::ivec2 step = glm::clamp(glm::ivec2(glm::round(*anchor * 2.0f)), 0, 2);
+		int index = step.y * 3 + step.x;
+
+		Property(label);
+		if (!Combo(std::format("##{}", label).c_str(), &index, names.data(), names.size()))
+			return false;
+
+		*anchor = vec2(index % 3, index / 3) * 0.5f;
+		return true;
 	}
 
-	bool ComboAlignRect(Horizontal* horizontal, Vertical* vertical)
+	bool ComboSizing(const std::string& label, Sizing* sizing)
 	{
-		bool state = false;
-		int index = static_cast<int>(*horizontal);
-		Property("Horizontal");
-		if (Combo("##horizontal", &index, HorizontalAnchors.data(), HorizontalAnchors.size()))
-		{
-			*horizontal = static_cast<Horizontal>(index);
-			state = true;
-		}
-		index = static_cast<int>(*vertical);
-		Property("Vertical");
-		if (Combo("##vertical", &index, VerticalAnchors.data(), VerticalAnchors.size()))
-		{
-			*vertical = static_cast<Vertical>(index);
-			state = true;
-		}
-		return state;
+		constexpr std::array<const char*, 4> names = { "Fixed", "Percent", "Fit", "Fill" };
+
+		int index = static_cast<int>(*sizing);
+		Property(label);
+		if (!Combo(std::format("##{}", label).c_str(), &index, names.data(), names.size()))
+			return false;
+
+		*sizing = static_cast<Sizing>(index);
+		return true;
+	}
+
+	void PlacementEditor(Placement& placement)
+	{
+		Property("Position");
+		DragFloat2("##position", &placement.Position.x);
+		Property("Size");
+		DragFloat2("##size", &placement.Size.x);
+		ComboSizing("Width", &placement.Width);
+		ComboSizing("Height", &placement.Height);
+		ComboAnchor("Anchor", &placement.Anchor);
+		ComboAnchor("Pivot", &placement.Pivot);
 	}
 
 	bool CollapsingHeader(const std::string& label, bool open, ImGuiTreeNodeFlags flags)
@@ -171,8 +171,7 @@ namespace ImGui
 		return CollapsingHeader(label.c_str(), flags);
 	}
 
-	// A Blender-style panel: a header bar that folds it, over a padded body. Returns whether it is
-	// open; only then is EndSection called. The open state is kept per title in the window's storage.
+	// EndSection is called only when this returns true. The open state is kept in the window's storage.
 	bool BeginSection(const std::string& title, bool open)
 	{
 		const ImGuiStyle& style = GetStyle();
@@ -198,8 +197,10 @@ namespace ImGui
 
 		const float iconSize = GetFontSize() * 0.7f;
 		const float iconX = min.x + SectionPadding().x;
+
 		draw->AddText(GetFont(), iconSize, { iconX, min.y + (height - iconSize) * 0.5f },
 			GetColorU32(ImGuiCol_TextDisabled), expanded ? ICON_FA_CHEVRON_DOWN : ICON_FA_CHEVRON_RIGHT);
+
 		// "Title###id" keeps the open state on the id while the title is translated
 		draw->AddText({ iconX + iconSize + style.ItemInnerSpacing.x * 2.0f, min.y + (height - GetFontSize()) * 0.5f },
 			GetColorU32(ImGuiCol_Text), title.c_str(), FindRenderedTextEnd(title.c_str()));
@@ -210,8 +211,6 @@ namespace ImGui
 			Dummy({ 0, style.ItemSpacing.y * 0.25f });
 			return false;
 		}
-
-		// The body sits flush under the header rather than an item spacing below it.
 		SetCursorScreenPos({ min.x, min.y + height });
 		PushStyleVar(ImGuiStyleVar_WindowPadding, SectionPadding());
 		BeginChild("##body", { width, 0 }, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding,
@@ -220,14 +219,14 @@ namespace ImGui
 		return true;
 	}
 
-	// The body's background goes into the parent's draw list after the child has closed: a child
-	// window renders after its parent, so it still lands underneath the rows.
+	// A child window renders after its parent, so drawn into the parent's list it lands underneath the rows.
 	void EndSection()
 	{
 		EndChild();
 
 		const vec2 min = GetItemRectMin();
 		const vec2 max = GetItemRectMax();
+
 		GetWindowDrawList()->AddRectFilled(min, max, GetColorU32(SectionBodyColor), SectionRounding(),
 			ImDrawFlags_RoundCornersBottom);
 
@@ -235,8 +234,6 @@ namespace ImGui
 		Dummy({ 0, GetStyle().ItemSpacing.y * 0.25f });
 	}
 
-	// Starts a row: the label right-aligned in the left column, and the next item sized to the rest
-	// of the row, less the width asked for something drawn after it on the same line.
 	void Property(const std::string& label, float trailing)
 	{
 		const ImGuiStyle& style = GetStyle();
@@ -254,23 +251,20 @@ namespace ImGui
 		}
 		else
 		{
-			// A label longer than its column ends in an ellipsis instead of running under the widget; hovering it
-			// shows the whole of it
 			ImGuiWindow* window = GetCurrentWindow();
 			const float top = window->DC.CursorPos.y + window->DC.CurrLineTextBaseOffset;
 			const ImRect rect({ window->DC.CursorPos.x, top }, { window->DC.CursorPos.x + room, top + GetTextLineHeight() });
+
 			ItemSize(rect.GetSize(), 0.0f);
 			if (ItemAdd(rect, 0))
 				RenderTextEllipsis(window->DrawList, rect.Min, rect.Max, rect.Max.x, label.c_str(), end, nullptr);
 			if (IsItemHovered())
 				SetTooltip("%.*s", static_cast<int>(end - label.c_str()), label.c_str());
 		}
-
 		SameLine(start + column);
 		SetNextItemWidth(trailing > 0 ? -(trailing + style.ItemSpacing.x) : -FLT_MIN);
 	}
 
-	// A toggle switch centred on the row's frame height, so it lines up with its label.
 	bool Switch(const std::string& id, bool* v)
 	{
 		const float height = GetFontSize() + GetStyle().FramePadding.y * 0.5f;
@@ -293,7 +287,7 @@ namespace ImGui
 		const ImVec2 areaMax = { viewport->WorkPos.x + viewport->WorkSize.x - margin,
 			viewport->WorkPos.y + viewport->WorkSize.y - margin };
 
-		// A position given to the tooltip turns off ImGui's own fitting, so the text wraps and the box is kept on screen here
+		// A position given to the tooltip turns off ImGui's own fitting.
 		const float wrap = std::max(1.0f, std::min(GetFontSize() * 34, areaMax.x - areaMin.x - padding * 2));
 		const ImVec2 text_size = CalcTextSize(text.c_str(), nullptr, false, wrap);
 		const ImVec2 box = { text_size.x + padding * 2, text_size.y + padding * 2 };
@@ -301,6 +295,7 @@ namespace ImGui
 		ImVec2 position = { itemMin.x, itemMax.y + 2 };
 		if (position.y + box.y > areaMax.y)
 			position.y = itemMin.y - box.y - 2;
+
 		position.x = std::max(areaMin.x, std::min(position.x, areaMax.x - box.x));
 		position.y = std::max(areaMin.y, position.y);
 
@@ -333,8 +328,7 @@ namespace ImGui
 			Button("...", size);
 			PopStyleColor();
 
-			// Cancelling comes first: the click that cancels is itself a press of Left Click, and would
-			// otherwise be bound. A mouse button only binds while over the button it is binding.
+			// Cancelling comes first: its click is itself a press of Left Click, and would otherwise be bound.
 			const bool hovered = IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 			if (Input::IsPressed(Key_Escape) || (!hovered && IsMouseClicked(ImGuiMouseButton_Left)))
 				ClearActiveID();
@@ -370,35 +364,34 @@ namespace ImGui
 		PopID();
 	}
 
-	void Movable(const UUID& id, vec2& position, vec2& size, vec2& renderPosition, vec2& renderSize)
+	bool Movable(const UUID& id, vec2& position, vec2& size)
 	{
 		if (!UI::Open || !UI::DesignMode)
-			return;
+			return false;
 
 		PushStyleColor(ImGuiCol_Border, { 0.2, 0.2, 0.2, 0.2 });
 		SetNextWindowBgAlpha(0.2f);
-		SetNextWindowPos(renderPosition, ImGuiCond_FirstUseEver);
-		SetNextWindowSize(renderSize, ImGuiCond_FirstUseEver);
+		SetNextWindowPos(position, ImGuiCond_FirstUseEver);
+		SetNextWindowSize(size, ImGuiCond_FirstUseEver);
 		Begin(id.String.c_str(), nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse);
 
-		const vec2 framePosition = GetWindowPos();
-		const vec2 frameSize = GetWindowSize();
-
-		if (IsMoving())
+		const bool moved = IsMoving();
+		if (moved)
 		{
-			position += UI::Screen.RealToVirtual * (framePosition - renderPosition);
-			size += UI::Screen.RealToVirtual * (frameSize - renderSize);
+			position = GetWindowPos();
 
-			renderPosition = framePosition;
-			renderSize = frameSize;
+			// A window cannot be as small as some of what it stands for.
+			if (IsResizing())
+				size = GetWindowSize();
 		}
 		else
 		{
-			SetWindowPos(renderPosition);
-			SetWindowSize(renderSize);
+			SetWindowPos(position);
+			SetWindowSize(size);
 		}
 		End();
 		PopStyleColor();
+		return moved;
 	}
 
 	void ComputeRainbow()
@@ -440,7 +433,7 @@ namespace ImGui
 		float thickness = 5;
 
 		const auto size = CalcItemSize({ 0, 0 }, width, height);
-		const auto position = UI::Screen.VirtualToFull * pos;
+		const auto position = UI::Screen.Stretch() * pos;
 
 		const float segments = 15;
 		const float start = abs(sinf(g.Time * 1.8f) * (segments - 5));
@@ -489,7 +482,6 @@ namespace ImGui
 		return false;
 	}
 
-	// True while ImGui itself owns the window rect: the user is dragging the window or a resize grip.
 	// Unlike IsMoving this holds for the whole interaction, including frames where the mouse is still.
 	bool IsInteracting(ImGuiWindow* window)
 	{

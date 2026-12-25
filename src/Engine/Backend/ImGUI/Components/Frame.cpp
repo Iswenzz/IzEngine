@@ -4,7 +4,12 @@
 
 namespace IzEngine
 {
-	Frame::Frame(const std::string& name)
+	Frame::Frame()
+	{
+		SetRect(20, 20, 250, 140);
+	}
+
+	Frame::Frame(const std::string& name) : Frame()
 	{
 		Name = name;
 	}
@@ -17,23 +22,6 @@ namespace IzEngine
 	void Frame::Initialize() { }
 	void Frame::Release() { }
 
-	void Frame::SetRect(const vec2& position, const vec2& size)
-	{
-		SetRect(position.x, position.y, size.x, size.y);
-	}
-
-	void Frame::SetRect(float x, float y, float w, float h)
-	{
-		Position = { x, y };
-		Size = { w, h };
-	}
-
-	void Frame::SetRectAlignment(Horizontal horizontal, Vertical vertical)
-	{
-		HorizontalAlign = horizontal;
-		VerticalAlign = vertical;
-	}
-
 	void Frame::SetDesigner(bool state)
 	{
 		Designer = state;
@@ -44,8 +32,7 @@ namespace IzEngine
 		Flags = flags;
 	}
 
-	// Keeps the frame inside the screen. A window dragged past an edge is unreachable afterwards,
-	// and a saved layout outlives the resolution it was made at.
+	// A window dragged past an edge is unreachable, and a saved layout outlives its resolution.
 	bool Frame::Bound(vec2& position, vec2& size) const
 	{
 		const vec2 screen = UI::Screen.Size;
@@ -62,12 +49,9 @@ namespace IzEngine
 		return changed;
 	}
 
-	// Takes a rect back out of screen space into the aligned one the layout is saved in.
-	void Frame::Store(vec2 position, vec2 size)
+	void Frame::Store(const vec2& position, const vec2& size)
 	{
-		UI::Screen.Reverse(position, size, HorizontalAlign, VerticalAlign);
-		Position = position;
-		Size = size;
+		Put(UI::Screen.Full(), UI::Screen.ToUnits({ position, size }));
 	}
 
 	void Frame::Menu(const std::string& label, bool open)
@@ -75,29 +59,22 @@ namespace IzEngine
 		if (!ImGui::BeginSection(label, open))
 			return;
 
-		ImGui::Property("Position");
-		ImGui::DragFloat2("##position", &Position.x);
-		ImGui::Property("Size");
-		ImGui::DragFloat2("##size", &Size.x);
-		ImGui::ComboAlignRect(&HorizontalAlign, &VerticalAlign);
-
+		ImGui::PlacementEditor(*this);
 		ImGui::EndSection();
 	}
 
 	void Frame::Begin()
 	{
-		vec2 position = Position;
-		vec2 size = Size;
+		const Rect2D area = UI::Screen.Full();
+		const vec2 extent = { Length(0, area.Size.x, area.Size.x, Size.x),
+			Length(1, area.Size.y, area.Size.y, Size.y) };
+		auto [position, size] = UI::Screen.ToPixels(Place(area, extent));
 
-		UI::Screen.Apply(position, size, HorizontalAlign, VerticalAlign);
-
-		// Placing the window before Begin, decorations included. Correcting it afterwards only moves
-		// the contents: the title bar and the background are already in the draw list by then.
+		// Placed before Begin: by the time it returns, the title bar and the background are in the draw list.
 		ImGuiWindow* window = ImGui::FindWindowByName(Name.c_str());
 		const bool interacting = ImGui::IsInteracting(window);
 
-		// A drag is applied to the window before Begin, so the rect about to be drawn is read from
-		// there rather than from the stored layout, bounded, and handed straight back.
+		// ImGui applies a drag before Begin, so the rect is read from the window rather than the stored layout.
 		if (interacting)
 		{
 			position = window->Pos;
@@ -110,8 +87,7 @@ namespace IzEngine
 		if (!interacting)
 			ImGui::SetNextWindowSize(size);
 
-		// A resize grip is only handled inside Begin, past any size set here, so the size it may
-		// reach is capped instead.
+		// A resize grip is only handled inside Begin, past any size set here, so its reach is capped instead.
 		if (Bounded && UI::Screen.Size.x > 0.0f && UI::Screen.Size.y > 0.0f)
 			ImGui::SetNextWindowSizeConstraints(vec2(0.0f), UI::Screen.Size);
 
@@ -119,8 +95,8 @@ namespace IzEngine
 		RenderSize = size;
 
 		ImGui::Begin(Name.c_str(), &Open, Flags);
-		if (Designer)
-			ImGui::Movable(ID, Position, Size, RenderPosition, RenderSize);
+		if (Designer && ImGui::Movable(ID, RenderPosition, RenderSize))
+			Store(RenderPosition, RenderSize);
 	}
 
 	void Frame::End()
@@ -129,6 +105,20 @@ namespace IzEngine
 	}
 
 	void Frame::OnRender() { }
+
+	void Frame::Serialize(nlohmann::json& json) const
+	{
+		ISerializable::To(json["Layout"], static_cast<const Placement&>(*this));
+		ISerializable::To(json["Open"], Open);
+	}
+
+	void Frame::Deserialize(const nlohmann::json& json)
+	{
+		if (json.contains("Layout"))
+			ISerializable::From(json["Layout"], static_cast<Placement&>(*this));
+		if (json.contains("Open"))
+			ISerializable::From(json["Open"], Open);
+	}
 
 	void Frame::OnEvent(Event& event)
 	{

@@ -1,6 +1,6 @@
 #pragma once
 #include "Engine/Core/Common.hpp"
-#include "Engine/Renderer/UI/VirtualScreen.hpp"
+#include "Engine/Core/Math/Placement.hpp"
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 
@@ -40,17 +40,6 @@
 	#define ImGui_ImplOS_NewFrame() ImGui_ImplWin32_NewFrame()
 
 extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-#endif
-
-#ifdef GRAPHICS_API_DX9
-	#include <imgui_impl_dx9.h>
-
-	#define ImGui_ImplAPI_Init(device) ImGui_ImplDX9_Init(device)
-	#define ImGui_ImplAPI_Shutdown() ImGui_ImplDX9_Shutdown()
-	#define ImGui_ImplAPI_InvalidateDeviceObjects() ImGui_ImplDX9_InvalidateDeviceObjects()
-	#define ImGui_ImplAPI_CreateDeviceObjects() ImGui_ImplDX9_CreateDeviceObjects()
-	#define ImGui_ImplAPI_NewFrame() ImGui_ImplDX9_NewFrame()
-	#define ImGui_ImplAPI_RenderDrawData(data) ImGui_ImplDX9_RenderDrawData(data)
 #endif
 
 SERIALIZE_NON_INTRUSIVE(ImVec2, x, y)

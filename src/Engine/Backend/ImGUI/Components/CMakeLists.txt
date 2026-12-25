@@ -1,6 +1,8 @@
 target_sources(IzEngine PRIVATE
 	Components.cpp
 	Components.hpp
+	Controls.cpp
+	Controls.hpp
 	Frame.cpp
 	Frame.hpp
 	Notification.hpp

@@ -8,4 +8,6 @@ target_precompile_headers(IzEngine PRIVATE
 
 target_sources(IzEngine PRIVATE
 	Base.hpp
-	Common.hpp)
+	Common.hpp
+	Painter.hpp
+	Painter.cpp)

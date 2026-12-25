@@ -4,8 +4,8 @@ namespace IzEngine
 {
 	Plots::Plots()
 	{
-		SetRect(0, -100, 200, 100);
-		SetRectAlignment(Horizontal::Left, Vertical::Bottom);
+		SetRect(0, 0, 200, 100);
+		SetAnchor(Anchors::BottomLeft);
 		SetDesigner(true);
 	}
 }
