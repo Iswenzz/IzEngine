@@ -1,0 +1,214 @@
+#pragma once
+#include "Engine/Plugins/Editor.hpp"
+#include "Engine/Plugins/Manager.hpp"
+#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Scene/History.hpp"
+
+namespace IzEngine::Editor
+{
+	struct Notice
+	{
+		std::string Text;
+		bool Error = false;
+	};
+
+	enum class GizmoTool : int
+	{
+		Select,
+		Move,
+		Rotate,
+		Scale,
+	};
+
+	struct GizmoOptions
+	{
+		GizmoTool Tool = GizmoTool::Move;
+		bool Local = false;
+		bool SnapMove = true;
+		bool SnapRotate = true;
+		bool SnapScale = true;
+		float MoveStep = 0.25f;
+		float RotateStep = 10.0f;
+		float ScaleStep = 0.25f;
+		// Set by a command: the selection follows the mouse with no button held, until a click or Enter.
+		GizmoTool Carry = GizmoTool::Select;
+	};
+
+	struct Hit
+	{
+		World::EntityId Id = 0;
+		float Distance = 0.0f;
+	};
+
+	struct LeftWork
+	{
+		std::filesystem::path Copy;
+		std::filesystem::path File;
+		std::string When;
+		std::chrono::system_clock::time_point Written;
+	};
+
+	class Session : public IEditor
+	{
+	public:
+		Camera View;
+		Render::RenderSettings Look;
+		GizmoOptions Handles;
+		float Speed = 1.0f;
+		bool GameView = false;
+		bool ShowStatistics = false;
+		bool ShowHandles = true;
+		std::filesystem::path File;
+		std::vector<Notice> Notices;
+		size_t Noticed = 0;
+		size_t Cancelled = 0;
+		nlohmann::json Config = nlohmann::json::object();
+		std::filesystem::path Project;
+		// Runs the action when the answer allows it. The question goes away unanswered once it no longer holds.
+		std::function<void(std::function<void()> action, std::function<bool()> holds)> AskUnsaved;
+		std::function<bool()> IsAsking;
+		std::function<void(const Notice& notice)> OnNotify;
+		// The question is "Open", "Add" or "Save".
+		std::function<void(const std::string& question, std::function<void(const std::filesystem::path&)> action)>
+			AskFile;
+		std::function<void(const std::string& name)> PanelWanted;
+		std::function<void()> SceneReplaced;
+
+		explicit Session(Scope<Render::Renderer> renderer);
+		~Session() override;
+
+		Render::Renderer& Renderer();
+		void Update();
+
+		World::Scene& Scene() override;
+		const std::vector<World::EntityId>& Selection() const override;
+		void Select(const std::vector<World::EntityId>& entities) override;
+		void FrameSelection() override;
+		void BeginEdit(const std::string& label, const std::vector<World::EntityId>& entities) override;
+		void EndEdit() override;
+		void EndEdits();
+		void CancelEdit();
+		void OpenImport(const std::string& importer, const ImportRequest& request, bool add = false) override;
+		bool IsChanged() const override;
+		void Export(const std::string& exporter, const ExportRequest& request) override;
+		void Notify(const std::string& text, bool error = false) override;
+		std::string ErrorSince(size_t noticed) const;
+		void ShowPanel(const std::string& name) override;
+		void RunCommand(const std::string& name, const std::vector<std::string>& arguments = {}) override;
+		std::filesystem::path ProjectFolder() const override;
+		nlohmann::json& Settings(const std::string& section) override;
+
+		bool IsSelected(World::EntityId id) const;
+		World::Entity* Active() const;
+		void ToggleSelected(World::EntityId id);
+		void Frame(const Assets::Bounds& bounds);
+		void FrameStart();
+
+		void LookFrom(const vec3& side);
+
+		void NewScene();
+		void Open(const std::filesystem::path& path, bool add = false);
+		void Import(const std::string& importer, ImportRequest request, bool add);
+		void Reload();
+		bool CanReload() const;
+		bool Save(const std::filesystem::path& path);
+		bool IsBusy() const;
+		void Shelve(const std::string& plugin);
+		void Unshelve();
+
+		void Undo();
+		void Redo();
+		const World::History& Past() const;
+		void ClearPast();
+
+		World::Entity& Create(const std::string& name, const std::string& component = {});
+		World::Entity& CreateShape(const std::string& shape);
+		void DeleteSelected();
+		void DuplicateSelected();
+		void CopySelected();
+		void Paste();
+		bool CanPaste() const;
+		void GroupSelected();
+		bool Move(const std::vector<World::EntityId>& entities, World::EntityId parent, World::EntityId before);
+		void SetVisible(const std::vector<World::EntityId>& entities, bool visible);
+		void SetLocked(const std::vector<World::EntityId>& entities, bool locked);
+		void Rename(World::EntityId id, const std::string& name);
+		std::optional<Hit> Trace(const vec3& from, const vec3& direction,
+			const std::unordered_set<World::EntityId>& ignored = {}) const;
+		void DropToFloor();
+		void EditMaterial(const std::string& id, const std::string& property, const nlohmann::json& value);
+		std::string NewMaterial(const std::string& base = {});
+		void BeginMaterialEdit(const std::string& label, const std::string& id);
+
+		std::vector<World::EntityId> TopSelected() const;
+		std::vector<World::EntityId> Topmost(const std::vector<World::EntityId>& entities) const;
+		std::vector<World::EntityId> WithChildren(const std::vector<World::EntityId>& entities) const;
+		Assets::Bounds Extent(World::EntityId id) const;
+
+		std::filesystem::path AutosaveFile() const;
+		void Autosave();
+		void Leave();
+		std::vector<LeftWork> FindLeftWork() const;
+		void Recover(const LeftWork& left);
+		static void Discard(const LeftWork& left);
+		void LoadConfig();
+		void SaveConfig();
+		template <typename T>
+		static T Setting(const nlohmann::json& section, const char* name, T fallback)
+		{
+			const auto it = section.find(name);
+			if (it == section.end())
+				return fallback;
+
+			try
+			{
+				return it->template get<T>();
+			}
+			catch (const nlohmann::json::exception&)
+			{
+				return fallback;
+			}
+		}
+		static std::filesystem::path HomeFolder();
+
+	private:
+		static constexpr const char* ShapePrefix = "engine/";
+
+		Scope<Render::Renderer> Painter;
+		World::Scene Current;
+		World::History Steps;
+		std::vector<World::EntityId> Chosen;
+		std::string Clipboard;
+		uint64_t SavedMark = 0;
+		std::optional<LeftWork> Recovered;
+		uint64_t AutosavedMark = 0;
+		bool Leaving = false;
+		std::chrono::steady_clock::time_point LastAutosave = std::chrono::steady_clock::now();
+		double AutosaveCost = 0.0;
+		Ref<Job> Reading;
+		std::deque<std::function<void()>> Waiting;
+		// Counts the scenes asked for in place of the open one: only the last of them is still wanted.
+		uint64_t Wanted = 0;
+		std::vector<std::weak_ptr<World::Scene>> Coming;
+		// Every source whose assets are here, those of an import that was undone too.
+		std::vector<World::SceneSource> Brought;
+
+		std::string SourceName(std::string wish, bool add) const;
+		void Replace(World::Scene& fresh);
+		void Join(World::Scene& scene, const std::string& label);
+		void CallOff();
+		void Expect(const Ref<World::Scene>& scene);
+		void TakeTurn(bool add, const std::function<void(uint64_t since)>& start);
+		void NextTurn();
+		void TakePlace(const Ref<World::Scene>& scene, const std::filesystem::path& file, uint64_t since,
+			const std::optional<LeftWork>& left = {});
+		void StartImport(const std::string& importer, ImportRequest request, bool add, uint64_t since);
+		void StartOpen(const Ref<World::Scene>& scene, const std::filesystem::path& path, bool add,
+			const std::optional<LeftWork>& left, uint64_t since);
+		void Tell(const std::filesystem::path& path, const std::vector<std::string>& problems);
+		void MakeRoom(World::Scene& scene) const;
+		void KeepSources();
+		void DropAutosave() const;
+		static void AddShapes(World::Scene& scene);
+	};
+}

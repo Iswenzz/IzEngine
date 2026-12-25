@@ -1,0 +1,8 @@
+get_target_property(TESTED Editor SOURCES)
+list(REMOVE_ITEM TESTED main.cpp)
+get_target_property(LIBRARIES Editor LINK_LIBRARIES)
+add_executable(EditorTests ${TESTED} Bench.cpp Controls.cpp Interface.cpp Steps.cpp Walk.cpp)
+target_precompile_headers(EditorTests PRIVATE ../../Engine/Core/Common.hpp)
+target_link_libraries(EditorTests PRIVATE ${LIBRARIES})
+target_compile_options(EditorTests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/wd4251>)
+add_dependencies(EditorTests Editor)
