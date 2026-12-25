@@ -33,7 +33,7 @@ namespace IzEngine::UC
 		const float scroll = ImGui::GetIO().MouseWheel;
 		const int direction = scroll ? scroll > 0 ? 1 : -1 : 0;
 
-		// Sized to the pointer: a 64-bit scalar over a 32-bit address wrote into the member after it.
+		// Sized to the pointer: a 64-bit scalar over a 32-bit address writes into the member after it.
 		const uintptr_t step = 1;
 		const uintptr_t stepFast = speed * speed;
 		const ImGuiDataType type = sizeof(uintptr_t) == 8 ? ImGuiDataType_U64 : ImGuiDataType_U32;

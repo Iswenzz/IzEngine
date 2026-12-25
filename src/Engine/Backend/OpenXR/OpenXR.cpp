@@ -7,12 +7,12 @@ namespace IzEngine
 		constexpr XrViewConfigurationType ViewConfiguration = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
 		constexpr const char* RuntimeVariable = "XR_RUNTIME_JSON";
 
-		// The manifest the loader would pick. A 32-bit process reads the WOW6432Node copy of the key,
-		// which is the runtime registered for 32-bit applications.
+		// A 32-bit process reads the WOW6432Node copy of the key: the runtime for 32-bit applications.
 		std::string ActiveRuntime()
 		{
 			char path[MAX_PATH] = {};
 			DWORD size = sizeof(path);
+
 			if (RegGetValueA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Khronos\\OpenXR\\1", "ActiveRuntime", RRF_RT_REG_SZ,
 					nullptr, path, &size)
 				!= ERROR_SUCCESS)
@@ -25,6 +25,7 @@ namespace IzEngine
 		{
 			char* local = nullptr;
 			size_t length = 0;
+
 			if (_dupenv_s(&local, &length, "LOCALAPPDATA") || !local)
 				return {};
 
@@ -33,6 +34,7 @@ namespace IzEngine
 
 			std::ifstream file(registry);
 			const nlohmann::json paths = nlohmann::json::parse(file, nullptr, false);
+
 			if (!paths.is_object() || !paths.contains("runtime") || !paths["runtime"].is_array())
 				return {};
 
@@ -48,13 +50,13 @@ namespace IzEngine
 
 				std::error_code ec;
 				const std::filesystem::path manifest = std::filesystem::path(runtime.get<std::string>()) / name;
+
 				if (std::filesystem::exists(manifest, ec))
 					return manifest;
 			}
 			return {};
 		}
 
-		// Holds the graphics queue across a runtime call that may submit to it.
 		class QueueLock
 		{
 		public:
@@ -75,9 +77,8 @@ namespace IzEngine
 		};
 	}
 
-	// SteamVR's runtime is used when PreferSteamVR asks for it, and on a 32-bit process whose system runtime
-	// is Meta's, which takes the process down inside xrCreateSession before it can return an error. SteamVR
-	// drives the same headset over Link. A manifest named in XR_RUNTIME_JSON is left alone.
+	// Meta's runtime takes a 32-bit process down inside xrCreateSession, so SteamVR's is used there as well.
+	// A manifest named in XR_RUNTIME_JSON is left alone.
 	bool OpenXR::SelectRuntime(std::string& error)
 	{
 		char named[MAX_PATH] = {};
@@ -94,10 +95,10 @@ namespace IzEngine
 		{
 			if (Redirected)
 				SetEnvironmentVariableA(RuntimeVariable, nullptr);
+
 			Redirected = false;
 			return true;
 		}
-
 		const std::filesystem::path manifest = SteamVRRuntime();
 		if (manifest.empty())
 		{
@@ -109,8 +110,8 @@ namespace IzEngine
 		return true;
 	}
 
-	// With WaitForHeadset, an instance that finds no headset is kept, and the next call only looks for the
-	// headset again. The instance stays with the runtime it was made on until Shutdown.
+	// With WaitForHeadset, an instance that finds no headset is kept and the next call only looks again.
+	// It stays with the runtime it was made on until Shutdown.
 	bool OpenXR::Initialize(XRGraphics& graphics, std::string& error)
 	{
 		if (Instance && System != XR_NULL_SYSTEM_ID)
@@ -131,7 +132,6 @@ namespace IzEngine
 				Shutdown();
 			return false;
 		}
-
 		XrSystemProperties properties{ XR_TYPE_SYSTEM_PROPERTIES };
 		if (XR_SUCCEEDED(xrGetSystemProperties(Instance, System, &properties)))
 			Headset = properties.systemName;
@@ -149,6 +149,7 @@ namespace IzEngine
 
 		count = 0;
 		xrEnumerateEnvironmentBlendModes(Instance, System, ViewConfiguration, 0, &count, nullptr);
+
 		std::vector<XrEnvironmentBlendMode> modes(count);
 		xrEnumerateEnvironmentBlendModes(Instance, System, ViewConfiguration, count, &count, modes.data());
 		BlendMode = modes.empty() || std::ranges::contains(modes, XR_ENVIRONMENT_BLEND_MODE_OPAQUE)
@@ -177,15 +178,13 @@ namespace IzEngine
 		const char* binding = graphics.Extension();
 		const bool supported = std::ranges::any_of(extensions,
 			[&](const XrExtensionProperties& e) { return std::string_view(e.extensionName) == binding; });
+
 		if (!supported)
 		{
 			error = count ? std::format("the OpenXR runtime has no {}", binding)
 						  : "no OpenXR runtime is installed for this process (Meta Quest Link, SteamVR, Virtual Desktop...)";
 			return false;
 		}
-
-		// Optional extensions are only asked for when the runtime has them, which is then what HasExtension
-		// reports.
 		Enabled = { binding };
 		for (const std::string& name : Requested)
 		{
@@ -214,7 +213,6 @@ namespace IzEngine
 			Instance = XR_NULL_HANDLE;
 			return false;
 		}
-
 		XrInstanceProperties properties{ XR_TYPE_INSTANCE_PROPERTIES };
 		if (XR_SUCCEEDED(xrGetInstanceProperties(Instance, &properties)))
 			Runtime = properties.runtimeName;
@@ -227,15 +225,18 @@ namespace IzEngine
 
 		if (Actions)
 			xrDestroyActionSet(Actions);
+
 		Actions = XR_NULL_HANDLE;
 		PoseSpaces.clear();
 
 		if (Graphics)
 			Graphics->Shutdown();
+
 		Graphics = nullptr;
 
 		if (Instance)
 			xrDestroyInstance(Instance);
+
 		Instance = XR_NULL_HANDLE;
 		System = XR_NULL_SYSTEM_ID;
 		Headset.clear();
@@ -243,7 +244,7 @@ namespace IzEngine
 		Exiting = false;
 	}
 
-	// Asked for at the next Initialize, and enabled there if the runtime has it.
+	// Takes effect at the next Initialize.
 	void OpenXR::RequestExtension(const char* name)
 	{
 		if (!std::ranges::contains(Requested, name))
@@ -255,8 +256,7 @@ namespace IzEngine
 		return std::ranges::contains(Enabled, name);
 	}
 
-	// The actions have to be made and their bindings suggested before this, since the session takes
-	// its action set as it is and for good.
+	// Actions and their suggested bindings have to be made before this: the session's action set is final.
 	bool OpenXR::CreateSession(const glm::ivec2& eyeSize, const glm::ivec2& panelSize, std::string& error)
 	{
 		if (!Instance || !Graphics || Session)
@@ -301,6 +301,7 @@ namespace IzEngine
 		{
 			if (!std::ranges::contains(formats, candidate.Format))
 				continue;
+
 			format = candidate.Format;
 			Swizzle = candidate.Swizzle;
 			break;
@@ -311,7 +312,6 @@ namespace IzEngine
 			DestroySession();
 			return false;
 		}
-
 		if (!CreateSwapchain(EyeSwapchains[0], format, eyeSize) || !CreateSwapchain(EyeSwapchains[1], format, eyeSize)
 			|| !CreateSwapchain(PanelSwapchain, format, panelSize))
 		{
@@ -319,7 +319,6 @@ namespace IzEngine
 			DestroySession();
 			return false;
 		}
-
 		if (Actions)
 		{
 			XrSessionActionSetsAttachInfo attach{ XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO };
@@ -327,13 +326,12 @@ namespace IzEngine
 			attach.actionSets = &Actions;
 			Check(xrAttachSessionActionSets(Session, &attach), "xrAttachSessionActionSets");
 		}
-
-		// A pose is only ever read through a space that follows it.
 		for (auto& [action, space] : PoseSpaces)
 		{
 			XrActionSpaceCreateInfo create{ XR_TYPE_ACTION_SPACE_CREATE_INFO };
 			create.action = action;
 			create.poseInActionSpace = { { 0, 0, 0, 1 }, { 0, 0, 0 } };
+
 			if (!Check(xrCreateActionSpace(Session, &create, &space), "xrCreateActionSpace"))
 				space = XR_NULL_HANDLE;
 		}
@@ -362,10 +360,10 @@ namespace IzEngine
 			xrDestroySpace(ViewSpace);
 		if (StageSpace)
 			xrDestroySpace(StageSpace);
+
 		LocalSpace = ViewSpace = StageSpace = XR_NULL_HANDLE;
 
-		// Destroying a running session is allowed, and what a device restart needs: waiting for the
-		// runtime to walk it down to stopping would hold the restart for however long that takes.
+		// Destroying a running session is allowed, and does not wait for the runtime to walk it down to stopping.
 		{
 			QueueLock lock(Graphics);
 			xrDestroySession(Session);
@@ -400,7 +398,6 @@ namespace IzEngine
 			swapchain.Handle = XR_NULL_HANDLE;
 			return false;
 		}
-
 		swapchain.Width = size.x;
 		swapchain.Height = size.y;
 		return Graphics->Images(swapchain.Handle, swapchain.Images);
@@ -426,13 +423,13 @@ namespace IzEngine
 			XrActionSetCreateInfo set{ XR_TYPE_ACTION_SET_CREATE_INFO };
 			strcpy_s(set.actionSetName, "gameplay");
 			strcpy_s(set.localizedActionSetName, "Gameplay");
+
 			if (!Check(xrCreateActionSet(Instance, &set, &Actions), "xrCreateActionSet"))
 			{
 				Actions = XR_NULL_HANDLE;
 				return XR_NULL_HANDLE;
 			}
 		}
-
 		XrActionCreateInfo info{ XR_TYPE_ACTION_CREATE_INFO };
 		info.actionType = type;
 		strcpy_s(info.actionName, name);
@@ -502,8 +499,7 @@ namespace IzEngine
 		return { state.currentState.x, state.currentState.y };
 	}
 
-	// Where a pose action is at the time the frame is predicted to be seen, in the space the frame is
-	// submitted in. False while the controller is not tracked, or off.
+	// At the time the frame is predicted to be seen, in the space it is submitted in. False while untracked.
 	bool OpenXR::GetPose(XrAction action, XrPosef& pose)
 	{
 		const auto entry = std::ranges::find(PoseSpaces, action, &std::pair<XrAction, XrSpace>::first);
@@ -522,7 +518,7 @@ namespace IzEngine
 		return true;
 	}
 
-	// The floor's height in the space poses are reported in, for runtimes that know where it is.
+	// In the space poses are reported in, for runtimes that know where the floor is.
 	bool OpenXR::FloorHeight(float& height)
 	{
 		if (!Open || !StageSpace)
@@ -587,15 +583,13 @@ namespace IzEngine
 		}
 	}
 
-	// Waits for the runtime's next frame slot and opens it. Everything the frame is drawn from is
-	// located here, at the time the runtime predicts it will reach the display.
+	// Waits for the runtime's next frame slot. Poses are located at the predicted display time.
 	bool OpenXR::BeginFrame()
 	{
 		if (!Started)
 			return false;
 
-		// A frame that was never finished, from a lost device or a skipped render, still has to be
-		// closed before the runtime hands out another.
+		// A frame that was never finished has to be closed before the runtime hands out another.
 		if (Open)
 			EndFrame({});
 
@@ -606,6 +600,7 @@ namespace IzEngine
 
 		XrFrameBeginInfo begin{ XR_TYPE_FRAME_BEGIN_INFO };
 		XrResult result = XR_SUCCESS;
+
 		{
 			QueueLock lock(Graphics);
 			result = xrBeginFrame(Session, &begin);
@@ -623,6 +618,7 @@ namespace IzEngine
 	{
 		if (!Open)
 			return;
+
 		Open = false;
 
 		XrCompositionLayerProjectionView views[2] = {};
@@ -647,7 +643,6 @@ namespace IzEngine
 			projection.views = views;
 			list.push_back(reinterpret_cast<const XrCompositionLayerBaseHeader*>(&projection));
 		}
-
 		if (layers.Panel && Frame.shouldRender)
 		{
 			quad.layerFlags = layers.PanelAlpha ? XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT : 0;
@@ -659,7 +654,6 @@ namespace IzEngine
 			quad.size = { layers.PanelSize.x, layers.PanelSize.y };
 			list.push_back(reinterpret_cast<const XrCompositionLayerBaseHeader*>(&quad));
 		}
-
 		XrFrameEndInfo end{ XR_TYPE_FRAME_END_INFO };
 		end.displayTime = Frame.predictedDisplayTime;
 		end.environmentBlendMode = BlendMode;
@@ -670,7 +664,6 @@ namespace IzEngine
 		Check(xrEndFrame(Session, &end), "xrEndFrame");
 	}
 
-	// The image to draw into, or 0 when there is none.
 	uint64_t OpenXR::Acquire(XRSwapchain& swapchain)
 	{
 		if (!swapchain.Handle)
@@ -679,6 +672,7 @@ namespace IzEngine
 		uint32_t index = 0;
 		XrSwapchainImageAcquireInfo acquire{ XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO };
 		XrResult result = XR_SUCCESS;
+
 		{
 			QueueLock lock(Graphics);
 			result = xrAcquireSwapchainImage(swapchain.Handle, &acquire, &index);
@@ -725,7 +719,6 @@ namespace IzEngine
 			Views[eye].Pose = views[eye].pose;
 			Views[eye].Fov = views[eye].fov;
 		}
-
 		XrSpaceLocation head{ XR_TYPE_SPACE_LOCATION };
 		if (XR_SUCCEEDED(xrLocateSpace(ViewSpace, LocalSpace, Frame.predictedDisplayTime, &head))
 			&& (head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT))
@@ -735,7 +728,6 @@ namespace IzEngine
 		HasPose = true;
 	}
 
-	// Only a focused session receives input; the controllers read as idle otherwise.
 	void OpenXR::SyncActions()
 	{
 		Synced = false;
@@ -744,6 +736,7 @@ namespace IzEngine
 
 		XrActiveActionSet active{ Actions, XR_NULL_PATH };
 		XrActionsSyncInfo sync{ XR_TYPE_ACTIONS_SYNC_INFO };
+
 		sync.countActiveActionSets = 1;
 		sync.activeActionSets = &active;
 		Synced = XR_SUCCEEDED(xrSyncActions(Session, &sync));
@@ -774,7 +767,6 @@ namespace IzEngine
 		}
 	}
 
-	// For a graphics binding to reach its own API's functions.
 	PFN_xrVoidFunction OpenXR::Function(const char* name)
 	{
 		PFN_xrVoidFunction function = nullptr;
@@ -803,14 +795,13 @@ namespace IzEngine
 		return false;
 	}
 
-	// The runtime is done with the session: another application took the headset, or the player quit
-	// from its menu. SteamVR only lets go of a process once it drops its instance, and kills it otherwise.
+	// Another application took the headset, or the player quit from the runtime's menu. SteamVR kills a
+	// process that does not drop its instance then.
 	bool OpenXR::Ended()
 	{
 		return Exiting;
 	}
 
-	// The session has begun and frames can be drawn for it.
 	bool OpenXR::Running()
 	{
 		return Started;
@@ -826,7 +817,7 @@ namespace IzEngine
 		return Open;
 	}
 
-	// The runtime shows the frame being drawn; it does not while the headset is off or shows something else.
+	// False while the headset is off or shows something else.
 	bool OpenXR::ShouldRender()
 	{
 		return Open && Frame.shouldRender;

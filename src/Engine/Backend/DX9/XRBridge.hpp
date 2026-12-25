@@ -5,8 +5,7 @@
 
 namespace IzEngine
 {
-	// One frame on its way back from the GPU: the system memory copies of what was captured, and the
-	// layers it was drawn for, so it is submitted with the poses that match its pixels.
+	// The layers are kept with the copies, so a frame is submitted with the poses that match its pixels.
 	struct DX9XRSlot
 	{
 		IDirect3DSurface9* Eyes[2] = {};
@@ -16,9 +15,8 @@ namespace IzEngine
 		XRLayers Layers;
 	};
 
-	// Carries what a D3D9 renderer draws to OpenXR's Direct3D 11 swapchains. A legacy D3D9 device cannot
-	// share a texture with D3D11, so the pixels go through system memory, read back a frame late so
-	// neither side waits on the other.
+	// A legacy D3D9 device cannot share a texture with D3D11, so the pixels go through system memory,
+	// read back a frame late.
 	class API DX9XRBridge : public DX9XRCapture
 	{
 	public:

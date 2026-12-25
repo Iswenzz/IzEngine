@@ -25,6 +25,7 @@ namespace IzEngine
 
 			std::vector<std::string> names;
 			std::istringstream stream(list.c_str());
+
 			for (std::string name; stream >> name;)
 				names.push_back(name);
 			return names;
@@ -36,8 +37,8 @@ namespace IzEngine
 		return XR_KHR_VULKAN_ENABLE_EXTENSION_NAME;
 	}
 
-	// The requirements have to be asked for before a session, even by an application whose device already
-	// exists. The extension lists are what that device and its instance must have been made with.
+	// The requirements have to be asked for before a session, even when the application's device exists.
+	// That device and its instance must have been made with the extensions listed.
 	bool XRVulkan::Initialize(XrInstance instance, XrSystemId system, std::string& error)
 	{
 		const auto requirementsFor = reinterpret_cast<PFN_xrGetVulkanGraphicsRequirementsKHR>(
@@ -54,7 +55,6 @@ namespace IzEngine
 			error = "the runtime gave no Vulkan requirements";
 			return false;
 		}
-
 		Instance = instance;
 		System = system;
 		InstanceExtensions = Query(instanceExtensions, instance, system);
@@ -88,7 +88,6 @@ namespace IzEngine
 			error = "the headset is driven by another GPU than the game";
 			return false;
 		}
-
 		Device = device;
 		SessionBinding.instance = device.Instance;
 		SessionBinding.physicalDevice = device.Physical;

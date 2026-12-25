@@ -34,6 +34,7 @@ namespace IzEngine
 				ZipArchive archive(archivePath);
 				if (!archive.open(ZipArchive::ReadOnly))
 					continue;
+
 				for (const auto& zipEntry : archive.getEntries())
 				{
 					if (zipEntry.isDirectory())

@@ -4,7 +4,6 @@ namespace IzEngine
 {
 	namespace
 	{
-		// How long a readback may take before its frame is dropped rather than waited on further.
 		constexpr int ReadbackTimeoutMs = 100;
 
 		template <typename T>
@@ -24,8 +23,7 @@ namespace IzEngine
 			ReleaseSlot(slot);
 	}
 
-	// The system memory copies survive a reset, but the queries marking them done do not, so a pending
-	// frame is dropped.
+	// The system memory copies survive a reset, but the queries marking them done do not.
 	void DX9XRBridge::ReleaseCaptures()
 	{
 		DX9XRCapture::ReleaseCaptures();
@@ -66,15 +64,13 @@ namespace IzEngine
 		slot.Pending = false;
 	}
 
-	// This frame starts its way back, and the previous one, already there, is what the runtime gets.
 	bool DX9XRBridge::Deliver(const XRLayers& layers, XRLayers& ready)
 	{
 		Queue(layers);
 		return Submit(ready);
 	}
 
-	// Starts this frame's copies back to system memory. They are only read on the next frame, by which
-	// time the GPU has long finished them, so neither the game nor the runtime waits on the transfer.
+	// The copies are only read on the next frame, so neither the game nor the runtime waits on the transfer.
 	void DX9XRBridge::Queue(const XRLayers& layers)
 	{
 		if (!D3D9 || !EyeTextures[0])
@@ -85,6 +81,7 @@ namespace IzEngine
 
 		const bool eyes = layers.Eyes && Captured[0] && Captured[1] && slot.Eyes[0] && slot.Eyes[1];
 		const bool panel = layers.Panel && Captured[2] && slot.Panel;
+
 		if (!eyes && !panel)
 			return;
 
@@ -109,12 +106,13 @@ namespace IzEngine
 		Current ^= 1;
 	}
 
-	// Hands the previous frame to the runtime. Returns false when there is nothing to show yet.
+	// Returns false when there is nothing to show yet.
 	bool DX9XRBridge::Submit(XRLayers& layers)
 	{
 		DX9XRSlot& slot = Slots[Current];
 		if (!slot.Pending || !Graphics.Context)
 			return false;
+
 		slot.Pending = false;
 
 		if (slot.Done)
@@ -124,10 +122,10 @@ namespace IzEngine
 			{
 				if (GetTickCount64() - start > ReadbackTimeoutMs)
 					return false;
+
 				YieldProcessor();
 			}
 		}
-
 		layers = slot.Layers;
 		if (layers.Eyes)
 		{
@@ -154,7 +152,6 @@ namespace IzEngine
 			OpenXR::Release(swapchain);
 			return false;
 		}
-
 		if (!OpenXR::Swizzle)
 		{
 			Graphics.Context->UpdateSubresource(image, 0, nullptr, locked.pBits, locked.Pitch, 0);

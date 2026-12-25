@@ -6,14 +6,12 @@
 
 namespace IzEngine
 {
-	// One item of a Sentry envelope: a JSON header line and the payload bytes that follow it.
 	struct EnvelopeItem
 	{
 		nlohmann::json Headers;
 		std::string Payload;
 	};
 
-	// The parts of a Sentry DSN needed to reach the ingest endpoint.
 	struct DSN
 	{
 		bool Valid = false;

@@ -3,7 +3,6 @@
 
 namespace IzEngine
 {
-	// OpenXR through Direct3D 11: a device made on the adapter the runtime composites on.
 	class API XRD3D11 : public XRGraphics
 	{
 	public:

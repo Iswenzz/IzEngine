@@ -125,6 +125,7 @@ namespace IzEngine
 	{
 		for (int i = Cursor; i < InputBuffer.size(); ++i)
 			PrintForward();
+
 		for (int i = 0; i < InputBuffer.size() + 1; i++)
 			PrintBreak();
 	}

@@ -39,6 +39,7 @@ namespace IzEngine
 
 			void* address = nullptr;
 			auto error = Runtime.add(&address, &code);
+
 			if (error)
 				throw std::runtime_error("AsmJit compile error.");
 			return reinterpret_cast<uintptr_t>(address);

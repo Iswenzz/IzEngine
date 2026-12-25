@@ -64,16 +64,15 @@ namespace IzEngine
 			error = "the headset's GPU was not found";
 			return false;
 		}
-
 		const D3D_FEATURE_LEVEL all[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1,
 			D3D_FEATURE_LEVEL_10_0 };
 		std::vector<D3D_FEATURE_LEVEL> levels;
+
 		for (const D3D_FEATURE_LEVEL candidateLevel : all)
 		{
 			if (candidateLevel >= level)
 				levels.push_back(candidateLevel);
 		}
-
 		const auto create = [&](const D3D_FEATURE_LEVEL* list, UINT count) {
 			return D3D11CreateDevice(match, D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, list,
 				count, D3D11_SDK_VERSION, &Device, nullptr, &Context);
@@ -83,6 +82,7 @@ namespace IzEngine
 		// A Direct3D 11.0 runtime refuses the whole list when it names 11.1.
 		if (hr == E_INVALIDARG && levels.size() > 1 && levels.front() == D3D_FEATURE_LEVEL_11_1)
 			hr = create(levels.data() + 1, static_cast<UINT>(levels.size() - 1));
+
 		match->Release();
 
 		if (FAILED(hr))

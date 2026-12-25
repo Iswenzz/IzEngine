@@ -1,13 +1,12 @@
 #pragma once
 #include "Graphics.hpp"
 
-// openxr_platform.h is read once per file, so every graphics API a binding may need is declared before it,
-// whichever binding includes it first.
+// openxr_platform.h is read once per file, so every graphics API a binding may need comes before it.
 #ifdef PLATFORM_WINDOWS
 	#include <d3d11.h>
 	#include <dxgi1_4.h>
 
-	// d3d12.h names the system's UUID, which the engine's own would otherwise stand in for; it is a GUID.
+	// d3d12.h needs the system's UUID, a GUID, which the engine's own would otherwise replace.
 	#pragma push_macro("UUID")
 	#define UUID GUID
 	#include <d3d12.h>
@@ -18,7 +17,7 @@
 #endif
 
 #ifdef BUILD_VULKAN
-	// The engine links no Vulkan loader; functions come from the one the application's device runs on.
+	// The engine links no Vulkan loader; functions come from the application's own.
 	#ifndef VK_NO_PROTOTYPES
 		#define VK_NO_PROTOTYPES
 	#endif

@@ -5,8 +5,8 @@ namespace IzEngine
 {
 	namespace
 	{
-		// BGRA only: frames reach these swapchains by copies on the GPU, which cannot swap channels. sRGB
-		// first, since renderers write gamma encoded bytes, which an sRGB format takes as they are.
+		// BGRA only: copies on the GPU cannot swap channels. sRGB first, since it takes the renderers' gamma
+		// encoded bytes as they are.
 		constexpr XRFormat Preferred[] = {
 			{ DXGI_FORMAT_B8G8R8A8_UNORM_SRGB, false },
 			{ DXGI_FORMAT_B8G8R8A8_UNORM, false },
@@ -54,7 +54,6 @@ namespace IzEngine
 		SessionBinding.queue = nullptr;
 	}
 
-	// Direct3D 12 is loaded when asked for, so a system without it still runs everything else.
 	bool XRD3D12::CreateDevice(LUID adapter, D3D_FEATURE_LEVEL level, std::string& error)
 	{
 		if (Device)
@@ -63,12 +62,12 @@ namespace IzEngine
 		const HMODULE module = LoadLibraryA("d3d12.dll");
 		const auto create =
 			module ? reinterpret_cast<PFN_D3D12_CREATE_DEVICE>(GetProcAddress(module, "D3D12CreateDevice")) : nullptr;
+
 		if (!create)
 		{
 			error = "Direct3D 12 is unavailable";
 			return false;
 		}
-
 		IDXGIAdapter1* match = XRAdapter(adapter);
 		if (!match)
 		{
@@ -83,7 +82,6 @@ namespace IzEngine
 			Device = nullptr;
 			return false;
 		}
-
 		D3D12_COMMAND_QUEUE_DESC desc = {};
 		desc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
 		if (FAILED(Device->CreateCommandQueue(&desc, IID_PPV_ARGS(&Queue))))

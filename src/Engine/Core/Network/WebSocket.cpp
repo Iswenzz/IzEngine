@@ -35,6 +35,7 @@ namespace IzEngine
 		{
 			size_t sent = 0;
 			const CURLcode result = curl_ws_send(curl, data + offset, length - offset, &sent, 0, flags);
+
 			offset += sent;
 
 			if (result == CURLE_AGAIN)
@@ -127,6 +128,7 @@ namespace IzEngine
 			{
 				if (OnError)
 					OnError("WebSocket send failed");
+
 				sendCloseFrame = false;
 				break;
 			}
@@ -144,6 +146,7 @@ namespace IzEngine
 			{
 				if (OnError && result != CURLE_OK)
 					OnError(curl_easy_strerror(result));
+
 				sendCloseFrame = false;
 				break;
 			}

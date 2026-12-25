@@ -55,18 +55,18 @@ namespace IzEngine
 			std::memcpy(Patched.data(), reinterpret_cast<const void*>(Address), Patched.size());
 		}
 
-		// Rehooking in place writes stale bytes over whatever chained on top of us, so it only happens
-		// once our patch is gone and the prologue is back to what it was, as after a module reload.
+		// Rehooking in place writes stale bytes over whatever chained on top of us, so it waits until our patch
+		// is gone and the prologue is back, as after a module reload.
 		void Update(uintptr_t address)
 		{
 			if (IsEnabled && address == Address)
 			{
 				const auto current = reinterpret_cast<const uint8_t*>(Address);
 				const bool restored = Patched != Pristine && std::equal(Pristine.begin(), Pristine.end(), current);
+
 				if (!restored)
 					return;
 			}
-
 			Remove();
 			Address = address;
 
@@ -82,6 +82,7 @@ namespace IzEngine
 		{
 			if (!IsEnabled)
 				return;
+
 			IsEnabled = false;
 
 			Detour->unHook();

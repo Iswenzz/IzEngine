@@ -13,8 +13,7 @@ namespace IzEngine
 		if (name.is_absolute() || name.has_root_name())
 			return false;
 
-		// Relative to an absolute base: with "." or an empty destination, "..\x" normalizes to a path
-		// that still starts with the base's own normal form.
+		// From an absolute base: with "." or an empty one, "..\x" normalizes to a path that still starts with it.
 		const auto base = std::filesystem::absolute(destDir).lexically_normal();
 		const auto dest = (base / name).lexically_normal();
 		const auto relative = dest.lexically_relative(base);
@@ -26,9 +25,6 @@ namespace IzEngine
 		return true;
 	}
 
-	// Streamed rather than read whole, so a large entry never needs one contiguous allocation in a
-	// 32-bit process. Any entry that fails fails the extraction: a caller installing the result would
-	// otherwise copy a partial set of files over a working one.
 	// The library takes its paths as UTF-8, which path::string() is not.
 	static std::string Utf8(const std::filesystem::path& path)
 	{
@@ -68,8 +64,7 @@ namespace IzEngine
 		return ok;
 	}
 
-	// libzippp reads the source files inside close(), so that is where a failed write shows. A false
-	// here has to be trusted: a caller may delete the sources on success.
+	// libzippp reads the source files inside close(), so a failed write only shows there.
 	bool Zip::Compress(const std::filesystem::path& sourceDir, const std::filesystem::path& zipPath)
 	{
 		ZipArchive archive(Utf8(zipPath));
@@ -147,6 +142,7 @@ namespace IzEngine
 	{
 		File file;
 		ZipArchive archive(Utf8(zipPath));
+
 		if (!archive.open(ZipArchive::ReadOnly))
 			return file;
 

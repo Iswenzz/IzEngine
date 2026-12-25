@@ -12,9 +12,7 @@ namespace IzEngine
 {
 	constexpr const char* Client = "izengine-crash-reporter/1.0";
 
-	// The minidump layout, as far as the summary needs it. Packed to four bytes like the Windows
-	// headers that define it, and read from the buffer field by field, so nothing here depends on
-	// the platform the dump came from.
+	// The minidump layout, packed to four bytes like the Windows headers that define it.
 #pragma pack(push, 4)
 	struct MinidumpLocation
 	{
@@ -101,6 +99,7 @@ namespace IzEngine
 	{
 		if (offset > data.size() || sizeof(T) > data.size() - offset)
 			return false;
+
 		std::memcpy(&out, data.data() + offset, sizeof(T));
 		return true;
 	}
@@ -114,6 +113,7 @@ namespace IzEngine
 
 		std::string out;
 		const size_t start = offset + sizeof(bytes);
+
 		for (size_t i = 0; i + 1 < bytes; i += 2)
 		{
 			uint32_t code = static_cast<uint8_t>(data[start + i]) | static_cast<uint8_t>(data[start + i + 1]) << 8;
@@ -126,7 +126,6 @@ namespace IzEngine
 					i += 2;
 				}
 			}
-
 			if (code < 0x80)
 				out += static_cast<char>(code);
 			else if (code < 0x800)
@@ -177,36 +176,35 @@ namespace IzEngine
 		// Release is "<app>@<version>", the form sentry gives it.
 		const std::string release = event.value("release", "");
 		const size_t at = release.find('@');
+
 		report.Application = release.substr(0, at);
 		report.Version = at == std::string::npos ? "" : release.substr(at + 1);
+
 		if (report.Application.empty())
 			report.Application = "The application";
 
-		// The envelope lives in <reports>/<database>/external; the copy goes to <reports> under the
-		// name the tooling reads.
+		// The envelope lives in <reports>/<database>/external; the copy goes to <reports>.
 		std::string name = std::filesystem::path(dump->Headers.value("filename", "")).stem().string();
 		if (name.empty())
 			name = report.EventId.empty() ? "crash" : report.EventId;
+
 		report.DumpPath = path.parent_path().parent_path().parent_path() / (name + "_minidump.dmp");
 
 		std::ofstream out(report.DumpPath, std::ios::binary);
 		out.write(dump->Payload.data(), static_cast<std::streamsize>(dump->Payload.size()));
 		out.close();
 
-		// Taken away only once the dump copy is safely written, since that copy is what outlives it;
-		// it is what keeps a second launch, from the game's sweep or after a killed reporter, from
-		// offering the same crash again. A copy that failed leaves the envelope to be offered later.
+		// Only once the copy is safely written. Removing it keeps a second launch from offering the same crash again.
 		if (out)
 		{
 			std::error_code ec;
 			std::filesystem::remove(path, ec);
 		}
-
 		Describe(report, event, dump->Payload);
 		return true;
 	}
 
-	// Answers on the engine's worker thread.
+	// The callback runs on the engine's worker thread.
 	void Report::Send(CrashReport& report, const std::string& description,
 		std::function<void(bool success, const std::string& error)> callback)
 	{
@@ -215,7 +213,6 @@ namespace IzEngine
 			callback(false, "This build has nowhere to send reports.");
 			return;
 		}
-
 		if (!description.empty())
 		{
 			if (EnvelopeItem* item = report.Data.Find("event"))
@@ -228,7 +225,6 @@ namespace IzEngine
 				}
 			}
 		}
-
 		const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
 		report.Data.Headers["sent_at"] = std::format("{:%FT%T}Z", now);
 
@@ -245,7 +241,6 @@ namespace IzEngine
 					callback(true, "");
 					return;
 				}
-
 				switch (response.Code)
 				{
 				case 413:
@@ -286,13 +281,11 @@ namespace IzEngine
 		const size_t known = report.Fields.size();
 		Inspect(report, dump);
 
-		// Without a readable dump the event's own OS context is the next best thing.
 		if (report.Fields.size() == known && event.contains("contexts") && event["contexts"].contains("os"))
 		{
 			const nlohmann::json& os = event["contexts"]["os"];
 			line("System", os.value("name", "") + " " + os.value("version", ""));
 		}
-
 		line("Report", report.EventId);
 		line("Dump", report.DumpPath.string());
 
@@ -326,10 +319,12 @@ namespace IzEngine
 
 		MinidumpLocation location{};
 		MinidumpExceptionStream stream{};
+
 		if (find(ExceptionStream, location) && Read(dump, location.Rva, stream))
 		{
 			const MinidumpException& exception = stream.Exception;
 			std::string what = ExceptionName(exception.Code);
+
 			if ((exception.Code == 0xC0000005 || exception.Code == 0xC0000006) && exception.ParameterCount >= 2)
 			{
 				const char* access = exception.Information[0] == 0 ? "reading"
@@ -342,6 +337,7 @@ namespace IzEngine
 			std::string address = std::format("0x{:08X}", exception.Address);
 			uint32_t count = 0;
 			MinidumpLocation modules{};
+
 			if (find(ModuleListStream, modules) && Read(dump, modules.Rva, count))
 			{
 				for (uint32_t i = 0; i < count; i++)
@@ -354,8 +350,10 @@ namespace IzEngine
 
 					std::string name = ReadString(dump, module.NameRva);
 					const size_t separator = name.find_last_of("\\/");
+
 					if (separator != std::string::npos)
 						name = name.substr(separator + 1);
+
 					address += std::format("  {}+0x{:X}", name, exception.Address - module.Base);
 					break;
 				}
@@ -363,7 +361,6 @@ namespace IzEngine
 			line("Address", address);
 			line("Thread", std::format("{}", stream.ThreadId));
 		}
-
 		const std::chrono::sys_seconds when{ std::chrono::seconds(header.TimeDateStamp) };
 		try
 		{
@@ -373,7 +370,6 @@ namespace IzEngine
 		{
 			line("Time", std::format("{:%Y-%m-%d %H:%M:%S} UTC", when));
 		}
-
 		MinidumpSystemInfo system{};
 		if (find(SystemInfoStream, location) && Read(dump, location.Rva, system))
 		{
@@ -424,6 +420,7 @@ namespace IzEngine
 			return "Stack buffer overrun";
 		case 0xE06D7363:
 			return "Unhandled C++ exception";
+
 		// The two codes the engine raises for abort() and std::terminate().
 		case 0xE0000001:
 			return "Abort";

@@ -3,8 +3,6 @@
 
 namespace IzEngine
 {
-	// The Vulkan device a session runs on, and how to hold its queue for the runtime when another thread
-	// submits to it too.
 	struct XRVulkanDevice
 	{
 		VkInstance Instance = VK_NULL_HANDLE;
@@ -16,8 +14,8 @@ namespace IzEngine
 		std::function<void()> Unlock;
 	};
 
-	// OpenXR through Vulkan, on a device the application made. That device and its instance need the
-	// extensions the runtime names, which are known once the binding is initialized.
+	// The device is the application's. It and its instance need the extensions the runtime names, which are
+	// known once the binding is initialized.
 	class API XRVulkan : public XRGraphics
 	{
 	public:

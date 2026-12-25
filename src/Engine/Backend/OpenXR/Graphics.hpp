@@ -3,17 +3,14 @@
 
 namespace IzEngine
 {
-	// A swapchain format in a graphics API's own values, and whether pixels in BGRA order need their red
-	// and blue swapped to fit it.
+	// In the graphics API's own values, and whether BGRA pixels need their red and blue swapped.
 	struct XRFormat
 	{
 		int64_t Format = 0;
 		bool Swizzle = false;
 	};
 
-	// What OpenXR needs from one graphics API: the extension that binds it, a device on the headset's GPU,
-	// and the images behind the swapchains. One per API, as ImGui has one backend per API. An image is
-	// handed over in 64 bits, which holds a pointer, and a Vulkan handle even in a 32-bit process.
+	// An image is handed over in 64 bits, which holds a pointer, and a Vulkan handle even in a 32-bit process.
 	class API XRGraphics
 	{
 	public:

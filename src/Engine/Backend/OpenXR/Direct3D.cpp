@@ -11,6 +11,7 @@ namespace IzEngine
 
 		IDXGIAdapter1* match = nullptr;
 		IDXGIAdapter1* candidate = nullptr;
+
 		for (UINT i = 0; factory->EnumAdapters1(i, &candidate) != DXGI_ERROR_NOT_FOUND; i++)
 		{
 			DXGI_ADAPTER_DESC1 desc = {};

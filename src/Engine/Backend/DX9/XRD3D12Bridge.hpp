@@ -7,7 +7,6 @@
 
 namespace IzEngine
 {
-	// The commands of one frame's copies, and the fence value that says when they may be recorded again.
 	struct DX9XRCopy
 	{
 		ID3D12CommandAllocator* Allocator = nullptr;
@@ -15,9 +14,8 @@ namespace IzEngine
 		UINT64 Done = 0;
 	};
 
-	// Carries what a D3D9 renderer draws to OpenXR's Direct3D 12 swapchains. The renderer's device is made by
-	// D3D9On12 on the session's own D3D12 device, so the captures are copied on the GPU, in the frame they
-	// were drawn, and never leave it.
+	// The renderer's device is made by D3D9On12 on the session's own D3D12 device, so captures are copied
+	// on the GPU.
 	class API DX9XRD3D12Bridge : public DX9XRCapture
 	{
 	public:

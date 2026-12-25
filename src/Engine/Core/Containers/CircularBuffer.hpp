@@ -17,6 +17,7 @@ namespace IzEngine
 		{
 			Data[Offset] = element;
 			Offset = (Offset + 1) % MaxSize;
+
 			if (Size < MaxSize)
 				++Size;
 		}
@@ -48,6 +49,7 @@ namespace IzEngine
 
 			U value{};
 			size_t maxFrequency = 0;
+
 			for (const auto& pair : map)
 			{
 				if (pair.second > maxFrequency)

@@ -6,8 +6,7 @@
 
 static std::string CABundlePath;
 
-// Nothing may throw out through curl's C frames, so a failure becomes a short write and curl ends the
-// transfer with CURLE_WRITE_ERROR.
+// Nothing may throw through curl's C frames; a short write ends the transfer with CURLE_WRITE_ERROR.
 static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, std::string* data)
 {
 	try
@@ -21,8 +20,7 @@ static size_t WriteCallback(char* ptr, size_t size, size_t nmemb, std::string* d
 	}
 }
 
-// Returning short of the offered count is how a write callback tells curl to give up, so a sink that
-// refuses a chunk ends the transfer with CURLE_WRITE_ERROR.
+// Returning less than the offered count makes curl end the transfer with CURLE_WRITE_ERROR.
 static size_t StreamCallback(char* ptr, size_t size, size_t nmemb,
 	const std::function<bool(const char*, size_t)>* onData)
 {
@@ -57,8 +55,7 @@ static size_t HeaderCallback(char* buffer, size_t size, size_t nitems,
 	return total;
 }
 
-// Installed on every request: curl calls it about once a second even while stalled or connecting,
-// which makes it the one place an abort can reach a transfer that is not delivering any data.
+// curl calls this about once a second even while stalled or connecting, so an abort reaches it here.
 static int ProgressCallback(void* clientp, curl_off_t dltotal, curl_off_t dlnow, curl_off_t, curl_off_t)
 {
 	if (IzEngine::HTTP::Aborting)
@@ -91,8 +88,7 @@ namespace IzEngine
 		curl_global_cleanup();
 	}
 
-	// Ends every transfer in flight within about a second, so a worker stuck on a stalled host does
-	// not hold up a shutdown that joins it.
+	// Ends every transfer in flight within about a second.
 	void HTTP::Abort()
 	{
 		Aborting = true;
@@ -172,7 +168,6 @@ namespace IzEngine
 					curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, request.LowSpeedLimitBytes);
 					curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, request.LowSpeedTimeSeconds);
 				}
-
 				HTTP::ApplyTLS(curl);
 
 				curl_slist* headers = nullptr;
@@ -209,6 +204,7 @@ namespace IzEngine
 
 				if (!request.Callback)
 					return;
+
 				try
 				{
 					request.Callback(response);

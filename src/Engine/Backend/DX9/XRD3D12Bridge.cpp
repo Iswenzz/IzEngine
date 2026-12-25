@@ -4,7 +4,6 @@ namespace IzEngine
 {
 	namespace
 	{
-		// How long a frame's copies may take before their command list is recorded again anyway.
 		constexpr DWORD CopyTimeoutMs = 1000;
 
 		template <typename T>
@@ -15,7 +14,6 @@ namespace IzEngine
 			object = nullptr;
 		}
 
-		// Clicks go through to the window beneath, the game's.
 		LRESULT CALLBACK ChildProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 		{
 			if (message == WM_NCHITTEST)
@@ -48,22 +46,24 @@ namespace IzEngine
 		SafeRelease(Swapchain);
 		if (Child)
 			DestroyWindow(Child);
+
 		Child = nullptr;
 		SafeRelease(Flush);
 		SafeRelease(On12);
 		SafeRelease(Fence);
+
 		if (FenceEvent)
 			CloseHandle(FenceEvent);
 		FenceEvent = nullptr;
 	}
 
-	// The renderer's D3D9, made by D3D9On12 on the session's device and queue. Looked up when asked for, as
-	// systems before it lack the entry point.
+	// Looked up when asked for, as systems before D3D9On12 lack the entry point.
 	IDirect3D9* DX9XRD3D12Bridge::CreateDirect3D(XRD3D12& graphics, UINT sdkVersion)
 	{
 		HMODULE d3d9 = GetModuleHandleA("d3d9.dll");
 		if (!d3d9)
 			d3d9 = LoadLibraryA("d3d9.dll");
+
 		const auto create =
 			d3d9 ? reinterpret_cast<PFN_Direct3DCreate9On12>(GetProcAddress(d3d9, "Direct3DCreate9On12")) : nullptr;
 		if (!create || !graphics.Device || !graphics.Queue)
@@ -77,8 +77,7 @@ namespace IzEngine
 		return create(sdkVersion, &args, 1);
 	}
 
-	// The renderer's device has to be one D3D9On12 made on this session's device, or the copies would read
-	// memory of another device.
+	// D3D9On12 has to have made it on this session's device, or the copies would read another device's memory.
 	bool DX9XRD3D12Bridge::Attach(IDirect3DDevice9* device)
 	{
 		if (!device || !Graphics.Device)
@@ -90,15 +89,16 @@ namespace IzEngine
 
 		ID3D12Device* underlying = nullptr;
 		const bool same = SUCCEEDED(on12->GetD3D12Device(IID_PPV_ARGS(&underlying))) && underlying == Graphics.Device;
+
 		SafeRelease(underlying);
 		if (!same)
 		{
 			on12->Release();
 			return false;
 		}
-
 		SafeRelease(On12);
 		On12 = on12;
+
 		if (!Fence && FAILED(Graphics.Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&Fence))))
 		{
 			Fence = nullptr;
@@ -117,12 +117,12 @@ namespace IzEngine
 		DX9XRCapture::ReleaseCaptures();
 	}
 
-	// Copies this frame's captures into the runtime's images and returns the layers that got theirs.
 	bool DX9XRD3D12Bridge::Deliver(const XRLayers& layers, XRLayers& ready)
 	{
 		ready = layers;
 		ready.Eyes = layers.Eyes && Captured[0] && Captured[1];
 		ready.Panel = layers.Panel && Captured[2];
+
 		if ((!ready.Eyes && !ready.Panel) || !On12 || !Fence || !D3D9)
 			return false;
 		if (!Flush && FAILED(D3D9->CreateQuery(D3DQUERYTYPE_EVENT, &Flush)))
@@ -137,6 +137,7 @@ namespace IzEngine
 		};
 		Transfer transfers[3];
 		int count = 0;
+
 		if (ready.Eyes)
 		{
 			for (int eye = 0; eye < 2; eye++)
@@ -166,12 +167,12 @@ namespace IzEngine
 				transfers[i].Image =
 					reinterpret_cast<ID3D12Resource*>(static_cast<uintptr_t>(OpenXR::Acquire(*transfers[i].Swapchain)));
 		}
-
-		// An unwrapped texture is in the common state, and the runtime hands its images over as render targets
+		// An unwrapped texture is in the common state; the runtime hands its images over as render targets
 		// and takes them back the same way.
 		D3D12_RESOURCE_BARRIER before[6] = {};
 		D3D12_RESOURCE_BARRIER after[6] = {};
 		UINT barriers = 0;
+
 		for (int i = 0; i < count; i++)
 		{
 			const Transfer& transfer = transfers[i];
@@ -183,9 +184,9 @@ namespace IzEngine
 			before[barriers] = Transition(transfer.Image, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_DEST);
 			after[barriers++] = Transition(transfer.Image, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_RENDER_TARGET);
 		}
-
 		copy->Allocator->Reset();
 		copy->List->Reset(copy->Allocator, nullptr);
+
 		if (barriers)
 		{
 			copy->List->ResourceBarrier(barriers, before);
@@ -220,7 +221,6 @@ namespace IzEngine
 			if (transfer.Image)
 				OpenXR::Release(*transfer.Swapchain);
 		}
-
 		const auto delivered = [&](int i) { return transfers[i].Source && transfers[i].Image; };
 		if (ready.Eyes)
 			ready.Eyes = delivered(0) && delivered(1);
@@ -229,13 +229,14 @@ namespace IzEngine
 		return ready.Eyes || ready.Panel;
 	}
 
-	// D3D9On12 presents a window's back buffer black past a size, so the canvas is shown instead through a
-	// swapchain of the session's own device, in a child window over the client area.
+	// D3D9On12 presents a window's back buffer black past a size, so the canvas is shown through a swapchain
+	// of the session's own device, in a child window over the client area.
 	bool DX9XRD3D12Bridge::Present(HWND window)
 	{
 		RECT client = {};
 		if (!window || !CanvasTexture || !On12 || !Fence || !D3D9 || !GetClientRect(window, &client))
 			return false;
+
 		const glm::ivec2 size(client.right - client.left, client.bottom - client.top);
 		if (size.x <= 0 || size.y <= 0 || size != CanvasSize)
 			return false;
@@ -249,6 +250,7 @@ namespace IzEngine
 			RegisterClassA(&type);
 			Child = CreateWindowExA(0, type.lpszClassName, "", WS_CHILD | WS_VISIBLE, 0, 0, size.x, size.y, window, nullptr,
 				type.hInstance, nullptr);
+
 			if (!Child)
 				return false;
 		}
@@ -266,8 +268,10 @@ namespace IzEngine
 		{
 			IDXGIFactory2* factory = nullptr;
 			IDXGIFactory1* base = nullptr;
+
 			if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&base))))
 				base->QueryInterface(IID_PPV_ARGS(&factory));
+
 			SafeRelease(base);
 
 			DXGI_SWAP_CHAIN_DESC1 desc = {};
@@ -278,20 +282,23 @@ namespace IzEngine
 			desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
 			desc.BufferCount = 2;
 			desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+
 			IDXGISwapChain1* created = nullptr;
 			if (factory)
 				factory->CreateSwapChainForHwnd(Graphics.Queue, Child, &desc, nullptr, nullptr, &created);
 			if (created)
 				created->QueryInterface(IID_PPV_ARGS(&Swapchain));
+
 			SafeRelease(created);
 			SafeRelease(factory);
+
 			if (!Swapchain)
 				return false;
 		}
-
 		DX9XRCopy* copy = NextCopy();
 		ID3D12Resource* source = nullptr;
 		ID3D12Resource* buffer = nullptr;
+
 		if (!copy || FAILED(On12->UnwrapUnderlyingResource(CanvasTexture, Graphics.Queue, IID_PPV_ARGS(&source))))
 			return false;
 		if (!Flush && FAILED(D3D9->CreateQuery(D3DQUERYTYPE_EVENT, &Flush)))
@@ -305,6 +312,7 @@ namespace IzEngine
 
 		copy->Allocator->Reset();
 		copy->List->Reset(copy->Allocator, nullptr);
+
 		if (buffer)
 		{
 			const D3D12_RESOURCE_BARRIER before[] = {
@@ -317,6 +325,7 @@ namespace IzEngine
 			};
 			const D3D12_TEXTURE_COPY_LOCATION to = { buffer, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX };
 			const D3D12_TEXTURE_COPY_LOCATION from = { source, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX };
+
 			copy->List->ResourceBarrier(2, before);
 			copy->List->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
 			copy->List->ResourceBarrier(2, after);
@@ -327,9 +336,11 @@ namespace IzEngine
 		Graphics.Queue->ExecuteCommandLists(1, lists);
 		Graphics.Queue->Signal(Fence, ++FenceValue);
 		copy->Done = FenceValue;
+
 		UINT64 value = FenceValue;
 		On12->ReturnUnderlyingResource(CanvasTexture, 1, &value, &Fence);
 		SafeRelease(source);
+
 		if (!buffer)
 			return false;
 
@@ -338,8 +349,6 @@ namespace IzEngine
 		return true;
 	}
 
-	// A frame's command list is recorded again only once the GPU is done with it, which three frames later
-	// it almost always is.
 	DX9XRCopy* DX9XRD3D12Bridge::NextCopy()
 	{
 		DX9XRCopy& copy = Copies[Next];

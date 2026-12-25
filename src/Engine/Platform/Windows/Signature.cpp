@@ -28,8 +28,7 @@ namespace IzEngine
 		return *this;
 	}
 
-	// A signature resolves only when it matches exactly once. One loose enough to match twice would
-	// otherwise land on whichever copy came first; a miss leaves the caller with 0, which it can test.
+	// Resolves only when it matches exactly once; 0 otherwise.
 	uintptr_t Signature::Scan()
 	{
 		const std::vector<uintptr_t> addresses = ScanAll(Module, Pattern);
@@ -41,8 +40,7 @@ namespace IzEngine
 		return addresses.size() == 1 ? addresses.front() : 0;
 	}
 
-	// Every match in the module's executable sections. Code only: it is quick, and data that happens
-	// to look like an instruction cannot make a signature ambiguous.
+	// Executable sections only: data that looks like an instruction cannot make a signature ambiguous.
 	std::vector<uintptr_t> Signature::ScanAll(const std::string& moduleName, const std::string& pattern)
 	{
 		std::vector<uintptr_t> addresses;

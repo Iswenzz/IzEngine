@@ -24,7 +24,6 @@ namespace IzEngine
 
 	void ThreadPool::Shutdown()
 	{
-		// Whatever has not started is dropped, so quitting waits only on the tasks already running.
 		{
 			std::scoped_lock lock(Mutex);
 			Running = false;
@@ -59,6 +58,7 @@ namespace IzEngine
 				Condition.wait(lock, [] { return !Tasks.empty() || !Running; });
 				if (!Running && Tasks.empty())
 					return;
+
 				task = std::move(Tasks.front());
 				Tasks.pop();
 			}

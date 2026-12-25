@@ -8,7 +8,6 @@
 
 namespace IzEngine
 {
-	// The crash window: what happened, a box for what the player was doing, and the Send button.
 	class Reporter : public Frame
 	{
 	public:

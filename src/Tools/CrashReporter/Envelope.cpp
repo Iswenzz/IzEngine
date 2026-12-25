@@ -8,6 +8,7 @@ namespace IzEngine
 	{
 		const size_t end = data.find('\n', pos);
 		const std::string line = data.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+
 		pos = end == std::string::npos ? data.size() : end + 1;
 		return nlohmann::json::parse(line, nullptr, false);
 	}
@@ -17,9 +18,8 @@ namespace IzEngine
 		return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 	}
 
-	// A header line, then items made of a header line and a payload that is either `length` bytes
-	// or, without a length, the rest of the line. Crashpad appends its items to the file sentry
-	// wrote, so the header line can be missing when sentry never got to write one.
+	// A header line, then items: a header line and `length` bytes, or without a length the rest of the line.
+	// The first header is missing when sentry never got to write one.
 	bool Envelope::Parse(const std::string& data)
 	{
 		size_t pos = 0;
@@ -34,7 +34,6 @@ namespace IzEngine
 				pos++;
 				continue;
 			}
-
 			EnvelopeItem item;
 			item.Headers = ParseLine(data, pos);
 			if (!item.Headers.is_object())
@@ -45,6 +44,7 @@ namespace IzEngine
 				const size_t length = item.Headers["length"].get<size_t>();
 				if (pos + length > data.size())
 					return false;
+
 				item.Payload = data.substr(pos, length);
 				pos += length;
 			}
@@ -94,6 +94,7 @@ namespace IzEngine
 		DSN dsn;
 		const size_t scheme = text.find("://");
 		const size_t at = text.find('@');
+
 		if (scheme == std::string::npos || at == std::string::npos || at < scheme)
 			return dsn;
 
@@ -107,12 +108,14 @@ namespace IzEngine
 
 		const std::string authority = text.substr(at + 1, slash - at - 1);
 		const size_t colon = authority.find(':');
+
 		dsn.Host = authority.substr(0, colon);
 		dsn.Port = colon == std::string::npos ? (dsn.Scheme == "https" ? 443 : 80)
 			: static_cast<int>(strtol(authority.c_str() + colon + 1, nullptr, 10));
 
 		const std::string rest = text.substr(slash);
 		const size_t last = rest.find_last_of('/');
+
 		dsn.Path = rest.substr(0, last);
 		dsn.ProjectId = rest.substr(last + 1);
 

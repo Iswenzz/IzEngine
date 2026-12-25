@@ -3,7 +3,7 @@
 
 namespace IzEngine
 {
-	// An eye as the runtime located it, in the tracking space the frame is submitted in.
+	// In the tracking space the frame is submitted in.
 	struct XRView
 	{
 		XrPosef Pose{ { 0, 0, 0, 1 }, { 0, 0, 0 } };
@@ -18,8 +18,8 @@ namespace IzEngine
 		int Height = 0;
 	};
 
-	// What a frame hands back to the compositor: the eyes it drew, and a flat panel held in front of the head,
-	// or standing in the tracking space at PanelPose. An opaque panel ignores its alpha.
+	// The panel is held in front of the head, or stands in the tracking space at PanelPose. An opaque one
+	// ignores its alpha.
 	struct XRLayers
 	{
 		bool Eyes = false;
@@ -31,17 +31,13 @@ namespace IzEngine
 		bool PanelAlpha = true;
 	};
 
-	// A binding the interaction profile does not have fails the whole suggestion, so each profile only
-	// lists the inputs it really carries.
+	// One binding the interaction profile does not have fails the whole suggestion.
 	struct XRBinding
 	{
 		XrAction Action = XR_NULL_HANDLE;
 		const char* Path = nullptr;
 	};
 
-	// A stereo headset driven through OpenXR: the runtime, one session with its swapchains, the frame
-	// loop, and the actions an application binds the controllers to. The graphics API it draws with is
-	// left to an XRGraphics.
 	class API OpenXR
 	{
 	public:

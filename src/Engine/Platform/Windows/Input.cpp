@@ -150,8 +150,7 @@ namespace IzEngine
 		}
 	}
 
-	// A WM_INPUT handed to the mouse and the keyboard with a single read of it. A mouse or keyboard report always fits,
-	// a larger one fails the read.
+	// With a single read of the WM_INPUT. A mouse or keyboard report always fits, a larger one fails the read.
 	void Input::ProcessRaw(uint64_t state)
 	{
 		Mouse::LastDelta = {};
@@ -159,14 +158,14 @@ namespace IzEngine
 		RAWINPUT raw = { 0 };
 		UINT size = sizeof(raw);
 		const UINT read = GetRawInputData(reinterpret_cast<HRAWINPUT>(state), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER));
+
 		if (read == 0 || read == static_cast<UINT>(-1))
 			return;
 
 		Take(raw);
 	}
 
-	// Every mouse and keyboard report waiting in the calling thread's queue, oldest first, taken out of it in one go: the
-	// thread gets no WM_INPUT for them. How many there were.
+	// Takes the reports out of the calling thread's queue: it gets no WM_INPUT for them. Returns how many.
 	uint32_t Input::ProcessPending()
 	{
 		std::array<RAWINPUT, PendingReports> reports;
@@ -176,6 +175,7 @@ namespace IzEngine
 		{
 			UINT size = static_cast<UINT>(sizeof(reports));
 			const UINT count = GetRawInputBuffer(reports.data(), &size, sizeof(RAWINPUTHEADER));
+
 			if (count == 0 || count == static_cast<UINT>(-1))
 				return taken;
 

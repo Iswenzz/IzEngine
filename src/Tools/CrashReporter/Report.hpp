@@ -6,7 +6,6 @@
 
 namespace IzEngine
 {
-	// Everything the window shows and sends for one crash.
 	struct CrashReport
 	{
 		std::filesystem::path EnvelopePath;

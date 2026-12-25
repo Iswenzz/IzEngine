@@ -3,8 +3,7 @@
 
 #include "Engine/Backend/OpenXR/Vulkan.hpp"
 
-// DXVK's D3D9 interop interfaces, from src/d3d9/d3d9_interfaces.h. DXVK is loaded at run time, so they are
-// declared here; only the method order has to match.
+// From DXVK's src/d3d9/d3d9_interfaces.h. DXVK is loaded at run time; only the method order has to match.
 // clang-format off
 MIDL_INTERFACE("d56344f5-8d35-46fd-806d-94c351b472c1")
 ID3D9VkInteropTexture : public IUnknown

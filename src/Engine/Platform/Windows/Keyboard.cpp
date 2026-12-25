@@ -39,11 +39,11 @@ namespace IzEngine
 				return;
 			if (GetRawInputData(hRaw, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != size)
 				return;
+
 			ProcessRaw(&raw);
 		}
 	}
 
-	// A raw input report already read, of any device.
 	void Keyboard::ProcessRaw(const void* input)
 	{
 		const RAWINPUT& raw = *static_cast<const RAWINPUT*>(input);
