@@ -1,10 +1,10 @@
-add_executable(Editor main.cpp)
+# The manifest by its full path: the interface tests are built from the same list.
+add_executable(Editor main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/Editor.manifest)
 
 add_subdirectory(Core)
 add_subdirectory(Interface)
 add_subdirectory(MCP)
 add_subdirectory(Panels)
-add_subdirectory(Platform)
 add_subdirectory(Viewport)
 
 target_precompile_headers(Editor PRIVATE ../Engine/Core/Common.hpp)

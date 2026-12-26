@@ -89,6 +89,10 @@ endif()
 
 add_subdirectory(src)
 
+if(BUILD_EDITOR)
+	set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Editor)
+endif()
+
 if(BUILD_EDITOR AND BUILD_TESTING)
 	add_subdirectory(tests)
 endif()
