@@ -1,4 +1,5 @@
 target_sources(IzEngine PRIVATE
+	Collapsing.cpp
 	Docking.hpp
 	Docking.cpp
 	Icons.cpp

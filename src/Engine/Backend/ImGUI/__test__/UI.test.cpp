@@ -168,6 +168,71 @@ TEST_F(UITest, DocksWindowsThatHaveASide)
 	EXPECT_LT(right->RenderSize.x, 640.0f);
 }
 
+TEST_F(UITest, CollapsesAWindowToTheEdge)
+{
+#ifndef IMGUI_HAS_DOCK
+	GTEST_SKIP() << "ImGui was built without docking";
+#endif
+	if (!Start({ .Overlay = false, .Docking = true }))
+		GTEST_SKIP() << "no graphics device here";
+
+	Sample* middle = UI::Add<Sample>();
+	Sample* right = UI::Add<Other>();
+	middle->Side = DockSide::Center;
+	right->Side = DockSide::Right;
+	middle->Open = right->Open = true;
+
+	const auto draw = [](int frames)
+	{
+		OnEvent = [](Event& event)
+		{
+			Docking::Space();
+			UI::Dispatch(event);
+		};
+		for (int i = 0; i < frames; i++)
+			Renderer::Frame();
+	};
+	Docking::Reset();
+	draw(4);
+	const vec2 docked = middle->RenderSize;
+	const float place = right->RenderPosition.x;
+
+	Docking::Collapse("Other");
+	draw(4);
+	const int drawn = right->Drawn;
+	draw(2);
+	EXPECT_EQ(right->Drawn, drawn) << "it is only a name in the strip";
+	EXPECT_GT(middle->RenderSize.x, docked.x + 50.0f);
+	EXPECT_LT(middle->RenderSize.x, 640.0f) << "the strip needs its room";
+	const vec2 clean = middle->RenderSize;
+	const std::string layout = Docking::Save();
+
+	// Slid out it lies over the others, until one of them is clicked.
+	UI::OpenWindow("Other");
+	draw(3);
+	EXPECT_TRUE(Docking::IsPeeked("Other"));
+	EXPECT_GT(right->Drawn, drawn);
+	EXPECT_EQ(middle->RenderSize, clean);
+	ImGui::SetWindowFocus(middle->Label().c_str());
+	draw(2);
+	EXPECT_FALSE(Docking::IsPeeked("Other"));
+
+	Docking::Expand("Other");
+	draw(4);
+	EXPECT_EQ(middle->RenderSize, docked);
+	EXPECT_EQ(right->RenderPosition.x, place);
+
+	Docking::Load(layout);
+	draw(4);
+	EXPECT_TRUE(Docking::IsCollapsed("Other"));
+	EXPECT_EQ(middle->RenderSize, clean);
+
+	Docking::Reset();
+	draw(4);
+	EXPECT_FALSE(Docking::IsCollapsed("Other"));
+	EXPECT_EQ(middle->RenderSize, docked);
+}
+
 TEST_F(UITest, EachPresetHasItsLook)
 {
 	if (!Start({ .Overlay = false }))

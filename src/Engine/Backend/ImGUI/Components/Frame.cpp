@@ -81,7 +81,7 @@ namespace IzEngine
 		if (Fullscreen)
 			return BeginFullscreen();
 		if (Side != DockSide::None && Docking::IsOn())
-			return BeginDocked();
+			return Docking::IsPeeked(Name) ? BeginPeeked() : BeginDocked();
 		return BeginPlaced();
 	}
 
@@ -107,6 +107,15 @@ namespace IzEngine
 		Docking::Place(*this);
 		const bool shown = ImGui::Begin(Label().c_str(), Closable ? &Open : nullptr, Flags);
 
+		RenderPosition = ImGui::GetWindowPos();
+		RenderSize = ImGui::GetWindowSize();
+		return shown;
+	}
+
+	// Slid out of its strip.
+	bool Frame::BeginPeeked()
+	{
+		const bool shown = Docking::BeginPeek(*this);
 		RenderPosition = ImGui::GetWindowPos();
 		RenderSize = ImGui::GetWindowSize();
 		return shown;
@@ -173,7 +182,7 @@ namespace IzEngine
 
 	void Frame::OnEvent(Event& event)
 	{
-		if (!UI::Open || !Open)
+		if (!UI::Open || !Open || (Docking::IsCollapsed(Name) && !Docking::IsPeeked(Name)))
 			return;
 
 		EventDispatcher dispatcher(event);

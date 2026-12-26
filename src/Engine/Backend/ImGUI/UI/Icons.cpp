@@ -7,6 +7,9 @@ namespace IzEngine
 	const char* Theme::Icon(const std::string& name)
 	{
 		static const std::unordered_map<std::string_view, const char*> icons = {
+			{ "angles-down", ICON_FA_ANGLES_DOWN },
+			{ "angles-left", ICON_FA_ANGLES_LEFT },
+			{ "angles-right", ICON_FA_ANGLES_RIGHT },
 			{ "arrow-left", ICON_FA_ARROW_LEFT },
 			{ "arrows-to-dot", ICON_FA_ARROWS_TO_DOT },
 			{ "bolt", ICON_FA_BOLT },
@@ -104,6 +107,7 @@ namespace IzEngine
 			{ "terminal", ICON_FA_TERMINAL },
 			{ "trash", ICON_FA_TRASH },
 			{ "tree", ICON_FA_TREE },
+			{ "thumbtack", ICON_FA_THUMBTACK },
 			{ "triangle-exclamation", ICON_FA_TRIANGLE_EXCLAMATION },
 			{ "up-down-left-right", ICON_FA_UP_DOWN_LEFT_RIGHT },
 			{ "up-right-and-down-left-from-center", ICON_FA_UP_RIGHT_AND_DOWN_LEFT_FROM_CENTER },

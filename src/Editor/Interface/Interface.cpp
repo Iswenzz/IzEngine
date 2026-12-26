@@ -212,6 +212,13 @@ namespace IzEngine::Editor
 					if (bool* open = arguments.empty() ? nullptr : UI::GetWindowState(arguments[0]))
 						*open = false;
 				} });
+		AddCommand({ "Editor.CollapsePanel", "Collapse Panel",
+			"Puts a panel and those it shares its place with in a strip at the edge", "", "",
+			[](const Arguments& arguments)
+			{
+				if (!arguments.empty())
+					Docking::Collapse(arguments[0]);
+			} });
 		AddCommand({ "Editor.ResetLayout", "Reset Layout", "Puts every panel back where it began", "", "",
 			simple(
 				[this]

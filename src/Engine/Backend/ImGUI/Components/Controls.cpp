@@ -36,6 +36,53 @@ namespace IzEngine
 		return pressed;
 	}
 
+	// The name of something put away at an edge of the screen. Along the sides it reads downwards.
+	bool Controls::EdgeTab(const char* icon, const std::string& title, ImGuiDir edge, bool lit)
+	{
+		const bool upright = edge == ImGuiDir_Left || edge == ImGuiDir_Right;
+		const std::string text = std::format("{}  {}", icon, title);
+		const ImVec2 words = ImGui::CalcTextSize(text.c_str());
+		const float thick = ImGui::GetFrameHeight();
+		const float length = words.x + Theme::Px(16.0f);
+
+		const ImVec2 at = ImGui::GetCursorScreenPos();
+		const ImVec2 size = upright ? ImVec2(thick, length) : ImVec2(length, thick);
+		const ImVec2 end(at.x + size.x, at.y + size.y);
+
+		// On the press: the click also takes the focus from what this tab opened.
+		const bool pressed = ImGui::InvisibleButton(title.c_str(), size, ImGuiButtonFlags_PressedOnClick);
+		const bool marked = lit || ImGui::IsItemHovered();
+		const ImU32 color = marked ? ImGui::GetColorU32(ImGuiCol_Text) : Theme::Quiet;
+		const ImU32 line = marked ? Theme::Accent() : ImGui::GetColorU32(ImGuiCol_Border);
+		const float width = Theme::Px(3.0f);
+		ImDrawList& draw = *ImGui::GetWindowDrawList();
+
+		if (!upright)
+		{
+			draw.AddRectFilled(ImVec2(at.x, end.y - width), end, line);
+			draw.AddText(ImVec2(at.x + Theme::Px(8.0f), std::round(at.y + (thick - words.y) * 0.5f)), color,
+				text.c_str());
+			return pressed;
+		}
+		const float outer = edge == ImGuiDir_Left ? at.x : end.x - width;
+		draw.AddRectFilled(ImVec2(outer, at.y), ImVec2(outer + width, end.y), line);
+
+		// Written across the screen, where none of it is cut off, then turned into its place.
+		const ImVec2 written = ImGui::GetMainViewport()->Pos;
+		const ImVec2 corner(std::round(at.x + (thick + words.y) * 0.5f), at.y + Theme::Px(8.0f));
+		draw.PushClipRectFullScreen();
+		const int first = draw.VtxBuffer.Size;
+		draw.AddText(written, color, text.c_str());
+
+		for (int i = first; i < draw.VtxBuffer.Size; i++)
+		{
+			ImVec2& point = draw.VtxBuffer[i].pos;
+			point = ImVec2(corner.x - (point.y - written.y), corner.y + (point.x - written.x));
+		}
+		draw.PopClipRect();
+		return pressed;
+	}
+
 	void Controls::Tip(const std::string& text)
 	{
 		if (!text.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))

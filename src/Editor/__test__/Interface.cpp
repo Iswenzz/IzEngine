@@ -586,6 +586,69 @@ static void Register(ImGuiTestEngine* engine)
 		ctx->Yield(3);
 	};
 
+	t = IM_REGISTER_TEST(engine, "panels", "collapse");
+	t->TestFunc = [](ImGuiTestContext* ctx)
+	{
+		Work().RunCommand("Editor.ResetLayout");
+		ctx->Yield(6);
+		const float height = View().RenderSize.y;
+		const float width = View().RenderSize.x;
+		const auto collapse = [&](const char* panel)
+		{
+			const ImGuiID node = ctx->GetWindowByRef((std::string("//###") + panel).c_str())->DockNode->ID;
+			ctx->ItemClick(ImHashStr("###collapse", 0, node));
+			ctx->Yield(4);
+			IM_CHECK(Docking::IsCollapsed(panel));
+		};
+		collapse("Output Log");
+		IM_CHECK(Docking::IsCollapsed("Content Browser"));
+		IM_CHECK_GT(View().RenderSize.y, height + 100.0f);
+		collapse("Outliner");
+		collapse("Details");
+		IM_CHECK_GT(View().RenderSize.x, width + 100.0f);
+		Picture(ctx, "collapsed");
+
+		const float clean = View().RenderSize.x;
+		ctx->ItemClick("//##strip3/Details");
+		ctx->Yield(4);
+		IM_CHECK(Docking::IsPeeked("Details"));
+		IM_CHECK_EQ(View().RenderSize.x, clean);
+		Picture(ctx, "peeked");
+
+		// A menu of its own does not put it away.
+		Work().Select({ Work().Scene().FindByName("Box")->Id });
+		ctx->Yield(2);
+		ctx->ItemClick("//##peekDetails/**/+ Add");
+		ctx->Yield(4);
+		IM_CHECK(Docking::IsPeeked("Details"));
+		ctx->PopupCloseAll();
+		ctx->Yield(2);
+		IM_CHECK(Docking::IsPeeked("Details"));
+
+		// The same name puts it away, and so does a click beside it.
+		ctx->ItemClick("//##strip3/Details");
+		ctx->Yield(4);
+		IM_CHECK(!Docking::IsPeeked("Details"));
+		Work().ShowPanel("Content Browser");
+		ctx->Yield(4);
+		IM_CHECK(Docking::IsPeeked("Content Browser"));
+		ClickAt(ctx, ImVec2(View().Frame().Min.x + 200.0f, View().Frame().Min.y + 100.0f));
+		ctx->Yield(4);
+		IM_CHECK(!Docking::IsPeeked("Content Browser"));
+
+		ctx->ItemClick("//##strip3/Details");
+		ctx->Yield(4);
+		ctx->ItemClick("//##peekDetails/Dock it again/###button");
+		ctx->Yield(6);
+		IM_CHECK(!Docking::IsCollapsed("Details"));
+		IM_CHECK(!Docking::IsCollapsed("World Settings"));
+		IM_CHECK(Docking::IsCollapsed("Outliner"));
+		Work().RunCommand("Editor.ResetLayout");
+		ctx->Yield(6);
+		IM_CHECK_EQ(View().RenderSize.x, width);
+		IM_CHECK_EQ(View().RenderSize.y, height);
+	};
+
 	t = IM_REGISTER_TEST(engine, "edit", "shortcuts_change");
 	t->TestFunc = [](ImGuiTestContext* ctx)
 	{

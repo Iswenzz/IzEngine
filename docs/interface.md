@@ -57,6 +57,10 @@ void AddWindows()
 class works over a game and in an editor. `Docking::Space` draws the area to dock in, `Docking::Reset` puts every window
 back to its side.
 
+The arrows beside a group's close button put it away in a strip at the edge. A click on a name there slides the window out
+over the others until something else is clicked, and its pin docks it again. `Docking::Collapse` and `Docking::Expand` do
+the same, and `Docking::Save` keeps it with the layout.
+
 A plugin adds its windows with `context.Add`, and they leave with it. In the Editor it derives them from `Panel`, a `Frame`
 that is handed the Editor: see [Plugins](plugins.md).
 

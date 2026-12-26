@@ -21,6 +21,7 @@ namespace IzEngine
 
 		static bool IconButton(const char* icon, const char* tip, bool lit = false, float size = 0.0f);
 		static bool TextButton(const char* icon, const char* label, const char* tip, bool lit = false);
+		static bool EdgeTab(const char* icon, const std::string& title, ImGuiDir edge, bool lit = false);
 		static bool Search(const char* id, std::string& text, const char* hint, float width = -1.0f);
 		static bool Matches(const std::string& text, const std::string& search);
 		static void Tip(const std::string& text);

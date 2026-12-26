@@ -65,6 +65,7 @@ namespace IzEngine
 	private:
 		bool BeginFullscreen();
 		bool BeginDocked();
+		bool BeginPeeked();
 		bool BeginPlaced();
 	};
 }

@@ -21,12 +21,18 @@ namespace IzEngine
 			return;
 
 		ImGui::LoadIniSettingsFromMemory(Loaded.c_str(), Loaded.size());
+		ReadCollapsed(Loaded);
 		Loaded.clear();
 	}
 
 	std::string Docking::Save()
 	{
-		return ImGui::SaveIniSettingsToMemory();
+		// ImGui skips the sections it does not know.
+		std::string layout = ImGui::SaveIniSettingsToMemory();
+		for (const auto& [name, window] : Collapsed)
+			layout +=
+				std::format("[Collapsed][{}]\nEdge={}\nNode={}\n\n", name, static_cast<int>(window.Edge), window.Node);
+		return layout;
 	}
 
 	void Docking::Load(const std::string& layout)
@@ -39,12 +45,16 @@ namespace IzEngine
 	{
 		Rebuild = true;
 		Settling = SettlingFrames;
+		Collapsed.clear();
+		Peeked.clear();
 		Wanted.insert(Wanted.begin(), front.begin(), front.end());
 	}
 
 	void Docking::Focus(const std::string& name)
 	{
-		if (IsOn())
+		if (IsCollapsed(name))
+			Peek(name);
+		else if (IsOn())
 			Wanted.push_back(name);
 	}
 
@@ -56,15 +66,23 @@ namespace IzEngine
 			return;
 
 		const ImGuiID space = ImGui::GetID("IzEngineDock");
-		if (Rebuild)
+		// Not in the first frame without the strips, whose size still leaves room for them.
+		if (Rebuild && !std::exchange(HadStrips, false))
 		{
 			Rebuild = false;
 			Build(space);
 			Settling = SettlingFrames;
 		}
+		if (!hidden)
+		{
+			for (const DockSide edge : { DockSide::Left, DockSide::Right, DockSide::Bottom })
+				DrawStrip(edge);
+		}
 		ImGui::DockSpaceOverViewport(space, ImGui::GetMainViewport(),
 			hidden ? ImGuiDockNodeFlags_KeepAliveOnly : ImGuiDockNodeFlags_None);
 		Settling = std::max(Settling - 1, 0);
+		if (!hidden)
+			DrawButtons(space);
 
 		const Frame* next = Wanted.empty() ? nullptr : Registry::Find<Frame>(Wanted.front());
 		if (!Wanted.empty() && (!next || !next->Open))
