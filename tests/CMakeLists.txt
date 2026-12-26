@@ -1,5 +1,3 @@
-add_subdirectory(flip)
-
 # "ctest -L picture" runs these alone, "-LE picture" leaves them out.
 find_program(PWSH pwsh)
 if(NOT PWSH)

@@ -41,7 +41,7 @@ function Add-Row([string]$Name, [bool]$Good, [string]$Value, [string]$Limit, [st
 
 # Shown: the .pfm holds a picture as it is seen, and not light.
 function Get-Flip([string]$A, [string]$B, [string]$Heat, [switch]$Shown) {
-	$text = & "$Bin/Flip.exe" @(@($A, $B, $Heat, $(if ($Shown) { '--ldr' })) | Where-Object { $_ })
+	$text = & "$Bin/IzEngine.Tests.exe" --flip @(@($A, $B, $Heat, $(if ($Shown) { '--ldr' })) | Where-Object { $_ })
 	if ($LASTEXITCODE) { throw "flip failed on $A and $B" }
 	[double]($text -split ' ')[0]
 }
@@ -120,8 +120,8 @@ function Get-Look([string]$Device, [switch]$Reset, [switch]$Even, [switch]$Plain
 		foreach ($picture in $pictures) {
 			# The .pfm is what is compared: averages rounded to 8 bits again would differ by that alone.
 			$average = [IO.Path]::ChangeExtension($picture, 'pfm')
-			& "$Bin/Flip.exe" --shrink $Fine $picture $average
-			& "$Bin/Flip.exe" --png $average $picture
+			& "$Bin/IzEngine.Tests.exe" --flip --shrink $Fine $picture $average
+			& "$Bin/IzEngine.Tests.exe" --flip --png $average $picture
 		}
 	}
 	$look
@@ -185,7 +185,7 @@ if ($Samples -and ($Check | Where-Object { $_ -in 'cycles', 'furnace' })) {
 	$bad = @(Get-Complaints $raw)
 	if ($bad) { throw "the raw pictures failed: $($bad[0])" }
 	foreach ($scene in $All) {
-		& "$Bin/Flip.exe" --shrink $Fine "$Out/$($scene.Name)-fine.pfm" "$Out/$($scene.Name)-raw.pfm"
+		& "$Bin/IzEngine.Tests.exe" --flip --shrink $Fine "$Out/$($scene.Name)-fine.pfm" "$Out/$($scene.Name)-raw.pfm"
 		Remove-Item "$Out/$($scene.Name)-fine.pfm"
 	}
 }
@@ -194,7 +194,7 @@ if ('cycles' -in $Check) {
 	$values = foreach ($name in $Lit) {
 		if (-not (Test-Path "$Reference/$name.pfm")) { continue }
 		$value = Get-Flip "$Reference/$name.pfm" "$Out/$name-raw.pfm" "$Out/$name-cycles-heat.png"
-		foreach ($side in @("$Reference/$name.pfm", "$Out/$name-cycles-a.png"), @("$Out/$name-raw.pfm", "$Out/$name-cycles-b.png")) { & "$Bin/Flip.exe" --png @side }
+		foreach ($side in @("$Reference/$name.pfm", "$Out/$name-cycles-a.png"), @("$Out/$name-raw.pfm", "$Out/$name-cycles-b.png")) { & "$Bin/IzEngine.Tests.exe" --flip --png @side }
 		Join-Pictures "$Out/$name-cycles-a.png", "$Out/$name-cycles-b.png", "$Out/$name-cycles-heat.png" "$Out/$name-cycles.png"
 		Remove-Item "$Out/$name-cycles-?.png"
 		[pscustomobject]@{ Name = $name; Value = $value }
@@ -206,7 +206,7 @@ if ('cycles' -in $Check) {
 }
 
 if ('furnace' -in $Check) {
-	$words = (& "$Bin/Flip.exe" --stats "$Out/furnace-raw.pfm") -split ' '
+	$words = (& "$Bin/IzEngine.Tests.exe" --flip --stats "$Out/furnace-raw.pfm") -split ' '
 	$low = [double]$words[4]
 	$high = [double]$words[6]
 	$balls = @(($raw.steps | Where-Object do -eq 'pick').ids).Count

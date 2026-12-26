@@ -43,5 +43,5 @@ A plugin from elsewhere goes through the reload test when these name it:
 
 ## FLIP
 
-[flip/FLIP.h](flip/FLIP.h) is NVIDIA's [FLIP](https://github.com/NVlabs/flip) unchanged, under its own BSD 3-Clause
-license. `Flip.exe` around it compares two pictures; run it without arguments for its options.
+[FLIP.h](../src/Engine/Renderer/__test__/Flip/FLIP.h) is NVIDIA's [FLIP](https://github.com/NVlabs/flip) unchanged, under
+its own BSD 3-Clause license. The unit tests' program compares two pictures with it: `IzEngine.Tests --flip` shows how.
