@@ -2,32 +2,22 @@
 #include "Command.hpp"
 #include "Scene.hpp"
 
+#include "Engine/Backend/ImGUI/Components/Frame.hpp"
+
 namespace IzEngine
 {
-	enum class DockSide : int
-	{
-		Center,
-		Left,
-		Right,
-		Bottom,
-		Floating,
-	};
-
 	class IEditor;
 
-	class Panel
+	// A window of the Editor. One that throws is closed, and the user is told why.
+	class API Panel : public Frame
 	{
 	public:
-		using Kind = Panel;
+		static inline IEditor* Host = nullptr;
 
-		std::string Name;
-		std::string Title;
-		std::string Icon;
-		DockSide Side = DockSide::Right;
-		bool Open = true;
+		Panel();
 
-		virtual ~Panel() = default;
 		virtual void Draw(IEditor& editor) = 0;
+		void OnRender() override;
 	};
 
 	class SettingsPage

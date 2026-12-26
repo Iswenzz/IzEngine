@@ -31,9 +31,6 @@ namespace IzEngine::Editor
 		if (std::filesystem::exists(resources, code))
 			VFS::Index({ .Directory = resources.string(), .ArchiveExtension = ".zip" });
 
-		UI::Overlay = false;
-		UI::Docking = true;
-		UI::PersistLayout = false;
 		Notifications::Corner = Anchors::BottomRight;
 
 		// The scene's own textures and buffers would not come back on another device.
@@ -60,7 +57,8 @@ namespace IzEngine::Editor
 
 	bool Screen::Open(const WindowDesc& window, const RHI::DeviceDesc& device)
 	{
-		if (Window::Initialize(window) && Renderer::Initialize(device))
+		if (Window::Initialize(window)
+			&& Renderer::Initialize(device, { .Overlay = false, .Docking = true, .Persist = false }))
 			return true;
 
 		Window::Shutdown();
@@ -244,7 +242,7 @@ namespace IzEngine::Editor
 		const float delta = std::clamp(std::chrono::duration<float>(now - Last).count(), 0.0001f, 0.25f);
 
 		Last = now;
-		Front->Frame(delta);
+		Front->Update(delta);
 		Input::Reset();
 
 		if (Window::IsBehind() && !Jobs::IsBusy())

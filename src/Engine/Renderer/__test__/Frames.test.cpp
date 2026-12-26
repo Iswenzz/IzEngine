@@ -17,7 +17,6 @@ protected:
 	{
 		Hidden = CreateWindowExA(0, "STATIC", "Frames", WS_POPUP, 0, 0, Side, Side, nullptr, nullptr, nullptr, nullptr);
 		Window::Swap(Hidden);
-		UI::PersistLayout = false;
 		ASSERT_EQ(Window::Size, vec2(Side));
 	}
 
@@ -32,7 +31,8 @@ protected:
 
 	bool Start()
 	{
-		return Renderer::Initialize({ .Api = GetParam(), .Software = GetParam() == RHI::Api::DX11, .Debug = true });
+		return Renderer::Initialize({ .Api = GetParam(), .Software = GetParam() == RHI::Api::DX11, .Debug = true },
+			{ .Persist = false });
 	}
 
 	void Draw(const std::function<void()>& draw)
@@ -200,7 +200,7 @@ TEST_P(FramesTest, DrawsOverAGame)
 			&parameters, &game)))
 		GTEST_SKIP() << "no Direct3D 9 card here";
 
-	ASSERT_TRUE(Renderer::Initialize({ .Api = RHI::Api::DX9, .Native = game.Get() }));
+	ASSERT_TRUE(Renderer::Initialize({ .Api = RHI::Api::DX9, .Native = game.Get() }, { .Persist = false }));
 
 	const auto frame = [&]
 	{

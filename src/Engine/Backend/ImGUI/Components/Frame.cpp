@@ -32,6 +32,18 @@ namespace IzEngine
 		Flags = flags;
 	}
 
+	std::string Frame::Caption() const
+	{
+		const std::string& text = Title.empty() ? Name : Title;
+		return Icon.empty() ? text : std::format("{}  {}", Theme::Icon(Icon), text);
+	}
+
+	// ImGui knows it by its name, so that its title may change.
+	std::string Frame::Label() const
+	{
+		return Caption() + "###" + Name;
+	}
+
 	// A window dragged past an edge is unreachable, and a saved layout outlives its resolution.
 	bool Frame::Bound(vec2& position, vec2& size) const
 	{
@@ -63,15 +75,53 @@ namespace IzEngine
 		ImGui::EndSection();
 	}
 
-	void Frame::Begin()
+	// Whether anything of it can be seen. End is called either way.
+	bool Frame::Begin()
 	{
+		if (Fullscreen)
+			return BeginFullscreen();
+		if (Side != DockSide::None && Docking::IsOn())
+			return BeginDocked();
+		return BeginPlaced();
+	}
+
+	// Under another name, or it would lose its place among the others.
+	bool Frame::BeginFullscreen()
+	{
+		const ImGuiViewport* main = ImGui::GetMainViewport();
+		ImGui::SetNextWindowPos(main->Pos);
+		ImGui::SetNextWindowSize(main->Size);
+
+		RenderPosition = main->Pos;
+		RenderSize = main->Size;
+
+		ImGuiWindowFlags flags = Flags | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings;
+#ifdef IMGUI_HAS_DOCK
+		flags |= ImGuiWindowFlags_NoDocking;
+#endif
+		return ImGui::Begin(("##fullscreen" + Name).c_str(), nullptr, flags);
+	}
+
+	bool Frame::BeginDocked()
+	{
+		Docking::Place(*this);
+		const bool shown = ImGui::Begin(Label().c_str(), Closable ? &Open : nullptr, Flags);
+
+		RenderPosition = ImGui::GetWindowPos();
+		RenderSize = ImGui::GetWindowSize();
+		return shown;
+	}
+
+	bool Frame::BeginPlaced()
+	{
+		const std::string label = Label();
 		const Rect2D area = UI::Screen.Full();
 		const vec2 extent = { Length(0, area.Size.x, area.Size.x, Size.x),
 			Length(1, area.Size.y, area.Size.y, Size.y) };
 		auto [position, size] = UI::Screen.ToPixels(Place(area, extent));
 
 		// Placed before Begin: by the time it returns, the title bar and the background are in the draw list.
-		ImGuiWindow* window = ImGui::FindWindowByName(Name.c_str());
+		ImGuiWindow* window = ImGui::FindWindowByName(label.c_str());
 		const bool interacting = ImGui::IsInteracting(window);
 
 		// ImGui applies a drag before Begin, so the rect is read from the window rather than the stored layout.
@@ -94,9 +144,10 @@ namespace IzEngine
 		RenderPosition = position;
 		RenderSize = size;
 
-		ImGui::Begin(Name.c_str(), &Open, Flags);
+		const bool shown = ImGui::Begin(label.c_str(), Closable ? &Open : nullptr, Flags);
 		if (Designer && ImGui::Movable(ID, RenderPosition, RenderSize))
 			Store(RenderPosition, RenderSize);
+		return shown;
 	}
 
 	void Frame::End()

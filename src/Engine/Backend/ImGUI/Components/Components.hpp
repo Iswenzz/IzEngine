@@ -48,6 +48,7 @@ namespace ImGui
 	API bool Movable(const UUID& id, vec2& position, vec2& size);
 	API void ComputeRainbow();
 	API void Rainbow(const vec2& position, const vec2& size);
+	API void InitializeMarkdown();
 	API void Markdown(const std::string& markdown);
 	API void LoadingIndicator(const std::string& label, const vec2& pos, const ImU32& color, bool state);
 	API bool IsResizing(ImGuiWindow* window);

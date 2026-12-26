@@ -528,7 +528,7 @@ static void RegisterDetails(ImGuiTestEngine* engine)
 		ctx->ItemClick("//###Details/**/Mesh/##value/Show in the Content Browser/###button");
 		ctx->Yield(4);
 
-		Panel* panel = Registry::Find<Panel>("Content Browser");
+		Frame* panel = Registry::Find<Frame>("Content Browser");
 		IM_CHECK(panel != nullptr);
 		IM_CHECK_STR_EQ(dynamic_cast<ContentBrowser&>(*panel).Selected().c_str(), "engine/Cube");
 		ctx->ItemInputValue(search, "");

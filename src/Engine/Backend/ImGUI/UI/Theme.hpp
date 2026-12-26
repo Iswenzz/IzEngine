@@ -3,11 +3,22 @@
 
 namespace IzEngine
 {
-	// The look of a program that is all interface, such as an editor: dark greys and one blue, as Unreal has them.
+	enum class ThemePreset
+	{
+		Overlay, // Dark and see-through, over a game.
+		Program, // Solid and compact, for a program that is all interface.
+	};
+
+	struct ThemeStyle
+	{
+		ImGuiStyle Style;
+		ImPlotStyle Plot;
+	};
+
+	// The look of the interface: its colours, sizes, fonts and icons.
 	class API Theme
 	{
 	public:
-		static constexpr ImU32 Accent = IM_COL32(0, 112, 224, 255);
 		static constexpr ImU32 Good = IM_COL32(86, 180, 92, 255);
 		static constexpr ImU32 Warn = IM_COL32(232, 170, 54, 255);
 		static constexpr ImU32 Bad = IM_COL32(232, 74, 62, 255);
@@ -21,8 +32,12 @@ namespace IzEngine
 		static inline ImFont* Mono = nullptr;
 		static inline float Scale = 1.0f;
 
-		static void LoadFonts();
-		static void Apply(float scale);
+		static void LoadFonts(ThemePreset preset);
+		static ThemeStyle Style(ThemePreset preset);
+		static void Apply(ThemePreset preset, float scale = 1.0f);
+		static void Apply(const ThemeStyle& theme);
+
+		static ImU32 Accent();
 		static const char* Icon(const std::string& name);
 		static float Px(float size);
 	};

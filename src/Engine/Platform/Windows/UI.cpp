@@ -3,8 +3,28 @@
 #include "Engine/Backend/ImGUI/Common.hpp"
 #include "Engine/Core/System/Window.hpp"
 
+#include <imgui_impl_win32.h>
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT msg, WPARAM wParam, LPARAM lParam);
+
 namespace IzEngine
 {
+	void UI::Attach()
+	{
+		ImGui_ImplWin32_Init(Window::Handle);
+	}
+
+	void UI::Detach()
+	{
+		ImGui_ImplWin32_Shutdown();
+	}
+
+	// The time, the mouse and the size of the window, for the frame that begins.
+	void UI::Follow()
+	{
+		ImGui_ImplWin32_NewFrame();
+	}
+
 	// The window's messages as ImGui's input. True for what is the interface's alone.
 	bool UI::Process(void* handle, int msg, uintptr_t arg1, uintptr_t arg2)
 	{

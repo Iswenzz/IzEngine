@@ -5,6 +5,7 @@ target_sources(IzEngine PRIVATE
 	Controls.hpp
 	Frame.cpp
 	Frame.hpp
+	Markdown.cpp
 	Notification.hpp
 	Notification.cpp
 	Plots.hpp

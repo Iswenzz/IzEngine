@@ -487,7 +487,7 @@ static void Register(ImGuiTestEngine* engine)
 	t->TestFunc = [](ImGuiTestContext* ctx)
 	{
 		Shapes(ctx);
-		Panel* panel = Registry::Find<Panel>("Content Browser");
+		Frame* panel = Registry::Find<Frame>("Content Browser");
 		IM_CHECK(panel != nullptr);
 		auto& browser = dynamic_cast<ContentBrowser&>(*panel);
 		const std::string material = Work().NewMaterial();
@@ -551,7 +551,7 @@ static void Register(ImGuiTestEngine* engine)
 		}
 		const auto open = [](const char* name)
 		{
-			for (const Registered<Panel>& panel : Registry::All<Panel>())
+			for (const Registered<Frame>& panel : Registry::All<Frame>())
 			{
 				if (panel.Item->Name == name)
 					return panel.Item->Open;
@@ -657,7 +657,7 @@ static void Register(ImGuiTestEngine* engine)
 		const size_t errors = Errors();
 		std::vector<std::string> names;
 
-		for (const Registered<Panel>& panel : Registry::All<Panel>())
+		for (const Registered<Frame>& panel : Registry::All<Frame>())
 			names.push_back(panel.Item->Name);
 
 		for (const std::string& name : names)
@@ -669,7 +669,7 @@ static void Register(ImGuiTestEngine* engine)
 			std::ranges::replace(file, ' ', '_');
 			Picture(ctx, file);
 
-			Panel* panel = Registry::Find<Panel>(name);
+			Frame* panel = Registry::Find<Frame>(name);
 			IM_CHECK(panel && panel->Open);
 			if (panel->Side == DockSide::Floating)
 				panel->Open = false;

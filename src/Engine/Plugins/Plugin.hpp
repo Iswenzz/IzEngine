@@ -11,7 +11,7 @@ namespace IzEngine
 	class IEditor;
 
 	// Raised whenever something a plugin compiles against changes shape.
-	constexpr int PluginInterface = 1;
+	constexpr int PluginInterface = 2;
 
 	struct PluginDependency
 	{

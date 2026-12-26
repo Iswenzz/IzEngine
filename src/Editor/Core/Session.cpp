@@ -1,5 +1,6 @@
 #include "Session.hpp"
 
+#include "Engine/Backend/ImGUI/Common.hpp"
 #include "Engine/Core/Base/Log.hpp"
 #include "Engine/Core/System/Jobs.hpp"
 
@@ -245,8 +246,7 @@ namespace IzEngine::Editor
 
 	void Session::ShowPanel(const std::string& name)
 	{
-		if (PanelWanted)
-			PanelWanted(name);
+		UI::OpenWindow(name);
 	}
 
 	void Session::RunCommand(const std::string& name, const std::vector<std::string>& arguments)

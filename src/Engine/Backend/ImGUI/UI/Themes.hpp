@@ -17,8 +17,7 @@ namespace IzEngine::UC
 		void OnRender() override;
 
 	private:
-		void Default();
-		void Apply();
+		void Reset();
 
 		SERIALIZE_POLY(Themes, Frame, Style, PlotStyle)
 	};

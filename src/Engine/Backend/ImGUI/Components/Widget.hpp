@@ -9,6 +9,6 @@ namespace IzEngine
 		Widget();
 		virtual ~Widget() = default;
 
-		void Begin() override;
+		bool Begin() override;
 	};
 }

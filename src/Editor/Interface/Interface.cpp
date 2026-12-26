@@ -14,6 +14,9 @@ namespace IzEngine::Editor
 {
 	using Arguments = std::vector<std::string>;
 
+	// In front of the others on their side, in a layout nobody has changed.
+	static const std::vector<std::string> FrontPanels = { "Viewport", "Content Browser", "Details" };
+
 	static void AddCommand(Command command)
 	{
 		Registry::Add(Commands::Owner, std::move(command));
@@ -21,6 +24,7 @@ namespace IzEngine::Editor
 
 	Interface::Interface(Session& session) : Work(session)
 	{
+		Panel::Host = &session;
 		AddPanels();
 		AddCommands();
 		AddMenus();
@@ -28,14 +32,6 @@ namespace IzEngine::Editor
 		LoadSettings();
 		Refresh();
 
-		Work.PanelWanted = [this](const std::string& name)
-		{
-			if (Panel* panel = Registry::Find<Panel>(name))
-			{
-				panel->Open = true;
-				Focus.push_back(name);
-			}
-		};
 		Work.AskUnsaved = [this](const std::function<void()>& action, const std::function<bool()>& holds)
 		{
 			Ask({ "Unsaved changes",
@@ -119,7 +115,7 @@ namespace IzEngine::Editor
 	Interface::~Interface()
 	{
 		SaveSettings();
-		Work.PanelWanted = {};
+		Panel::Host = nullptr;
 		Work.AskUnsaved = {};
 		Work.IsAsking = {};
 		Work.AskFile = {};
@@ -141,7 +137,7 @@ namespace IzEngine::Editor
 		const auto add = [](auto panel)
 		{
 			auto* raw = panel.get();
-			Registry::Add<Panel>(Commands::Owner, std::move(panel));
+			Registry::Add<Frame>(Commands::Owner, std::move(panel));
 			return raw;
 		};
 		Scene = add(CreateScope<Viewport>(Work));
@@ -213,15 +209,15 @@ namespace IzEngine::Editor
 		AddCommand(
 			{ "Editor.ClosePanel", "Close Panel", "Closes a panel by its name", "", "", [](const Arguments& arguments)
 				{
-					if (Panel* panel = arguments.empty() ? nullptr : Registry::Find<Panel>(arguments[0]))
-						panel->Open = false;
+					if (bool* open = arguments.empty() ? nullptr : UI::GetWindowState(arguments[0]))
+						*open = false;
 				} });
 		AddCommand({ "Editor.ResetLayout", "Reset Layout", "Puts every panel back where it began", "", "",
 			simple(
 				[this]
 				{
-					ResetLayout = true;
-					for (const Registered<Panel>& panel : Registry::All<Panel>())
+					Docking::Reset(FrontPanels);
+					for (const Registered<Frame>& panel : Registry::All<Frame>())
 					{
 						if (const auto it = OpenAtFirst.find(panel.Item->Name); it != OpenAtFirst.end())
 							panel.Item->Open = it->second;
@@ -237,15 +233,14 @@ namespace IzEngine::Editor
 				}
 				std::error_code code;
 				std::filesystem::create_directories(LayoutFile(arguments[0]).parent_path(), code);
-				std::ofstream(LayoutFile(arguments[0]), std::ios::binary | std::ios::trunc)
-					<< ImGui::SaveIniSettingsToMemory();
+				std::ofstream(LayoutFile(arguments[0]), std::ios::binary | std::ios::trunc) << Docking::Save();
 			} });
 		AddCommand({ "Editor.LoadLayout", "Load Layout", "Arranges the panels as they were kept", "", "",
 			[this](const Arguments& arguments)
 			{
 				std::ifstream file(arguments.empty() ? std::filesystem::path() : LayoutFile(arguments[0]),
 					std::ios::binary);
-				Layout.assign(std::istreambuf_iterator<char>(file), {});
+				Docking::Load({ std::istreambuf_iterator<char>(file), {} });
 			} });
 		AddCommand({ "Editor.Fullscreen", "Only the Viewport", "Hides everything but the picture", "expand", "F11",
 			simple([this] { OnlyViewport = !OnlyViewport; }), {}, [this] { return OnlyViewport; } });
@@ -306,7 +301,7 @@ namespace IzEngine::Editor
 	{
 		Shortcuts::Apply(Work.Settings("Shortcuts"));
 		const nlohmann::json& open = Work.Settings("Panels");
-		for (const Registered<Panel>& panel : Registry::All<Panel>())
+		for (const Registered<Frame>& panel : Registry::All<Frame>())
 		{
 			if (!plugin.empty() && panel.Plugin != plugin)
 				continue;
@@ -330,8 +325,8 @@ namespace IzEngine::Editor
 	void Interface::LoadSettings()
 	{
 		std::ifstream file(Work.Project / "Layout.ini", std::ios::binary);
-		Layout.assign(std::istreambuf_iterator<char>(file), {});
-		ResetLayout = Layout.empty();
+		const std::string layout(std::istreambuf_iterator<char>(file), {});
+		layout.empty() ? Docking::Reset(FrontPanels) : Docking::Load(layout);
 
 		const nlohmann::json& view = Work.Settings("Viewport");
 		const auto number = [&](const char* name, float& value, float low, float high)
@@ -368,7 +363,7 @@ namespace IzEngine::Editor
 
 	void Interface::KeepPanels()
 	{
-		for (const Registered<Panel>& panel : Registry::All<Panel>())
+		for (const Registered<Frame>& panel : Registry::All<Frame>())
 			Work.Settings("Panels")[panel.Item->Name] = panel.Item->Open;
 	}
 
@@ -394,8 +389,7 @@ namespace IzEngine::Editor
 
 		Work.SaveConfig();
 		if (ImGui::GetFrameCount() > 1)
-			std::ofstream(Work.Project / "Layout.ini", std::ios::binary | std::ios::trunc)
-				<< ImGui::SaveIniSettingsToMemory();
+			std::ofstream(Work.Project / "Layout.ini", std::ios::binary | std::ios::trunc) << Docking::Save();
 	}
 
 	void Interface::Remember(const std::filesystem::path& file)
@@ -473,7 +467,7 @@ namespace IzEngine::Editor
 			Work.AskUnsaved(open, {});
 	}
 
-	void Interface::Frame(float delta)
+	void Interface::Update(float delta)
 	{
 		// Asked for before this frame, in which the panels take what was being typed.
 		const bool closing = Closing;
@@ -483,12 +477,7 @@ namespace IzEngine::Editor
 		if (wanted != ContentScale || !ImGui::GetFrameCount())
 		{
 			ContentScale = wanted;
-			Theme::Apply(wanted);
-		}
-		if (!Layout.empty())
-		{
-			ImGui::LoadIniSettingsFromMemory(Layout.c_str(), Layout.size());
-			Layout.clear();
+			Theme::Apply(ThemePreset::Program, wanted);
 		}
 		Work.Update();
 		if (!Work.File.empty() && Work.File != Known)
@@ -505,24 +494,12 @@ namespace IzEngine::Editor
 			DrawToolbar();
 			DrawStatusBar();
 		}
-		const ImGuiID dock = ImGui::GetID("IzEngineDock");
-		if (ResetLayout)
-		{
-			BuildLayout(dock);
-			ResetLayout = false;
-			Settling = 3;
+		Docking::Space(OnlyViewport);
+		Scene->Fullscreen = OnlyViewport;
 
-			for (const char* name : { "Details", "Content Browser", "Viewport" })
-				Focus.push_front(name);
-		}
-		ImGui::DockSpaceOverViewport(dock, ImGui::GetMainViewport(),
-			OnlyViewport ? ImGuiDockNodeFlags_KeepAliveOnly : ImGuiDockNodeFlags_None);
-		Settling = std::max(Settling - 1, 0);
+		EventRendererRender event;
+		OnlyViewport ? Scene->OnEvent(event) : UI::Dispatch(event);
 
-		if (!Focus.empty() && (!Registry::Find<Panel>(Focus.front()) || !Registry::Find<Panel>(Focus.front())->Open))
-			Focus.pop_front();
-
-		DrawPanels();
 		DrawSearch();
 		DrawQuestions();
 

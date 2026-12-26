@@ -71,7 +71,6 @@ namespace IzEngine::Editor
 		// The question is "Open", "Add" or "Save".
 		std::function<void(const std::string& question, std::function<void(const std::filesystem::path&)> action)>
 			AskFile;
-		std::function<void(const std::string& name)> PanelWanted;
 		std::function<void()> SceneReplaced;
 
 		explicit Session(Scope<Render::Renderer> renderer);

@@ -5,5 +5,6 @@
 #include "Engine/Backend/ImGUI/Components/Notification.hpp"
 #include "Engine/Backend/ImGUI/Components/Plots.hpp"
 #include "Engine/Backend/ImGUI/Components/Widget.hpp"
+#include "Engine/Backend/ImGUI/UI/Docking.hpp"
 #include "Engine/Backend/ImGUI/UI/Theme.hpp"
 #include "Engine/Backend/ImGUI/UI/UI.hpp"

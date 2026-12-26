@@ -1,4 +1,5 @@
 #pragma once
+#include "Engine/Backend/ImGUI/UI/UIDesc.hpp"
 #include "Engine/Core/Common.hpp"
 #include "Engine/Renderer/Device/Device.hpp"
 
@@ -15,7 +16,7 @@ namespace IzEngine
 		static inline bool Restarts = true;
 		static inline vec4 Background = vec4(0.0f, 0.0f, 0.0f, 1.0f);
 
-		static bool Initialize(const RHI::DeviceDesc& desc = {});
+		static bool Initialize(const RHI::DeviceDesc& desc = {}, const UIDesc& ui = {});
 		static void Shutdown();
 		static bool Restart();
 		static RHI::Device* Device();

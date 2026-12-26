@@ -521,7 +521,7 @@ namespace IzEngine::Editor
 					const bool on = tile.Id == Chosen;
 
 					list->AddRectFilled(at, end,
-						on ? Theme::Accent
+						on ? Theme::Accent()
 							: over ? IM_COL32(66, 66, 66, 255)
 								   : IM_COL32(44, 44, 44, 255),
 						Theme::Px(4.0f));

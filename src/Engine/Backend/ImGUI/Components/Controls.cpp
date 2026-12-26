@@ -8,7 +8,7 @@ namespace IzEngine
 		ImGui::PushID(tip);
 		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-		ImGui::PushStyleColor(ImGuiCol_Button, lit ? Theme::Accent : IM_COL32(0, 0, 0, 0));
+		ImGui::PushStyleColor(ImGuiCol_Button, lit ? Theme::Accent() : IM_COL32(0, 0, 0, 0));
 
 		if (lit)
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32_WHITE);
@@ -27,7 +27,7 @@ namespace IzEngine
 	bool Controls::TextButton(const char* icon, const char* label, const char* tip, bool lit)
 	{
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-		ImGui::PushStyleColor(ImGuiCol_Button, lit ? Theme::Accent : IM_COL32(0, 0, 0, 0));
+		ImGui::PushStyleColor(ImGuiCol_Button, lit ? Theme::Accent() : IM_COL32(0, 0, 0, 0));
 
 		const bool pressed = ImGui::Button(std::format("{}  {}##{}", icon, label, tip).c_str());
 		ImGui::PopStyleColor();

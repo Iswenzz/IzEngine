@@ -29,6 +29,7 @@ namespace IzEngine::Editor
 		explicit Viewport(Session& session);
 
 		void Render(float delta);
+		bool Begin() override;
 		void Draw(IEditor& editor) override;
 		void Forget();
 		bool IsFlying() const;

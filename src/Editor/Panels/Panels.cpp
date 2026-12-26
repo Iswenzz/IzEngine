@@ -313,7 +313,7 @@ namespace IzEngine::Editor
 						Controls::Quiet(
 							std::format("{} importers, {} exporters, {} panels, {} commands, {} component types",
 								Registry::Count<Importer>(info.Name), Registry::Count<Exporter>(info.Name),
-								Registry::Count<Panel>(info.Name), Registry::Count<Command>(info.Name),
+								Registry::Count<Frame>(info.Name), Registry::Count<Command>(info.Name),
 								Registry::Count<World::ComponentType>(info.Name)));
 					}
 					std::string needs;

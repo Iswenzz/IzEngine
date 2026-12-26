@@ -18,7 +18,7 @@ namespace IzEngine::Editor
 		Name = "Outliner";
 		Title = "Outliner";
 		Icon = "list";
-		Side = DockSide::Right;
+		Side = DockSide::RightTop;
 	}
 
 	void Outliner::BeginRename()
@@ -233,7 +233,7 @@ namespace IzEngine::Editor
 				color = (color & 0x00FFFFFF) | 0x60000000;
 				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 			}
-			ImGui::PushStyleColor(ImGuiCol_Header, Theme::Accent);
+			ImGui::PushStyleColor(ImGuiCol_Header, Theme::Accent());
 			const ImVec2 start = ImGui::GetCursorScreenPos();
 			if (ImGui::Selectable("##row", selected,
 					ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap

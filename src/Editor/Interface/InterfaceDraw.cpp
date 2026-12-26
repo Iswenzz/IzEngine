@@ -8,56 +8,6 @@
 
 namespace IzEngine::Editor
 {
-	static std::string Title(const Panel& panel)
-	{
-		return std::format("{}  {}###{}", Theme::Icon(panel.Icon), panel.Title.empty() ? panel.Name : panel.Title,
-			panel.Name);
-	}
-
-	uint32_t Interface::DockOf(DockSide side)
-	{
-		for (const Registered<Panel>& panel : Registry::All<Panel>())
-		{
-			const ImGuiWindow* window = panel.Item->Side == side && panel.Item->Open
-				? ImGui::FindWindowByName(Title(*panel.Item).c_str())
-				: nullptr;
-			if (window && window->DockId)
-				return window->DockId;
-		}
-		return 0;
-	}
-
-	void Interface::BuildLayout(uint32_t dock)
-	{
-		ImGui::DockBuilderRemoveNode(dock);
-		ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
-		ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->WorkSize);
-
-		ImGuiID center = dock;
-		const bool hasLeft = std::ranges::any_of(Registry::All<Panel>(),
-			[](const Registered<Panel>& panel) { return panel.Item->Side == DockSide::Left; });
-		const ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.24f, nullptr, &center);
-		const ImGuiID bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.30f, nullptr, &center);
-		const ImGuiID left =
-			hasLeft ? ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, nullptr, &center) : center;
-		ImGuiID top = 0;
-		const ImGuiID under = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.60f, nullptr, &top);
-
-		for (const Registered<Panel>& panel : Registry::All<Panel>())
-		{
-			const DockSide side = panel.Item->Side;
-			const ImGuiID node = side == DockSide::Center ? center
-				: side == DockSide::Left				  ? left
-				: side == DockSide::Bottom				  ? bottom
-				: panel.Item->Name == "Outliner"		  ? top
-														  : under;
-
-			if (side != DockSide::Floating)
-				ImGui::DockBuilderDockWindow(Title(*panel.Item).c_str(), node);
-		}
-		ImGui::DockBuilderFinish(dock);
-	}
-
 	void Interface::DrawExtras(const std::string& path)
 	{
 		if (path == "File")
@@ -100,11 +50,15 @@ namespace IzEngine::Editor
 		if (path == "Window")
 		{
 			ImGui::Separator();
-			for (const Registered<Panel>& panel : Registry::All<Panel>())
-				ImGui::MenuItem(std::format("{}  {}", Theme::Icon(panel.Item->Icon),
-									panel.Item->Title.empty() ? panel.Item->Name : panel.Item->Title)
-									.c_str(),
-					nullptr, &panel.Item->Open);
+			for (const Registered<Frame>& window : Registry::All<Frame>())
+			{
+				if (!ImGui::MenuItem(window.Item->Caption().c_str(), nullptr, window.Item->Open))
+					continue;
+				if (window.Item->Open)
+					window.Item->Open = false;
+				else
+					Work.ShowPanel(window.Item->Name);
+			}
 
 			std::error_code code;
 			const std::filesystem::path folder = Work.Project / "Layouts";
@@ -357,71 +311,6 @@ namespace IzEngine::Editor
 		ImGui::PopStyleColor();
 	}
 
-	void Interface::DrawPanels()
-	{
-		// Indexed, and held by name: drawing one may add or remove others.
-		std::vector<std::string> names;
-		for (const Registered<Panel>& panel : Registry::All<Panel>())
-			names.push_back(panel.Item->Name);
-
-		for (const std::string& name : names)
-		{
-			Panel* panel = Registry::Find<Panel>(name);
-			if (!panel || !panel->Open || (OnlyViewport && panel != Scene))
-				continue;
-
-			const std::string title = Title(*panel);
-			if (!ImGui::FindWindowByName(title.c_str()) && panel->Side != DockSide::Floating)
-				ImGui::SetNextWindowDockID(DockOf(panel->Side), ImGuiCond_FirstUseEver);
-			if (panel->Side == DockSide::Floating)
-			{
-				const ImGuiViewport* main = ImGui::GetMainViewport();
-				ImGui::SetNextWindowSize(ImVec2(Theme::Px(760.0f), Theme::Px(520.0f)), ImGuiCond_FirstUseEver);
-				ImGui::SetNextWindowPos(ImVec2(main->Pos.x + main->Size.x * 0.5f, main->Pos.y + main->Size.y * 0.5f),
-					ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-			}
-			if (!Settling && !Focus.empty() && Focus.front() == name)
-			{
-				ImGui::SetNextWindowFocus();
-				Focus.pop_front();
-			}
-			ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
-			if (panel == Scene)
-			{
-				flags |= ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-				if (OnlyViewport)
-				{
-					const ImGuiViewport* main = ImGui::GetMainViewport();
-					ImGui::SetNextWindowPos(main->Pos);
-					ImGui::SetNextWindowSize(main->Size);
-					flags |=
-						ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings;
-				}
-				ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-			}
-			const bool shown =
-				ImGui::Begin(OnlyViewport ? "##only" : title.c_str(), panel == Scene ? nullptr : &panel->Open, flags);
-			if (panel == Scene)
-				ImGui::PopStyleVar();
-			if (shown)
-			{
-				ImGuiErrorRecoveryState state;
-				ImGui::ErrorRecoveryStoreState(&state);
-				try
-				{
-					panel->Draw(Work);
-				}
-				catch (const std::exception& e)
-				{
-					ImGui::ErrorRecoveryTryToRecoverState(&state);
-					panel->Open = false;
-					Work.Notify(std::format("{} was closed: {}", name, e.what()), true);
-				}
-			}
-			ImGui::End();
-		}
-	}
-
 	void Interface::DrawQuestions()
 	{
 		if (!LayoutName.empty())
@@ -481,7 +370,7 @@ namespace IzEngine::Editor
 				if (i)
 					ImGui::SameLine();
 				else
-					ImGui::PushStyleColor(ImGuiCol_Button, Theme::Accent);
+					ImGui::PushStyleColor(ImGuiCol_Button, Theme::Accent());
 				if (ImGui::Button(question.Answers[i].first.c_str(), ImVec2(Theme::Px(130.0f), 0.0f)))
 					answer = static_cast<int>(i);
 				if (!i)

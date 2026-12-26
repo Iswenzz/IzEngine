@@ -1,3 +1,7 @@
+if(BUILD_TESTING)
+	add_subdirectory(__test__)
+endif()
+
 add_subdirectory(Components)
 add_subdirectory(Fonts)
 add_subdirectory(UI)

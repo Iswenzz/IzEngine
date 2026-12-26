@@ -24,6 +24,8 @@ namespace IzEngine::Editor
 		Title = "Viewport";
 		Icon = "video";
 		Side = DockSide::Center;
+		Closable = false;
+		Flags |= ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 	}
 
 	bool Viewport::IsFlying() const
@@ -635,7 +637,7 @@ namespace IzEngine::Editor
 				const Command* command = Registry::Find<Command>(name);
 				const bool lit = command && command->IsChecked && command->IsChecked();
 
-				ImGui::PushStyleColor(ImGuiCol_Button, lit ? Theme::Accent : IM_COL32(20, 20, 20, 205));
+				ImGui::PushStyleColor(ImGuiCol_Button, lit ? Theme::Accent() : IM_COL32(20, 20, 20, 205));
 				ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
 
 				if (ImGui::Button(std::format("{}##{}", Theme::Icon(icon), name).c_str(), ImVec2(side, side)))
@@ -786,6 +788,15 @@ namespace IzEngine::Editor
 			}
 		}
 		ImGui::EndDragDropTarget();
+	}
+
+	// The picture reaches the edges of its window.
+	bool Viewport::Begin()
+	{
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+		const bool shown = Panel::Begin();
+		ImGui::PopStyleVar();
+		return shown;
 	}
 
 	void Viewport::Draw(IEditor& editor)

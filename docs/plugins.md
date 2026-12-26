@@ -70,7 +70,7 @@ IZ_PLUGIN(DotsModule)
 	"Version": "1.0",
 	"Description": "Opens .dots files",
 	"Author": "Iswenzz",
-	"Interface": 1
+	"Interface": 2
 }
 ```
 
@@ -93,7 +93,8 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 | `Importer`, `Exporter` | Files, or whole games, in and out |
 | `AssetType` | How a kind of asset looks in the Content Browser |
 | `RenderPass` | Drawing of its own inside the 3D frame |
-| `Panel`, `SettingsPage`, `Overlay` | Parts of the Editor's window |
+| `Panel` | A window of the Editor, which is a [`Frame`](interface.md) that gets the Editor to draw with |
+| `SettingsPage`, `Overlay` | A page of its Preferences, and drawing over its picture |
 | `Command`, `MenuItem`, `ToolbarButton` | Something to do, and the ways to reach it |
 | `MCP::Tool` | Something an AI may ask for |
 

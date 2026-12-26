@@ -15,6 +15,7 @@ if(BUILD_SCENE)
 	target_sources(IzEngine PRIVATE
 		Common.hpp
 		Editor.hpp
+		Editor.cpp
 		Scene.hpp
 		Scene.cpp)
 endif()

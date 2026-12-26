@@ -28,13 +28,11 @@ namespace IzEngine
 	{
 		const float scale = Window::GetDisplayScale();
 
-		UI::PersistLayout = false;
-
 		Window::Initialize({ .Title = "Crash Reporter",
 			.Width = static_cast<uint32_t>(WindowSize.x * scale),
 			.Height = static_cast<uint32_t>(WindowSize.y * scale) });
 
-		if (!Renderer::Initialize({ .VSync = true }))
+		if (!Renderer::Initialize({ .VSync = true }, { .Persist = false }))
 		{
 			Window::Shutdown();
 			Fallback(report);

@@ -65,6 +65,7 @@ Tests are described in [tests/README.md](tests/README.md).
 | [Modules](docs/modules.md) | The switches, the presets, and adding the engine to a project |
 | [Game clients](docs/game-clients.md) | Hooks, the game's device, a HUD |
 | [Rendering](docs/rendering.md) | The device, 2D, text, 3D scenes |
+| [Interface](docs/interface.md) | Windows over a game or docked, themes |
 | [Plugins](docs/plugins.md) | The two kinds of plugin, and a complete one |
 | [Editor](docs/editor.md) | The Editor, its scripts and its server for an AI |
 

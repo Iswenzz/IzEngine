@@ -24,7 +24,6 @@ namespace
 
 namespace ImGui
 {
-	MarkdownConfig MarkConfig;
 	std::tuple<ImColor, ImColor> RainbowTuple;
 
 	ImFont* H1 = nullptr;
@@ -410,11 +409,6 @@ namespace ImGui
 
 		const auto& [rainbow1, rainbow2] = RainbowTuple;
 		draw->AddRectFilledMultiColor(position, position + size, rainbow1, rainbow2, rainbow2, rainbow1);
-	}
-
-	void Markdown(const std::string& markdown)
-	{
-		Markdown(markdown.c_str(), markdown.size(), MarkConfig);
 	}
 
 	void LoadingIndicator(const std::string& label, const vec2& pos, const ImU32& color, bool state)

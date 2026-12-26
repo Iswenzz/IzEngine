@@ -10,10 +10,11 @@ namespace IzEngine
 		SetFlags(ImGuiWindowFlags_Widget);
 	}
 
-	void Widget::Begin()
+	bool Widget::Begin()
 	{
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { 0, 0 });
-		Frame::Begin();
+		const bool shown = Frame::Begin();
 		ImGui::PopStyleVar();
+		return shown;
 	}
 }

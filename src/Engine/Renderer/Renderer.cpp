@@ -14,7 +14,7 @@ namespace IzEngine
 	static Ref<RHI::Texture> Canvas;
 	static Ref<RHI::Texture> Offscreen;
 
-	bool Renderer::Initialize(const RHI::DeviceDesc& desc)
+	bool Renderer::Initialize(const RHI::DeviceDesc& desc, const UIDesc& ui)
 	{
 		IZ_ASSERT(!Active, "Renderer already initialized.");
 		IZ_ASSERT(Window::Handle, "Window is not initialized.");
@@ -29,8 +29,7 @@ namespace IzEngine
 		if (!Card)
 			return false;
 
-		UI::Initialize();
-		ImGui_ImplOS_Init(Window::Handle);
+		UI::Initialize(ui);
 		Active = true;
 
 		if (!Prepare())
@@ -79,8 +78,7 @@ namespace IzEngine
 
 		// ImGui forgets the window together with the painter.
 		Paint = nullptr;
-		ImGui_ImplOS_Shutdown();
-		ImGui_ImplOS_Init(Window::Handle);
+		UI::Restart();
 		Release();
 		Card = Create();
 
@@ -98,7 +96,6 @@ namespace IzEngine
 
 		Active = false;
 		Paint = nullptr;
-		ImGui_ImplOS_Shutdown();
 		UI::Shutdown();
 		Release();
 	}
@@ -169,7 +166,6 @@ namespace IzEngine
 			if (!Wanted.Native)
 				Card->ClearColor(0, Background);
 		}
-		ImGui_ImplOS_NewFrame();
 		Paint->BeginFrame();
 		Draw2D::Begin(Window::Size);
 		UI::Begin();
