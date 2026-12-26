@@ -1,6 +1,7 @@
 # The same program on each API.
 function(add_example API)
-	add_executable(Example.${API} WIN32 Example.cpp)
+	add_executable(Example.${API} Example.cpp)
+	iz_no_console(Example.${API})
 	target_compile_definitions(Example.${API} PRIVATE EXAMPLE_API=${API})
 	target_link_libraries(Example.${API} PRIVATE IzEngine)
 	set_target_properties(Example.${API} PROPERTIES FOLDER Examples)

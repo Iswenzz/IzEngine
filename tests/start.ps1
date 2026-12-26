@@ -30,6 +30,22 @@ Assert 'an option it does not know' ($run.Code -eq 1 -and "$($run.Said)$($run.Er
 $run = Invoke-Editor 'help' '--help'
 Assert 'its help' ($run.Code -eq 0 -and $run.Said -match '--mcp') "code $($run.Code), $($run.Said)"
 
+# Typed into a terminal: the Editor has no console of its own and prints into that one, here a hidden one.
+Remove-Item "$Out/terminal.txt" -ErrorAction Ignore
+Set-Content "$Out/terminal.ps1" @"
+Start-Process '$Editor' -ArgumentList '--help' -NoNewWindow -Wait
+`$screen = `$Host.UI.RawUI
+`$cells = `$screen.GetBufferContents([System.Management.Automation.Host.Rectangle]::new(0, 0, `$screen.BufferSize.Width - 1, `$screen.CursorPosition.Y))
+-join `$cells.ForEach({ `$_.Character }) | Set-Content '$Out/terminal.txt'
+"@
+$terminal = Start-Process pwsh -ArgumentList '-NoProfile', '-File', "`"$Out/terminal.ps1`"" -PassThru -WindowStyle Hidden
+if (-not $terminal.WaitForExit(60000)) { $terminal.Kill($true) }
+$said = "$(Get-Content "$Out/terminal.txt" -Raw -ErrorAction Ignore)"
+Assert 'its help in a terminal' ($said -match '--mcp') "it printed '$said'"
+$bytes = [IO.File]::ReadAllBytes($Editor)
+$subsystem = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 0x5C)
+Assert 'no console window' ($subsystem -eq 2) "its subsystem is $subsystem"
+
 $project = "$Out/project"
 if (Test-Path $project) { Remove-Item $project -Recurse -Force }
 New-Item -ItemType Directory -Force $project | Out-Null

@@ -8,6 +8,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 include(ClangTools)
 include(Plugins)
+include(Programs)
 include(Resources)
 include(Shaders)
 

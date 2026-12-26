@@ -1,15 +1,21 @@
-#define WIN32_LEAN_AND_MEAN
-#define UUID_DEFINED
+#ifdef _WIN32
+	#define WIN32_LEAN_AND_MEAN
+	#define UUID_DEFINED
 
-#include <Windows.h>
+	#include <Windows.h>
 
-#undef min
-#undef max
+	#undef min
+	#undef max
+#endif
 
 #include <cef_app.h>
 
-int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR lpCmdLine, int nCmdShow)
+int main(int argc, char* argv[])
 {
-	CefMainArgs args(hInstance);
+#ifdef _WIN32
+	CefMainArgs args(GetModuleHandle(nullptr));
+#else
+	CefMainArgs args(argc, argv);
+#endif
 	return CefExecuteProcess(args, nullptr, nullptr);
 }

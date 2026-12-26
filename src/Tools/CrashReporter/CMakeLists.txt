@@ -1,4 +1,4 @@
-add_executable(CrashReporter WIN32
+add_executable(CrashReporter
 	main.cpp
 	Envelope.cpp
 	Envelope.hpp
@@ -7,9 +7,10 @@ add_executable(CrashReporter WIN32
 	Reporter.cpp
 	Reporter.hpp
 	CrashReporter.manifest)
+iz_no_console(CrashReporter)
 
 target_link_libraries(CrashReporter PRIVATE IzEngine)
-target_link_options(CrashReporter PRIVATE /ENTRY:wmainCRTStartup /MANIFEST:EMBED "/MANIFESTINPUT:${CMAKE_CURRENT_SOURCE_DIR}/CrashReporter.manifest")
+target_link_options(CrashReporter PRIVATE /MANIFEST:EMBED "/MANIFESTINPUT:${CMAKE_CURRENT_SOURCE_DIR}/CrashReporter.manifest")
 
 set_target_properties(CrashReporter PROPERTIES FOLDER Tools)
 get_target_property(SOURCES CrashReporter SOURCES)

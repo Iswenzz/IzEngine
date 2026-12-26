@@ -283,16 +283,22 @@ namespace IzEngine::Editor
 				return 1;
 			}
 		}
-		App app(options);
-		app.Begin(options.File);
+		Scope<App> app;
 		try
 		{
-			while (app.Frame())
+			app = CreateScope<App>(options);
+			app->Begin(options.File);
+			while (app->Frame())
 				;
 		}
 		catch (const std::exception& e)
 		{
-			app.Work().Leave();
+			if (!app)
+			{
+				System::Alert("IzEngine Editor", std::format("The Editor cannot start: {}", e.what()));
+				throw;
+			}
+			app->Work().Leave();
 			System::Alert("IzEngine Editor",
 				std::format("The Editor has to stop: {}\n\n"
 							"Unsaved work was kept and is offered when the Editor starts again.",

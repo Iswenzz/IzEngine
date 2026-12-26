@@ -30,6 +30,13 @@ After a crash, the next start offers the unsaved work back.
 
 `Editor --batch script.json report.json` runs steps without a window. The exit code is 0 if all of them worked.
 
+The Editor has no console of its own, so a terminal does not wait for it. In PowerShell a pipe makes it wait, `| Out-Host` or
+`| Set-Content log.txt`; `> log.txt` does not:
+
+```powershell
+./Editor.exe --batch script.json report.json | Out-Host
+```
+
 ```json
 {
 	"plugins": ["C:/path/to/Editor/Plugins"],

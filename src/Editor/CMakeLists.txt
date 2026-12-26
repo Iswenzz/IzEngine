@@ -1,5 +1,6 @@
 # The manifest by its full path: the interface tests are built from the same list.
 add_executable(Editor main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/Editor.manifest)
+iz_no_console(Editor)
 
 add_subdirectory(Core)
 add_subdirectory(Interface)

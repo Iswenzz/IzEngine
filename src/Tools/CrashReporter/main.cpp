@@ -24,14 +24,7 @@ static int Run(const std::filesystem::path& envelope)
 	return code;
 }
 
-#ifdef PLATFORM_WINDOWS
-int wmain(int argc, wchar_t* argv[])
-{
-	return argc < 2 ? 1 : Run(argv[1]);
-}
-#else
 int main(int argc, char* argv[])
 {
 	return argc < 2 ? 1 : Run(argv[1]);
 }
-#endif

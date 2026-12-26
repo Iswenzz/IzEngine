@@ -62,7 +62,7 @@ void Example::Render()
 	Title.Render();
 }
 
-int APIENTRY WinMain(HINSTANCE, HINSTANCE, PSTR, int)
+int main()
 {
 	if (!Window::Initialize({ .Title = "IzEngine", .Width = 1280, .Height = 720 })
 		|| !Renderer::Initialize({ .Api = RHI::Api::EXAMPLE_API, .VSync = true, .ReadableDepth = true }))

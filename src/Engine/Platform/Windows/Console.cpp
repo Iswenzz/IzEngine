@@ -45,6 +45,27 @@ namespace IzEngine
 		FreeConsole();
 	}
 
+	// Lets a program without a console print into the terminal it was started from. A stream that already goes to a
+	// file or a pipe stays there.
+	void Console::Attach()
+	{
+		const auto isMissing = [](DWORD stream) { return GetFileType(GetStdHandle(stream)) == FILE_TYPE_UNKNOWN; };
+		const bool in = isMissing(STD_INPUT_HANDLE);
+		const bool out = isMissing(STD_OUTPUT_HANDLE);
+		const bool error = isMissing(STD_ERROR_HANDLE);
+
+		if ((!in && !out && !error) || !AttachConsole(ATTACH_PARENT_PROCESS))
+			return;
+
+		FILE* stream = nullptr;
+		if (in)
+			freopen_s(&stream, "CONIN$", "r", stdin);
+		if (out)
+			freopen_s(&stream, "CONOUT$", "w", stdout);
+		if (error)
+			freopen_s(&stream, "CONOUT$", "w", stderr);
+	}
+
 	std::string Console::Input()
 	{
 		std::string command;

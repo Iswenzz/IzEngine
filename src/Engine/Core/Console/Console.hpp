@@ -3,7 +3,7 @@
 
 namespace IzEngine
 {
-	class Console
+	class API Console
 	{
 	public:
 		static inline void* Handle = nullptr;
@@ -27,6 +27,7 @@ namespace IzEngine
 
 		static void Initialize(const std::string& name);
 		static void Shutdown();
+		static void Attach();
 
 		static void AddCommand(const std::string& command);
 		static std::string Input();

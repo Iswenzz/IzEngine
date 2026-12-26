@@ -2,11 +2,16 @@
 #include "Editor/Core/Batch.hpp"
 #include "Editor/MCP/Service.hpp"
 
+#include "Engine/Core/Console/Console.hpp"
+
 #include <iostream>
 
 int main(int argc, char** argv)
 {
 	const std::vector<std::string> arguments(argv + 1, argv + argc);
+	if (!arguments.empty() && arguments[0].starts_with("-"))
+		IzEngine::Console::Attach();
+
 	try
 	{
 		if (!arguments.empty() && arguments[0] == "--batch")

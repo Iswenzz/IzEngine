@@ -17,7 +17,8 @@ $steps = @(
 $script = @{ software = $true; plugins = @("$Bin/TestPlugins", "$Bin/Plugins"); steps = $steps }
 $script | ConvertTo-Json -Depth 10 | Set-Content "$New/broken.json"
 Remove-Item "$New/report.json" -ErrorAction Ignore
-& "$Bin/Editor.exe" --batch "$New/broken.json" "$New/report.json" *> "$New/broken.log"
+# Piped, as PowerShell does not wait for a program without a console otherwise.
+& "$Bin/Editor.exe" --batch "$New/broken.json" "$New/report.json" 2>&1 | Set-Content "$New/broken.log"
 if (-not (Test-Path "$New/report.json")) { throw "the Editor ended without a report, code ${LASTEXITCODE}: see $New/broken.log" }
 $report = Get-Content "$New/report.json" -Raw | ConvertFrom-Json
 
