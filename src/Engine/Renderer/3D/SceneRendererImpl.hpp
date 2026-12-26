@@ -1,6 +1,6 @@
 #pragma once
 #include "Constants.hpp"
-#include "Renderer.hpp"
+#include "SceneRenderer.hpp"
 
 #include "Engine/Plugins/Registry.hpp"
 #include "Engine/Plugins/Scene.hpp"
@@ -81,7 +81,7 @@ namespace IzEngine::Render
 		bool Whole = false;
 	};
 
-	struct Renderer::Impl
+	struct SceneRenderer::Impl
 	{
 		RHI::Device& Card;
 		Render::Resources Assets;

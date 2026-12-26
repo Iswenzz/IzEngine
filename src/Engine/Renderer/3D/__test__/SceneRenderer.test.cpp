@@ -2,7 +2,7 @@
 
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Renderer/Device/Shaders.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 
 #include <glm/gtc/packing.hpp>
 
@@ -114,7 +114,7 @@ static std::string Complaints(RHI::Device& device)
 	return text;
 }
 
-static std::vector<uint8_t> Shoot(Render::Renderer& renderer, World::Scene& scene, const Render::ViewSetup& setup)
+static std::vector<uint8_t> Shoot(Render::SceneRenderer& renderer, World::Scene& scene, const Render::ViewSetup& setup)
 {
 	std::vector<uint8_t> pixels;
 	RHI::Format format = RHI::Format::Unknown;
@@ -148,7 +148,7 @@ class RendererTest : public testing::TestWithParam<RHI::Api>
 {
 protected:
 	Scope<RHI::Device> Device;
-	Scope<Render::Renderer> Renderer;
+	Scope<Render::SceneRenderer> Renderer;
 	World::Scene Scene;
 
 	void SetUp() override
@@ -157,7 +157,7 @@ protected:
 		if (!Device)
 			GTEST_SKIP() << "this machine has no such device";
 
-		Renderer = CreateScope<Render::Renderer>(*Device);
+		Renderer = CreateScope<Render::SceneRenderer>(*Device);
 		Fill(Scene);
 	}
 };

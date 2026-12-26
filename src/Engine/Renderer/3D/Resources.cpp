@@ -1,7 +1,7 @@
 #include "Resources.hpp"
 
 #include "Engine/Core/Base/Log.hpp"
-#include "Engine/Renderer/Drawing/Textures.hpp"
+#include "Engine/Renderer/2D/Textures.hpp"
 
 namespace IzEngine::Render
 {

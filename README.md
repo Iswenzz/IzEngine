@@ -37,7 +37,7 @@ Drawing a scene into a picture takes no window at all:
 
 ```cpp
 const Scope<RHI::Device> device = RHI::Device::Create({ .Api = RHI::Api::DX11 });
-Render::Renderer renderer(*device);
+Render::SceneRenderer renderer(*device);
 renderer.Shoot(scene, view, pixels, format);
 ```
 

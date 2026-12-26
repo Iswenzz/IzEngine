@@ -8,7 +8,7 @@
 #include "Engine/Core/Input/Keyboard.hpp"
 #include "Engine/Core/Input/Mouse.hpp"
 #include "Engine/Plugins/Registry.hpp"
-#include "Engine/Renderer/Drawing/Draw2D.hpp"
+#include "Engine/Renderer/2D/Draw2D.hpp"
 
 namespace IzEngine
 {

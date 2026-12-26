@@ -1,9 +1,9 @@
 #include "Engine/Core/Tests/Base.hpp"
 
-#include "Engine/Renderer/Drawing/Draw2D.hpp"
-#include "Engine/Renderer/Drawing/Group.hpp"
-#include "Engine/Renderer/Drawing/HUD.hpp"
-#include "Engine/Renderer/Drawing/Text.hpp"
+#include "Engine/Renderer/2D/Draw2D.hpp"
+#include "Engine/Renderer/2D/Group.hpp"
+#include "Engine/Renderer/2D/HUD.hpp"
+#include "Engine/Renderer/2D/Text.hpp"
 
 using namespace IzEngine;
 

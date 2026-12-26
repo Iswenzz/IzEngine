@@ -3,7 +3,7 @@
 #include "Engine/Core/System/Jobs.hpp"
 #include "Engine/Plugins/Common.hpp"
 #include "Engine/Plugins/Manager.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 
 #ifdef PLATFORM_WINDOWS
 	#include "Engine/Platform/Windows/Base.hpp"
@@ -123,7 +123,7 @@ TEST(PluginReload, TwentyTimesWithASceneOpenLeavesNothingBehind)
 	const Scope<RHI::Device> device = RHI::Device::Create({ .Software = true });
 
 	ASSERT_TRUE(device);
-	Render::Renderer renderer(*device);
+	Render::SceneRenderer renderer(*device);
 	World::Scene scene;
 
 	PluginOptions options;

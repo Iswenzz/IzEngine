@@ -2,7 +2,7 @@
 
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Backend/DX9/Base.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 
 #include <gtest/gtest.h>
 
@@ -92,7 +92,7 @@ protected:
 
 		std::vector<uint8_t> pixels;
 		RHI::Format format = RHI::Format::Unknown;
-		Render::Renderer renderer(device);
+		Render::SceneRenderer renderer(device);
 
 		if (!renderer.Shoot(scene, setup, pixels, format))
 			pixels.clear();

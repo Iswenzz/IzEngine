@@ -1,6 +1,6 @@
 #include "Builder.hpp"
 
-#include "Engine/Renderer/Scene/DrawScene.hpp"
+#include "Engine/Renderer/3D/DrawScene.hpp"
 
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/type_ptr.hpp>

@@ -122,15 +122,15 @@ namespace IzEngine::Render
 		int OutputAt = 0;
 	};
 
-	class API Renderer
+	class API SceneRenderer
 	{
 	public:
 		RenderStats Stats;
 
-		explicit Renderer(RHI::Device& device);
-		~Renderer();
-		Renderer(const Renderer&) = delete;
-		Renderer& operator=(const Renderer&) = delete;
+		explicit SceneRenderer(RHI::Device& device);
+		~SceneRenderer();
+		SceneRenderer(const SceneRenderer&) = delete;
+		SceneRenderer& operator=(const SceneRenderer&) = delete;
 
 		void Render(World::Scene& scene, ViewTargets& view, const ViewSetup& setup);
 		void Prepare(bool wait = false);

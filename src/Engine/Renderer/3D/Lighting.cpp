@@ -1,8 +1,8 @@
-#include "RendererImpl.hpp"
+#include "SceneRendererImpl.hpp"
 
 namespace IzEngine::Render
 {
-	void Renderer::Impl::DrawSunShadows(const ViewSetup& setup)
+	void SceneRenderer::Impl::DrawSunShadows(const ViewSetup& setup)
 	{
 		const vec3 sun = vec3(Frame.Sun);
 		if (!setup.Settings.Shadows || !SunCasts || Frame.Sun.w <= 0.0f || !(Layout.AnyLit || setup.Settings.IgnoreBake)
@@ -99,7 +99,7 @@ namespace IzEngine::Render
 		return range.Group->Cutout && (look.Scroll != vec2(0.0f) || (look.Frames.size() > 1 && look.FrameTime > 0.0f));
 	}
 
-	void Renderer::Impl::DrawCascades(std::span<const mat4, 4> matrices)
+	void SceneRenderer::Impl::DrawCascades(std::span<const mat4, 4> matrices)
 	{
 		const TargetView depth = { SunShadow.get() };
 		Card.SetTexture(8, nullptr);
@@ -149,7 +149,7 @@ namespace IzEngine::Render
 		Missing |= missing;
 	}
 
-	void Renderer::Impl::GatherLights(World::Scene& scene, const ViewSetup& setup)
+	void SceneRenderer::Impl::GatherLights(World::Scene& scene, const ViewSetup& setup)
 	{
 		Lamps.clear();
 		Tiles.clear();
@@ -249,7 +249,7 @@ namespace IzEngine::Render
 		Frame.Clusters.w = static_cast<float>(Lamps.size());
 	}
 
-	void Renderer::Impl::DrawLocalShadows()
+	void SceneRenderer::Impl::DrawLocalShadows()
 	{
 		if (Tiles.empty()
 			|| (LampsDrawn.Whole && LampsDrawn.Revision == Layout.Revision
@@ -298,7 +298,7 @@ namespace IzEngine::Render
 		Missing |= missing;
 	}
 
-	void Renderer::Impl::SortLights()
+	void SceneRenderer::Impl::SortLights()
 	{
 		if (!Card.Caps.Compute || Lamps.empty())
 			return;
@@ -312,7 +312,8 @@ namespace IzEngine::Render
 		Card.SetBuffer(0, nullptr);
 	}
 
-	void Renderer::Impl::DrawSkyBehind(World::Scene& scene, const TargetView& color, const TargetView& depth, bool map)
+	void SceneRenderer::Impl::DrawSkyBehind(World::Scene& scene, const TargetView& color, const TargetView& depth,
+		bool map)
 	{
 		RHI::Texture* cube = nullptr;
 		if (map && Frame.Horizon.w == 1.0f)
@@ -357,7 +358,7 @@ namespace IzEngine::Render
 		return projection;
 	}
 
-	void Renderer::Impl::Convolve(uint32_t slot)
+	void SceneRenderer::Impl::Convolve(uint32_t slot)
 	{
 		Card.SetTexture(0, nullptr);
 		Card.GenerateMips(*Captured);
@@ -381,7 +382,7 @@ namespace IzEngine::Render
 		Card.SetTexture(0, nullptr);
 	}
 
-	void Renderer::Impl::UpdateSky(World::Scene& scene, const ViewSetup& setup)
+	void SceneRenderer::Impl::UpdateSky(World::Scene& scene, const ViewSetup& setup)
 	{
 		if (Frame.AmbientSky.w <= 0.0f || InsideProbe)
 			return;
@@ -430,7 +431,7 @@ namespace IzEngine::Render
 		SendFrame();
 	}
 
-	void Renderer::Impl::CaptureProbes(World::Scene& scene, const ViewSetup& setup)
+	void SceneRenderer::Impl::CaptureProbes(World::Scene& scene, const ViewSetup& setup)
 	{
 		if (!Card.Caps.Compute || InsideProbe || setup.Capture)
 			return;
@@ -506,7 +507,7 @@ namespace IzEngine::Render
 			Card.UpdateBuffer(*ProbeBuffer, ProbeBoxes.data(), static_cast<uint32_t>(ProbeBoxes.size() * sizeof(vec4)));
 	}
 
-	void Renderer::Impl::BindLighting()
+	void SceneRenderer::Impl::BindLighting()
 	{
 		Card.SetTexture(8, SunShadow.get(), { Filter::Shadow, Address::Clamp, Address::Clamp });
 		const Sampler smooth = { Filter::Linear, Address::Clamp, Address::Clamp };

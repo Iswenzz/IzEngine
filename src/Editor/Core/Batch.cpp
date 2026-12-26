@@ -595,7 +595,7 @@ namespace IzEngine::Editor
 				std::cerr << "no graphics device\n";
 				return 1;
 			}
-			bare = CreateScope<Session>(CreateScope<Render::Renderer>(*own));
+			bare = CreateScope<Session>(CreateScope<Render::SceneRenderer>(*own));
 			bare->Project = project;
 			bare->Config = text.value("config", json::object());
 			Commands::Register(*bare);

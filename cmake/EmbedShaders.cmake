@@ -1,12 +1,6 @@
-# Run with cmake -P. FOLDERS is joined with |, and every shader becomes a literal Embedded<NAME>Shaders.
+# Run with cmake -P. FILES is joined with |, and every shader becomes a literal Embedded<NAME>Shaders.
 # Split into short pieces because MSVC refuses a literal over 16 KB.
-string(REPLACE "|" ";" FOLDERS "${FOLDERS}")
-set(FILES)
-foreach(FOLDER ${FOLDERS})
-	file(GLOB FOUND ${FOLDER}/*.hlsl ${FOLDER}/*.hlsli)
-	list(SORT FOUND)
-	list(APPEND FILES ${FOUND})
-endforeach()
+string(REPLACE "|" ";" FILES "${FILES}")
 set(OUT "#include <utility>\n#include <vector>\n\nnamespace IzEngine::RHI\n{\n")
 string(APPEND OUT "\textern const std::pair<const char*, std::vector<const char*>> Embedded${NAME}Shaders[] = {\n")
 set(COUNT 0)

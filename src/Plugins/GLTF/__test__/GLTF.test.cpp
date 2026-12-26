@@ -3,7 +3,7 @@
 #include "Engine/Core/System/Jobs.hpp"
 #include "Engine/Plugins/Common.hpp"
 #include "Engine/Plugins/Manager.hpp"
-#include "Engine/Renderer/Scene/DrawScene.hpp"
+#include "Engine/Renderer/3D/DrawScene.hpp"
 
 #include <random>
 

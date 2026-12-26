@@ -2,7 +2,9 @@ if(BUILD_TESTING)
 	add_subdirectory(__test__)
 endif()
 
-iz_embed_shaders(Drawing Shared Drawing)
+iz_embed_shaders(2D
+	Device.hlsli
+	Draw2D.hlsl)
 
 target_sources(IzEngine PRIVATE
 	Draw2D.hpp

@@ -1,18 +1,18 @@
-#include "RendererImpl.hpp"
+#include "SceneRendererImpl.hpp"
 
 #include "Engine/Renderer/Device/Shaders.hpp"
 
 namespace IzEngine::RHI
 {
-	extern const EmbeddedShader EmbeddedSceneShaders[];
-	extern const size_t EmbeddedSceneShaderCount;
+	extern const EmbeddedShader Embedded3DShaders[];
+	extern const size_t Embedded3DShaderCount;
 }
 
 namespace IzEngine::Render
 {
 	using namespace RHI;
 
-	static const bool ShadersAdded = Shaders::Embed(EmbeddedSceneShaders, EmbeddedSceneShaderCount);
+	static const bool ShadersAdded = Shaders::Embed(Embedded3DShaders, Embedded3DShaderCount);
 
 	RHI::Texture* ViewTargets::Output() const
 	{
@@ -97,8 +97,8 @@ namespace IzEngine::Render
 		return layout;
 	}
 
-	Program* Renderer::Impl::Get(const std::string& file, const std::string& pixel, std::vector<ShaderMacro> macros,
-		const std::string& vertex, int layout)
+	Program* SceneRenderer::Impl::Get(const std::string& file, const std::string& pixel,
+		std::vector<ShaderMacro> macros, const std::string& vertex, int layout)
 	{
 		std::string key = std::format("{}|{}|{}|{}", file, vertex, pixel, layout);
 		for (const ShaderMacro& macro : macros)
@@ -124,7 +124,7 @@ namespace IzEngine::Render
 		return it->second.get();
 	}
 
-	std::vector<ProgramDesc> Renderer::Impl::Expected() const
+	std::vector<ProgramDesc> SceneRenderer::Impl::Expected() const
 	{
 		std::vector<ProgramDesc> all;
 		const auto add = [&](const char* file, std::vector<ShaderMacro> macros, const char* vertex, const char* pixel)
@@ -174,7 +174,7 @@ namespace IzEngine::Render
 		return all;
 	}
 
-	void Renderer::Impl::Prepare()
+	void SceneRenderer::Impl::Prepare()
 	{
 		const auto wanted = CreateRef<const std::vector<ProgramDesc>>(Expected());
 		const auto next = CreateRef<std::atomic<size_t>>(0);
@@ -190,12 +190,12 @@ namespace IzEngine::Render
 		}
 	}
 
-	Program* Renderer::Impl::Screen(const char* file, const char* pass)
+	Program* SceneRenderer::Impl::Screen(const char* file, const char* pass)
 	{
 		return Get(file, "PS", { { pass } });
 	}
 
-	Ref<RHI::Texture> Renderer::Impl::Target(const char* name, Format format, uint32_t width, uint32_t height,
+	Ref<RHI::Texture> SceneRenderer::Impl::Target(const char* name, Format format, uint32_t width, uint32_t height,
 		uint32_t mips, uint32_t use, TextureKind kind, uint32_t layers)
 	{
 		return Card.CreateTexture({ .Name = name,
@@ -208,7 +208,7 @@ namespace IzEngine::Render
 			.Use = use });
 	}
 
-	void Renderer::Impl::CreateFixed()
+	void SceneRenderer::Impl::CreateFixed()
 	{
 		const vec2 triangle[] = { { -1.0f, 1.0f }, { -1.0f, -3.0f }, { 3.0f, 1.0f } };
 		Triangle =
@@ -265,7 +265,7 @@ namespace IzEngine::Render
 	}
 
 	// A DX9 card that was taken away has forgotten every picture drawn into a texture.
-	void Renderer::Impl::Restore()
+	void SceneRenderer::Impl::Restore()
 	{
 		if (Generation == Card.Generation)
 			return;
@@ -277,7 +277,7 @@ namespace IzEngine::Render
 		LampsDrawn.Whole = false;
 	}
 
-	void Renderer::Impl::Resize(ViewTargets& view, uint32_t width, uint32_t height)
+	void SceneRenderer::Impl::Resize(ViewTargets& view, uint32_t width, uint32_t height)
 	{
 		if (view.Width == width && view.Height == height && view.Color)
 		{
@@ -319,13 +319,13 @@ namespace IzEngine::Render
 		return result;
 	}
 
-	vec3 Renderer::Impl::SafeDirection(const vec3& direction)
+	vec3 SceneRenderer::Impl::SafeDirection(const vec3& direction)
 	{
 		const float length = glm::length(direction);
 		return length > 1e-6f && std::isfinite(length) ? direction / length : vec3(0.0f, 1.0f, 0.0f);
 	}
 
-	void Renderer::Impl::Fill(World::Scene& scene, ViewTargets& view, const ViewSetup& setup)
+	void SceneRenderer::Impl::Fill(World::Scene& scene, ViewTargets& view, const ViewSetup& setup)
 	{
 		static const World::EnvironmentComponent plain;
 		const World::EnvironmentComponent* found = scene.Environment();
@@ -389,12 +389,12 @@ namespace IzEngine::Render
 		f.ClusterShape = vec4(scale, -std::log(0.5f) * scale, env.AmbientIntensity, 0.0f);
 	}
 
-	void Renderer::Impl::SendFrame()
+	void SceneRenderer::Impl::SendFrame()
 	{
 		Card.SetConstants(0, &Frame, sizeof(Frame));
 	}
 
-	void Renderer::Impl::Render(World::Scene& scene, ViewTargets& view, const ViewSetup& setup)
+	void SceneRenderer::Impl::Render(World::Scene& scene, ViewTargets& view, const ViewSetup& setup)
 	{
 		CurrentScene = &scene;
 		Restore();
@@ -581,7 +581,7 @@ namespace IzEngine::Render
 		view.Frame++;
 	}
 
-	void Renderer::Impl::Finish(ViewTargets& view, const ViewSetup& setup, World::Scene& scene)
+	void SceneRenderer::Impl::Finish(ViewTargets& view, const ViewSetup& setup, World::Scene& scene)
 	{
 		static const World::EnvironmentComponent plain;
 		const World::EnvironmentComponent* found = scene.Environment();
@@ -707,19 +707,19 @@ namespace IzEngine::Render
 		Card.EndTimer();
 	}
 
-	Renderer::Renderer(RHI::Device& device) : Self(CreateScope<Impl>(device))
+	SceneRenderer::SceneRenderer(RHI::Device& device) : Self(CreateScope<Impl>(device))
 	{
 		Self->Stats = &Stats;
 		Self->CreateFixed();
 	}
 
-	Renderer::~Renderer()
+	SceneRenderer::~SceneRenderer()
 	{
 		for (std::jthread& thread : Self->Preparing)
 			thread.request_stop();
 	}
 
-	void Renderer::Prepare(bool wait)
+	void SceneRenderer::Prepare(bool wait)
 	{
 		if (Self->Preparing.empty())
 			Self->Prepare();
@@ -734,23 +734,23 @@ namespace IzEngine::Render
 		Self->Preparing.clear();
 	}
 
-	RHI::Device& Renderer::Device()
+	RHI::Device& SceneRenderer::Device()
 	{
 		return Self->Card;
 	}
 
-	Render::Resources& Renderer::Resources()
+	Render::Resources& SceneRenderer::Resources()
 	{
 		return Self->Assets;
 	}
 
-	const DrawScene& Renderer::Layout() const
+	const DrawScene& SceneRenderer::Layout() const
 	{
 		return Self->Layout;
 	}
 
 	// The caller brackets it with the device's frame.
-	void Renderer::Render(World::Scene& scene, ViewTargets& view, const ViewSetup& setup)
+	void SceneRenderer::Render(World::Scene& scene, ViewTargets& view, const ViewSetup& setup)
 	{
 		Self->Missing = false;
 		Self->Assets.Pump();
@@ -759,18 +759,18 @@ namespace IzEngine::Render
 		Stats.Triangles = Self->Card.Stats.Triangles;
 	}
 
-	bool Renderer::IsReady() const
+	bool SceneRenderer::IsReady() const
 	{
 		return !Self->Missing && Self->Assets.IsIdle();
 	}
 
-	void Renderer::Finish()
+	void SceneRenderer::Finish()
 	{
 		Self->Assets.Finish();
 	}
 
 	// Needed before the scene goes away, or a plugin's assets do.
-	void Renderer::Forget()
+	void SceneRenderer::Forget()
 	{
 		Self->Layout.Clear();
 		Self->CurrentScene = nullptr;
@@ -781,7 +781,7 @@ namespace IzEngine::Render
 		Self->LampsDrawn.Whole = false;
 	}
 
-	void Renderer::RefreshProbes()
+	void SceneRenderer::RefreshProbes()
 	{
 		Self->ProbesStale = true;
 	}

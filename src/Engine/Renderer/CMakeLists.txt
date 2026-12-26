@@ -1,9 +1,9 @@
+add_subdirectory(2D)
 add_subdirectory(Camera)
 add_subdirectory(Device)
-add_subdirectory(Drawing)
 
 if(BUILD_SCENE)
-	add_subdirectory(Scene)
+	add_subdirectory(3D)
 endif()
 
 if(BUILD_TESTING)

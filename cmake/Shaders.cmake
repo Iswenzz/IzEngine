@@ -1,20 +1,13 @@
-# iz_embed_shaders(<name> <folder>...): the C++ side registers them as Embedded<name>Shaders.
+# iz_embed_shaders(<name> <file>...): files of resources/shaders, registered by the C++ side as Embedded<name>Shaders.
 set(IZ_EMBED_SHADERS ${CMAKE_CURRENT_LIST_DIR}/EmbedShaders.cmake CACHE INTERNAL "")
 
 function(iz_embed_shaders NAME)
-	set(FOLDERS)
-	set(PATTERNS)
-	foreach(FOLDER ${ARGN})
-		list(APPEND FOLDERS ${PROJECT_SOURCE_DIR}/resources/shaders/${FOLDER})
-		list(APPEND PATTERNS ${PROJECT_SOURCE_DIR}/resources/shaders/${FOLDER}/*.hlsl
-			${PROJECT_SOURCE_DIR}/resources/shaders/${FOLDER}/*.hlsli)
-	endforeach()
-	file(GLOB SHADERS CONFIGURE_DEPENDS ${PATTERNS})
+	list(TRANSFORM ARGN PREPEND ${PROJECT_SOURCE_DIR}/resources/shaders/ OUTPUT_VARIABLE SHADERS)
 	set(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/Embedded${NAME}Shaders.cpp)
-	string(JOIN "|" FOLDER_ARG ${FOLDERS})
+	string(JOIN "|" FILES_ARG ${SHADERS})
 	add_custom_command(
 		OUTPUT ${OUTPUT}
-		COMMAND ${CMAKE_COMMAND} -DNAME=${NAME} -DFOLDERS=${FOLDER_ARG} -DOUTPUT=${OUTPUT} -P ${IZ_EMBED_SHADERS}
+		COMMAND ${CMAKE_COMMAND} -DNAME=${NAME} -DFILES=${FILES_ARG} -DOUTPUT=${OUTPUT} -P ${IZ_EMBED_SHADERS}
 		DEPENDS ${SHADERS} ${IZ_EMBED_SHADERS}
 		COMMENT "Embedding ${NAME} shaders"
 		VERBATIM)

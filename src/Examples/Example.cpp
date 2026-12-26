@@ -1,7 +1,7 @@
 #include "Engine/Common.hpp"
 
 #include "Engine/Assets/Shapes.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 
 // A small scene to fly through. F10 opens the interface.
 class Example
@@ -13,7 +13,7 @@ public:
 
 private:
 	World::Scene Scene;
-	Render::Renderer Painter{ *Renderer::Device() };
+	Render::SceneRenderer Painter{ *Renderer::Device() };
 	Render::ViewTargets Targets;
 	Camera View;
 	CameraController Controls;

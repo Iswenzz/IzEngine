@@ -1,6 +1,6 @@
 #include "Base.hpp"
 
-#include "Engine/Renderer/Drawing/Font.hpp"
+#include "Engine/Renderer/2D/Font.hpp"
 
 namespace IzEngine
 {

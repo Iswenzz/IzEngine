@@ -1,4 +1,4 @@
-#include "RendererImpl.hpp"
+#include "SceneRendererImpl.hpp"
 
 #include "Engine/Assets/Shapes.hpp"
 
@@ -7,7 +7,7 @@ namespace IzEngine::Render
 	using namespace RHI;
 
 	// Alone it is a frame of its own and waits for every mesh; else it is part of the caller's frame.
-	std::vector<World::EntityId> Renderer::Pick(World::Scene& scene, const ViewSetup& setup, const Rect& area,
+	std::vector<World::EntityId> SceneRenderer::Pick(World::Scene& scene, const ViewSetup& setup, const Rect& area,
 		bool alone)
 	{
 		Impl& self = *Self;
@@ -86,7 +86,7 @@ namespace IzEngine::Render
 	}
 
 	// RGBA8, or linear floats when the settings say Raw.
-	bool Renderer::Shoot(World::Scene& scene, const ViewSetup& setup, std::vector<uint8_t>& pixels, Format& format)
+	bool SceneRenderer::Shoot(World::Scene& scene, const ViewSetup& setup, std::vector<uint8_t>& pixels, Format& format)
 	{
 		Impl& self = *Self;
 		ViewTargets view;
@@ -124,7 +124,7 @@ namespace IzEngine::Render
 		return back && back->Read(pixels, true);
 	}
 
-	bool Renderer::Thumbnail(const Assets::Library& library, const Assets::Asset& asset, uint32_t size,
+	bool SceneRenderer::Thumbnail(const Assets::Library& library, const Assets::Asset& asset, uint32_t size,
 		std::vector<uint8_t>& pixels)
 	{
 		World::Scene stage;

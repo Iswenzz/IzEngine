@@ -10,7 +10,7 @@ namespace IzEngine::Editor
 	using World::Entity;
 	using World::EntityId;
 
-	Session::Session(Scope<Render::Renderer> renderer) : Painter(std::move(renderer))
+	Session::Session(Scope<Render::SceneRenderer> renderer) : Painter(std::move(renderer))
 	{
 		AddShapes(Current);
 		Steps.Clear();
@@ -25,7 +25,7 @@ namespace IzEngine::Editor
 			DropAutosave();
 	}
 
-	Render::Renderer& Session::Renderer()
+	Render::SceneRenderer& Session::Renderer()
 	{
 		return *Painter;
 	}

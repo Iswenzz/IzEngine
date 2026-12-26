@@ -163,13 +163,13 @@ private:
 
 ## A 3D scene
 
-With `BUILD_SCENE`. A scene holds entities, an entity holds components, and `Render::Renderer` draws the scene on any
+With `BUILD_SCENE`. A scene holds entities, an entity holds components, and `Render::SceneRenderer` draws the scene on any
 device. This is a whole program, and the picture is what it writes:
 
 ```cpp
 #include "Engine/Assets/Images.hpp"
 #include "Engine/Assets/Shapes.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 
 using namespace IzEngine;
 
@@ -206,7 +206,7 @@ int main()
 	view.Camera.Position = vec3(1.6f, 1.2f, 2.4f);
 	view.Camera.LookAt(vec3(0.0f, 0.45f, 0.0f));
 
-	Render::Renderer renderer(*device);
+	Render::SceneRenderer renderer(*device);
 	std::vector<uint8_t> pixels;
 	RHI::Format format;
 	std::string error;

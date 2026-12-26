@@ -1,15 +1,15 @@
-#include "RendererImpl.hpp"
+#include "SceneRendererImpl.hpp"
 
 namespace IzEngine::Render
 {
-	Address Renderer::Impl::AddressOf(int wrap)
+	Address SceneRenderer::Impl::AddressOf(int wrap)
 	{
 		return wrap == static_cast<int>(Assets::Wrap::Clamp) ? Address::Clamp
 			: wrap == static_cast<int>(Assets::Wrap::Mirror) ? Address::Mirror
 															 : Address::Wrap;
 	}
 
-	std::vector<ShaderMacro> Renderer::Impl::SurfaceMacros(Pass pass, bool terrain, bool cutout)
+	std::vector<ShaderMacro> SceneRenderer::Impl::SurfaceMacros(Pass pass, bool terrain, bool cutout)
 	{
 		static constexpr const char* names[] = { "PASS_GBUFFER", "PASS_FORWARD", "PASS_DEPTH", "PASS_ID", "PASS_FLAT",
 			"PASS_FORWARD" };
@@ -24,7 +24,7 @@ namespace IzEngine::Render
 		return macros;
 	}
 
-	void Renderer::Impl::Bind(const Batch& batch, Pass pass)
+	void SceneRenderer::Impl::Bind(const Batch& batch, Pass pass)
 	{
 		const bool shaded = pass == Pass::GBuffer || pass == Pass::Forward || pass == Pass::Sky;
 		const Assets::Material& m = *batch.Material;
@@ -130,7 +130,7 @@ namespace IzEngine::Render
 		Card.SetProgram(Get("Surface.hlsl", bare ? "" : "PS", std::move(macros), "VS", layout));
 	}
 
-	void Renderer::Impl::Gather(const Drawable& drawable, int node)
+	void SceneRenderer::Impl::Gather(const Drawable& drawable, int node)
 	{
 		mat4 world = drawable.World;
 		mat4 before = drawable.Before;
@@ -155,7 +155,7 @@ namespace IzEngine::Render
 			/ 255.0f;
 	}
 
-	std::vector<Range> Renderer::Impl::Collect(const std::function<bool(const Batch&)>& wanted,
+	std::vector<Range> SceneRenderer::Impl::Collect(const std::function<bool(const Batch&)>& wanted,
 		const std::function<bool(const Drawable&)>& seen)
 	{
 		std::vector<Range> ranges;
@@ -185,7 +185,7 @@ namespace IzEngine::Render
 		return ranges;
 	}
 
-	std::vector<Range> Renderer::Impl::CollectSorted(const vec3& eye)
+	std::vector<Range> SceneRenderer::Impl::CollectSorted(const vec3& eye)
 	{
 		struct Entry
 		{
@@ -236,7 +236,7 @@ namespace IzEngine::Render
 		return ranges;
 	}
 
-	void Renderer::Impl::SendInstances()
+	void SceneRenderer::Impl::SendInstances()
 	{
 		if (InstanceData.empty())
 			return;
@@ -252,7 +252,7 @@ namespace IzEngine::Render
 			Card.UpdateBuffer(*Instances, InstanceData.data(), size);
 	}
 
-	void Renderer::Impl::DrawRanges(const std::vector<Range>& ranges, Pass pass, const RenderState& base)
+	void SceneRenderer::Impl::DrawRanges(const std::vector<Range>& ranges, Pass pass, const RenderState& base)
 	{
 		Card.SetTopology(Topology::Triangles);
 		for (const Range& range : ranges)
@@ -306,7 +306,7 @@ namespace IzEngine::Render
 		Card.SetVertexBuffer(2, nullptr);
 	}
 
-	void Renderer::Impl::Cull(ViewTargets& view, const ViewSetup& setup, const mat4& viewProjection)
+	void SceneRenderer::Impl::Cull(ViewTargets& view, const ViewSetup& setup, const mat4& viewProjection)
 	{
 		while (!view.Coming.empty())
 		{
@@ -385,7 +385,7 @@ namespace IzEngine::Render
 		}
 	}
 
-	void Renderer::Impl::KeepDepth(ViewTargets& view)
+	void SceneRenderer::Impl::KeepDepth(ViewTargets& view)
 	{
 		if (view.Coming.size() > 3)
 			return;

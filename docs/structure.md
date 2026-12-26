@@ -5,6 +5,7 @@ src/
     Engine/
         Assets/              pictures, DDS, simple shapes, the library of a scene
         Backend/
+            CEF/             web pages
             DX9/  DX11/      one graphics API each, behind Renderer/Device
             ImGUI/           the interface: windows, controls, themes, notifications
             OpenXR/          headsets
@@ -15,8 +16,8 @@ src/
         Renderer/
             Device/          the graphics card behind one interface
             Camera/          the camera and what moves it
-            Drawing/         Draw2D, Font, Text, HUD, Textures
-            Scene/           the 3D renderer
+            2D/              Draw2D, Font, Text, HUD, Textures
+            3D/              SceneRenderer, which draws a Scene
             Renderer.cpp     the frames of a program
         Scene/               entities, components, scene files, undo
     Editor/                  the Editor, its scripts and its tools for an AI
@@ -34,8 +35,8 @@ A program stops at the layer it needs.
 | --- | --- | --- |
 | `Renderer/Device` | Textures, buffers, programs, targets, drawing | An API |
 | `Renderer/Camera` | Where a picture is taken from | Nothing |
-| `Renderer/Drawing` | Shapes, pictures, text and HUD elements | A device |
-| `Renderer/Scene` | A whole lit 3D scene | A device and `BUILD_SCENE` |
+| `Renderer/2D` | Shapes, pictures, text and HUD elements | A device |
+| `Renderer/3D` | A whole lit 3D scene | A device and `BUILD_SCENE` |
 | `Renderer/Renderer` | Frames in the window: 2D first, ImGui over it | A device |
 
 ## Who may know what

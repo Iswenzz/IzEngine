@@ -1,10 +1,10 @@
-#include "RendererImpl.hpp"
+#include "SceneRendererImpl.hpp"
 
 namespace IzEngine::Render
 {
 	using namespace RHI;
 
-	void Renderer::Impl::DrawScreen(Program* program, const RenderState& state)
+	void SceneRenderer::Impl::DrawScreen(Program* program, const RenderState& state)
 	{
 		if (!program)
 			return;
@@ -18,12 +18,12 @@ namespace IzEngine::Render
 		Card.Draw(3);
 	}
 
-	RenderState Renderer::Impl::ScreenState(BlendMode blend)
+	RenderState SceneRenderer::Impl::ScreenState(BlendMode blend)
 	{
 		return { .Cull = CullMode::None, .Blend = blend, .DepthTest = false, .DepthWrite = false };
 	}
 
-	void Renderer::Impl::RunPasses(World::Scene& scene, ViewTargets& view, const ViewSetup& setup, PassStage stage,
+	void SceneRenderer::Impl::RunPasses(World::Scene& scene, ViewTargets& view, const ViewSetup& setup, PassStage stage,
 		RHI::Texture* color)
 	{
 		if (setup.Capture)
@@ -53,7 +53,7 @@ namespace IzEngine::Render
 		SendFrame();
 	}
 
-	void Renderer::Impl::DrawDecals(World::Scene& scene, ViewTargets& view)
+	void SceneRenderer::Impl::DrawDecals(World::Scene& scene, ViewTargets& view)
 	{
 		std::vector<std::pair<int, World::Component*>> decals;
 		const Frustum frustum = Frustum::FromMatrix(view.ViewProjection);
@@ -123,7 +123,7 @@ namespace IzEngine::Render
 		}
 	}
 
-	void Renderer::Impl::DrawOcclusion(ViewTargets& view)
+	void SceneRenderer::Impl::DrawOcclusion(ViewTargets& view)
 	{
 		const uint32_t width = (view.Width + 1) / 2;
 		const uint32_t height = (view.Height + 1) / 2;
@@ -170,7 +170,7 @@ namespace IzEngine::Render
 		Card.SetTexture(1, nullptr);
 	}
 
-	void Renderer::Impl::DrawLamps(ViewTargets& view)
+	void SceneRenderer::Impl::DrawLamps(ViewTargets& view)
 	{
 		const mat4 matrix = glm::transpose(Frame.ViewProjection);
 		RenderState state = ScreenState(BlendMode::Additive);
@@ -218,7 +218,7 @@ namespace IzEngine::Render
 		}
 	}
 
-	void Renderer::Impl::DrawWater(ViewTargets& view)
+	void SceneRenderer::Impl::DrawWater(ViewTargets& view)
 	{
 		if (!view.SceneCopy)
 			view.SceneCopy = Target("Scene copy", Format::RGBA16F, view.Width, view.Height);
@@ -248,7 +248,7 @@ namespace IzEngine::Render
 		Card.SetTexture(1, nullptr);
 	}
 
-	void Renderer::Impl::DrawCollision(ViewTargets& view, float strength)
+	void SceneRenderer::Impl::DrawCollision(ViewTargets& view, float strength)
 	{
 		InstanceData.clear();
 		const std::vector<Range> ranges = Collect([](const Batch& batch) { return batch.Collision; },
@@ -282,8 +282,8 @@ namespace IzEngine::Render
 			| static_cast<uint32_t>(c.w) << 24;
 	}
 
-	void Renderer::Impl::SendOverlay(const std::vector<OverlayVertex>& vertices, const char* pass, Topology topology,
-		float hidden)
+	void SceneRenderer::Impl::SendOverlay(const std::vector<OverlayVertex>& vertices, const char* pass,
+		Topology topology, float hidden)
 	{
 		if (vertices.empty())
 			return;
@@ -312,7 +312,7 @@ namespace IzEngine::Render
 		Card.SetTopology(Topology::Triangles);
 	}
 
-	void Renderer::Impl::DrawOverlays(ViewTargets& view, const ViewSetup& setup, World::Scene& scene)
+	void SceneRenderer::Impl::DrawOverlays(ViewTargets& view, const ViewSetup& setup, World::Scene& scene)
 	{
 		RHI::Texture* output = view.Output();
 

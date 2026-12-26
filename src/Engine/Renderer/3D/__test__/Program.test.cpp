@@ -2,7 +2,7 @@
 
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Core/Tests/Base.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 
 using namespace IzEngine;
 
@@ -64,7 +64,7 @@ TEST_P(ProgramTest, ShowsASceneWithAHUD)
 	view.Position = vec3(0.0f, 0.0f, 3.0f);
 	view.LookAt(vec3(0.0f));
 
-	auto painter = CreateScope<Render::Renderer>(*Renderer::Device());
+	auto painter = CreateScope<Render::SceneRenderer>(*Renderer::Device());
 	Render::ViewTargets targets;
 	painter->Prepare(true);
 

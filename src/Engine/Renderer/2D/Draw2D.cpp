@@ -4,15 +4,15 @@
 
 namespace IzEngine::RHI
 {
-	// Written by cmake/EmbedShaders.cmake from resources/shaders/Shared and Drawing.
-	extern const EmbeddedShader EmbeddedDrawingShaders[];
-	extern const size_t EmbeddedDrawingShaderCount;
+	// Written by cmake/EmbedShaders.cmake from resources/shaders.
+	extern const EmbeddedShader Embedded2DShaders[];
+	extern const size_t Embedded2DShaderCount;
 }
 
 namespace IzEngine
 {
 	static const bool ShadersAdded =
-		RHI::Shaders::Embed(RHI::EmbeddedDrawingShaders, RHI::EmbeddedDrawingShaderCount);
+		RHI::Shaders::Embed(RHI::Embedded2DShaders, RHI::Embedded2DShaderCount);
 
 	// As many as 16-bit indices reach.
 	constexpr size_t MaxVertices = 65536;

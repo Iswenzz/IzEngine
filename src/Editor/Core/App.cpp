@@ -95,7 +95,7 @@ namespace IzEngine::Editor
 		}
 		RHI::Shaders::SetCache(options.Project / "Shaders");
 		Shown = CreateScope<Screen>(window, device);
-		Scene = CreateScope<Session>(CreateScope<Render::Renderer>(*Renderer::Device()));
+		Scene = CreateScope<Session>(CreateScope<Render::SceneRenderer>(*Renderer::Device()));
 		Scene->Renderer().Prepare();
 		Scene->Project = options.Project;
 		Scene->LoadConfig();

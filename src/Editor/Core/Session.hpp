@@ -1,7 +1,7 @@
 #pragma once
 #include "Engine/Plugins/Editor.hpp"
 #include "Engine/Plugins/Manager.hpp"
-#include "Engine/Renderer/Scene/Renderer.hpp"
+#include "Engine/Renderer/3D/SceneRenderer.hpp"
 #include "Engine/Scene/History.hpp"
 
 namespace IzEngine::Editor
@@ -71,10 +71,10 @@ namespace IzEngine::Editor
 			AskFile; // The question is "Open", "Add" or "Save".
 		std::function<void()> SceneReplaced;
 
-		explicit Session(Scope<Render::Renderer> renderer);
+		explicit Session(Scope<Render::SceneRenderer> renderer);
 		~Session() override;
 
-		Render::Renderer& Renderer();
+		Render::SceneRenderer& Renderer();
 		void Update();
 
 		World::Scene& Scene() override;
@@ -171,7 +171,7 @@ namespace IzEngine::Editor
 	private:
 		static constexpr const char* ShapePrefix = "engine/";
 
-		Scope<Render::Renderer> Painter;
+		Scope<Render::SceneRenderer> Painter;
 		World::Scene Current;
 		World::History Steps;
 		std::vector<World::EntityId> Chosen;
