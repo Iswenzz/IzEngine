@@ -2,6 +2,7 @@
 
 #include "Engine/Plugins/Common.hpp"
 #include "Engine/Plugins/Manager.hpp"
+#include "Engine/Scene/Component.hpp"
 
 using namespace IzEngine;
 
@@ -14,6 +15,8 @@ protected:
 
 	void SetUp() override
 	{
+		// The built-in types are registered when they are first asked for.
+		World::ComponentTypes::All();
 		Before = Registry::CountAll();
 		PluginOptions options;
 		options.Folders = { TEST_PLUGINS };
@@ -46,7 +49,7 @@ TEST_F(PluginTest, BrokenPluginsAreOffWithAReasonAndTheOthersRun)
 	ExpectOff("Refuses", "the sample does not want to");
 	ExpectOff("Stranger", "not a plugin of this engine");
 	ExpectOff("OtherAbi", "built against another version");
-	ExpectOff("WrongInterface", "made for plugin interface 999, and this engine has 1");
+	ExpectOff("WrongInterface", std::format("made for plugin interface 999, and this engine has {}", PluginInterface));
 	ExpectOff("NoInterface", "names no interface version");
 	ExpectOff("MissingModule", "Sample.MissingModule");
 	ExpectOff("Escapes", "not in its own folder");

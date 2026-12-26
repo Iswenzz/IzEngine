@@ -949,6 +949,9 @@ int main(int argc, char** argv)
 		io.ConfigMouseDrawCursor = false;
 		io.ConfigRunSpeed = ImGuiTestRunSpeed_Fast;
 
+		// Tests wait for a number of frames, however fast the machine draws them.
+		io.ConfigFixedDeltaTime = 1.0f / 60.0f;
+
 		// The largest maps need minutes; a test that takes longer hangs.
 		io.ConfigWatchdogWarning = io.ConfigWatchdogKillApp = FLT_MAX;
 		io.ConfigWatchdogKillTest = spec.value("minutes", 20.0f) * 60.0f;
@@ -983,6 +986,7 @@ int main(int argc, char** argv)
 			if (!Stage.Program->Frame())
 				break;
 
+			TakePicture();
 			ImGuiTestEngine_PostSwap(engine);
 		}
 		json results = json::array();

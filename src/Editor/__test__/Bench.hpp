@@ -25,6 +25,8 @@ struct Bench
 	std::filesystem::path Home;
 	std::filesystem::path Out;
 	std::filesystem::path Answer;
+	// The picture that is waited for.
+	std::string Shot;
 	json Report = json::object();
 };
 
@@ -33,6 +35,7 @@ extern Bench Stage;
 Session& Work();
 Viewport& View();
 void Picture(ImGuiTestContext* ctx, const std::string& name);
+void TakePicture();
 bool Settle(ImGuiTestContext* ctx, double seconds);
 void Wait(ImGuiTestContext* ctx, double seconds);
 size_t Errors();

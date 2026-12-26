@@ -18,15 +18,28 @@ Viewport& View()
 void Picture(ImGuiTestContext* ctx, const std::string& name)
 {
 	ctx->Yield(12);
+	Stage.Shot = name;
+	ctx->Yield(2);
+	IM_CHECK(Stage.Shot.empty());
+}
+
+// Between two frames: a test runs within one, whose picture has only been cleared yet.
+void TakePicture()
+{
 	std::vector<uint8_t> pixels;
 	uint32_t width = 0;
 	uint32_t height = 0;
 	std::string error;
 
-	IM_CHECK(Renderer::Picture(pixels, width, height));
+	if (Stage.Shot.empty() || !Renderer::Picture(pixels, width, height))
+		return;
+
 	for (size_t i = 3; i < pixels.size(); i += 4)
 		pixels[i] = 255;
-	IM_CHECK(Assets::Images::SavePng(Stage.Out / (name + ".png"), pixels, width, height, error));
+
+	const bool blank = std::ranges::equal(std::span(pixels).subspan(4), std::span(pixels).first(pixels.size() - 4));
+	if (!blank && Assets::Images::SavePng(Stage.Out / (Stage.Shot + ".png"), pixels, width, height, error))
+		Stage.Shot.clear();
 }
 
 bool Settle(ImGuiTestContext* ctx, double seconds)
