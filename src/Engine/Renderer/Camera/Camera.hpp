@@ -16,8 +16,7 @@ namespace IzEngine
 		CameraMode Mode = CameraMode::Perspective;
 		vec3 Position = vec3(0.0f);
 		glm::quat Rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
-		// From top to bottom: degrees in perspective, units of the world without it.
-		float FieldOfView = 60.0f;
+		float FieldOfView = 60.0f; // From top to bottom: degrees in perspective, units of the world without it.
 		float Height = 10.0f;
 		float Near = 0.1f;
 		float Far = 50000.0f;

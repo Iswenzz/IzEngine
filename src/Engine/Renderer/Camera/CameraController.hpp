@@ -5,10 +5,8 @@ namespace IzEngine
 {
 	struct CameraControllerSettings
 	{
-		// Degrees for each pixel the mouse moves.
-		float RotationSpeed = 0.15f;
-		// Units a second.
-		float TranslationSpeed = 5.0f;
+		float RotationSpeed = 0.15f;   // Degrees for each pixel the mouse moves.
+		float TranslationSpeed = 5.0f; // Units a second.
 		float ZoomSpeed = 1.0f;
 		float MinHeight = 0.1f;
 		float MaxHeight = 10000.0f;

@@ -3,6 +3,7 @@
 
 namespace IzEngine::RHI
 {
+	// IsAlive is false once the device it was made on is gone: it draws nothing any more.
 	class API Texture
 	{
 	public:
@@ -10,7 +11,6 @@ namespace IzEngine::RHI
 
 		virtual ~Texture() = default;
 		virtual void* Native() const = 0;
-		// False once the device it was made on is gone: it draws nothing any more.
 		virtual bool IsAlive() const = 0;
 	};
 

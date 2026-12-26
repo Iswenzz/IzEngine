@@ -17,8 +17,7 @@ namespace IzEngine::Editor
 		std::string Text;
 		std::string Time;
 		LogKind Kind = LogKind::Output;
-		// As drawn last, 0 for one that was not.
-		float Height = 0.0f;
+		float Height = 0.0f; // As drawn last, 0 for one that was not.
 	};
 
 	class OutputLog : public Panel

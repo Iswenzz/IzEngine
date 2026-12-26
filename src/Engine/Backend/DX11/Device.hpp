@@ -10,14 +10,12 @@ namespace IzEngine::RHI
 	class DX11Device : public Device
 	{
 	public:
-		// Counted from any thread a resource is made or let go on.
-		std::atomic<uint32_t> LiveTextures = 0;
+		std::atomic<uint32_t> LiveTextures = 0; // These are counted from any thread a resource is made or let go on.
 		std::atomic<uint32_t> LiveBuffers = 0;
 		std::atomic<uint32_t> LivePrograms = 0;
 		std::atomic<uint64_t> LiveTextureBytes = 0;
 		std::atomic<uint64_t> LiveBufferBytes = 0;
-		// Handed to everything made here, which may outlive the device.
-		std::shared_ptr<DX11Device> Self{ this, [](DX11Device*) { } };
+		std::shared_ptr<DX11Device> Self{ this, [](DX11Device*) { } }; // Held by all made here, which may outlive it.
 
 		~DX11Device() override;
 		bool Initialize(const DeviceDesc& desc);
@@ -101,8 +99,7 @@ namespace IzEngine::RHI
 		DX11Program* CurrentProgram = nullptr;
 		std::optional<RenderState> CurrentState;
 		ID3D11ShaderResourceView* BoundViews[TextureSlots] = {};
-		// Owned: a texture may go away between being named and the draw that would have read it.
-		Com<ID3D11ShaderResourceView> WantedViews[TextureSlots];
+		Com<ID3D11ShaderResourceView> WantedViews[TextureSlots]; // Owned: a texture may go away before the draw.
 		ID3D11Resource* BoundStorage[StorageSlots] = {};
 		ID3D11SamplerState* BoundSamplers[SamplerSlots] = {};
 		ID3D11RenderTargetView* BoundTargets[8] = {};

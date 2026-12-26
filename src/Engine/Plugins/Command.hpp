@@ -9,8 +9,7 @@ namespace IzEngine
 		std::string Label;
 		std::string Help;
 		std::string Icon;
-		// "Ctrl+Shift+S"; the user may change it.
-		std::string Shortcut;
+		std::string Shortcut; // "Ctrl+Shift+S"; the user may change it.
 		std::function<void(const std::vector<std::string>& arguments)> Run;
 		std::function<bool()> IsEnabled;
 		std::function<bool()> IsChecked;

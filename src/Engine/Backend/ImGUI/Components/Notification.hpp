@@ -16,13 +16,10 @@ namespace IzEngine
 		uint64_t ID = 0;
 		std::string Message;
 		NotificationLevel Level = NotificationLevel::Info;
-		// When it starts to show, which may be later than now.
-		double Time = 0;
+		double Time = 0; // When it starts to show, which may be later than now.
 		float Duration = 4.0f;
-		// Where it stands in the stack, animated so that the others slide into a gap.
-		float Slot = -1.0f;
-		// Run by a click, which also takes it away.
-		std::function<void()> OnClick;
+		float Slot = -1.0f;			   // Where it stands in the stack, animated so that the others slide into a gap.
+		std::function<void()> OnClick; // Run by a click, which also takes it away.
 	};
 
 	class API Notifications
@@ -30,8 +27,7 @@ namespace IzEngine
 	public:
 		static inline std::vector<Notification> List;
 		static inline size_t Max = 8;
-		// The corner of the screen they stack up from.
-		static inline vec2 Corner = Anchors::TopRight;
+		static inline vec2 Corner = Anchors::TopRight; // The corner of the screen they stack up from.
 
 		static void Push(const std::string& message, NotificationLevel level = NotificationLevel::Info,
 			float duration = 4.0f, float delay = 0.0f, std::function<void()> onClick = {});

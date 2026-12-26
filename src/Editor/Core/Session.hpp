@@ -30,8 +30,7 @@ namespace IzEngine::Editor
 		float MoveStep = 0.25f;
 		float RotateStep = 10.0f;
 		float ScaleStep = 0.25f;
-		// Set by a command: the selection follows the mouse with no button held, until a click or Enter.
-		GizmoTool Carry = GizmoTool::Select;
+		GizmoTool Carry = GizmoTool::Select; // From a command: the selection follows the mouse until a click or Enter.
 	};
 
 	struct Hit
@@ -48,6 +47,7 @@ namespace IzEngine::Editor
 		std::chrono::system_clock::time_point Written;
 	};
 
+	// AskUnsaved runs the action when the answer allows it. The question goes away unanswered once it no longer holds.
 	class Session : public IEditor
 	{
 	public:
@@ -64,13 +64,11 @@ namespace IzEngine::Editor
 		size_t Cancelled = 0;
 		nlohmann::json Config = nlohmann::json::object();
 		std::filesystem::path Project;
-		// Runs the action when the answer allows it. The question goes away unanswered once it no longer holds.
 		std::function<void(std::function<void()> action, std::function<bool()> holds)> AskUnsaved;
 		std::function<bool()> IsAsking;
 		std::function<void(const Notice& notice)> OnNotify;
-		// The question is "Open", "Add" or "Save".
 		std::function<void(const std::string& question, std::function<void(const std::filesystem::path&)> action)>
-			AskFile;
+			AskFile; // The question is "Open", "Add" or "Save".
 		std::function<void()> SceneReplaced;
 
 		explicit Session(Scope<Render::Renderer> renderer);
@@ -186,11 +184,9 @@ namespace IzEngine::Editor
 		double AutosaveCost = 0.0;
 		Ref<Job> Reading;
 		std::deque<std::function<void()>> Waiting;
-		// Counts the scenes asked for in place of the open one: only the last of them is still wanted.
-		uint64_t Wanted = 0;
+		uint64_t Wanted = 0; // Counts the scenes asked for in place of the open one: only the last is wanted.
 		std::vector<std::weak_ptr<World::Scene>> Coming;
-		// Every source whose assets are here, those of an import that was undone too.
-		std::vector<World::SceneSource> Brought;
+		std::vector<World::SceneSource> Brought; // Every source whose assets are here, an undone import's too.
 
 		std::string SourceName(std::string wish, bool add) const;
 		void Replace(World::Scene& fresh);

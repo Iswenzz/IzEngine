@@ -25,8 +25,7 @@ struct Bench
 	std::filesystem::path Home;
 	std::filesystem::path Out;
 	std::filesystem::path Answer;
-	// The picture that is waited for.
-	std::string Shot;
+	std::string Shot; // The picture that is waited for.
 	json Report = json::object();
 };
 

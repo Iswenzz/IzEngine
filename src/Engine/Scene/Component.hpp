@@ -13,8 +13,7 @@ namespace IzEngine::World
 	public:
 		Entity* Owner = nullptr;
 		bool Enabled = true;
-		// Raised after its values change, for whoever keeps something built from them.
-		uint32_t Version = 1;
+		uint32_t Version = 1; // Raised after its values change, for whoever keeps something built from them.
 
 		virtual ~Component() = default;
 		virtual std::string Type() const = 0;
@@ -94,8 +93,7 @@ namespace IzEngine::World
 		std::string Material;
 		std::string Bake;
 		bool CastShadow = true;
-		// Drawn behind everything and always around the camera: a sky the game ships as a model.
-		bool Sky = false;
+		bool Sky = false; // Drawn behind everything and always around the camera: a sky the game ships as a model.
 		int Animation = 0;
 		bool Playing = true;
 		float Speed = 1.0f;
@@ -134,8 +132,7 @@ namespace IzEngine::World
 		float InnerAngle = 30.0f;
 		float OuterAngle = 45.0f;
 		bool CastShadow = false;
-		// Fades by a smooth window over the range rather than by distance squared alone.
-		bool Windowed = true;
+		bool Windowed = true; // Fades by a smooth window over the range rather than by distance squared alone.
 
 		static std::vector<Property> Describe();
 	};
@@ -182,8 +179,7 @@ namespace IzEngine::World
 
 		bool Fog = false;
 		vec3 FogColor = vec3(0.46f, 0.68f, 0.72f);
-		// What the fog turns to when looking up.
-		vec3 FogTopColor = vec3(0.20f, 0.42f, 0.85f);
+		vec3 FogTopColor = vec3(0.20f, 0.42f, 0.85f); // What the fog turns to when looking up.
 		float FogStart = 32.0f;
 		float FogEnd = 1500.0f;
 		float FogHeight = 0.0f;

@@ -30,8 +30,7 @@ namespace IzEngine::Assets
 		std::string Id;
 		std::string Name;
 		std::string Source;
-		// Raised by whoever changes the contents, so copies on the card are renewed.
-		uint32_t Version = 1;
+		uint32_t Version = 1; // Raised by whoever changes the contents, so copies on the card are renewed.
 
 		virtual ~Asset() = default;
 		virtual std::string Kind() const = 0;
@@ -47,8 +46,7 @@ namespace IzEngine::Assets
 		uint32_t Height = 0;
 		uint32_t Mips = 1;
 		bool HasAlpha = false;
-		// Every face, each with its mips from the largest down, rows packed tightly.
-		std::vector<uint8_t> Data;
+		std::vector<uint8_t> Data; // Every face, each with its mips from the largest down, rows packed tightly.
 
 		static Ref<Texture> Create();
 		bool Validate(std::string& error) const;
@@ -59,8 +57,7 @@ namespace IzEngine::Assets
 	enum class Shading : int
 	{
 		Standard,
-		// The colour already holds its light: a game's own bake.
-		Baked,
+		Baked, // The colour already holds its light: a game's own bake.
 		Foliage,
 		Unlit,
 		Terrain,
@@ -97,8 +94,7 @@ namespace IzEngine::Assets
 		bool TwoSided = false;
 		bool Decal = false;
 		bool CastShadow = true;
-		// Roughness and reflectance guessed from the colour and its specular map, for games without either.
-		bool Classic = false;
+		bool Classic = false; // Roughness and reflectance are guessed from the colour and its specular map.
 		bool PointSampled = false;
 		int WrapU = 0;
 		int WrapV = 0;
@@ -109,23 +105,20 @@ namespace IzEngine::Assets
 
 		std::string ColorMap;
 		std::string NormalMap;
-		// Red occlusion, green roughness, blue metal; a specular map instead when Classic is set.
-		std::string SurfaceMap;
+		std::string SurfaceMap; // Red occlusion, green roughness, blue metal; a specular map when Classic is set.
 		std::string EmissiveMap;
 		std::string SecondMap;
 		std::string MaskMap;
 		float MaskSoftness = 0.0f;
 		std::string LightMap;
-		// The bake multiplies the colour before both turn linear, as the older games do it.
-		bool LightMapOnUV2 = true;
+		bool LightMapOnUV2 = true; // The bake multiplies the colour before both turn linear, as the older games do it.
 		int LightMapWrapU = static_cast<int>(Wrap::Clamp);
 		int LightMapWrapV = static_cast<int>(Wrap::Clamp);
 		bool VertexColorIsLight = false;
 		std::vector<std::string> Frames;
 		float FrameTime = 0.0f;
-		// How often each layer repeats per metre.
 		std::string LayerMaps[4];
-		vec2 LayerScales[4] = { vec2(1.0f), vec2(1.0f), vec2(1.0f), vec2(1.0f) };
+		vec2 LayerScales[4] = { vec2(1.0f), vec2(1.0f), vec2(1.0f), vec2(1.0f) }; // Repeats per metre of each layer.
 		vec2 LightMapScale = vec2(0.0f);
 
 		static Ref<Material> Create();
@@ -140,8 +133,7 @@ namespace IzEngine::Assets
 		vec3 Normal = vec3(0.0f, 1.0f, 0.0f);
 		vec2 UV = vec2(0.0f);
 		vec2 UV2 = vec2(0.0f);
-		// Colour, or a bake, as RGBA8.
-		uint32_t Color = 0xFFFFFFFF;
+		uint32_t Color = 0xFFFFFFFF; // Colour, or a bake, as RGBA8.
 	};
 
 	struct VertexSkin
@@ -157,11 +149,9 @@ namespace IzEngine::Assets
 		uint32_t FirstVertex = 0;
 		uint32_t VertexCount = 0;
 		std::string Material;
-		// Drawn at this node's pose, or at the mesh's own origin for -1.
-		int Node = -1;
+		int Node = -1; // Drawn at this node's pose, or at the mesh's own origin for -1.
 		bool Skinned = false;
-		// What its vertices' light is times, for a bake brighter than eight bits can say.
-		float Brightness = 1.0f;
+		float Brightness = 1.0f; // What its vertices' light is times, for a bake brighter than eight bits can say.
 		Bounds Box;
 	};
 
@@ -176,10 +166,8 @@ namespace IzEngine::Assets
 	{
 		std::string Name;
 		int Parent = -1;
-		// Relative to the parent.
-		Pose Bind;
-		// From model space into the node's at rest; what skinning needs.
-		mat4 Inverse = mat4(1.0f);
+		Pose Bind;				   // Relative to the parent.
+		mat4 Inverse = mat4(1.0f); // From model space into the node's at rest; what skinning needs.
 	};
 
 	enum class Track : uint8_t
@@ -211,8 +199,7 @@ namespace IzEngine::Assets
 	public:
 		std::vector<Vertex> Vertices;
 		std::vector<uint32_t> Indices;
-		// As long as Vertices, or empty for a mesh nothing bends.
-		std::vector<VertexSkin> Skin;
+		std::vector<VertexSkin> Skin; // As long as Vertices, or empty for a mesh nothing bends.
 		std::vector<SubMesh> Parts;
 		std::vector<Node> Nodes;
 		std::vector<Animation> Animations;
@@ -228,8 +215,7 @@ namespace IzEngine::Assets
 	class API Sound : public Asset
 	{
 	public:
-		// "wav", "mp3" or "ogg".
-		std::string Format;
+		std::string Format; // "wav", "mp3" or "ogg".
 		std::vector<uint8_t> Data;
 
 		static Ref<Sound> Create();

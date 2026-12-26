@@ -28,8 +28,7 @@ namespace IzEngine
 		std::filesystem::path Cache;
 		std::map<std::string, bool> Enabled;
 		IEditor* Editor = nullptr;
-		// Told before a plugin's code goes and after it came, for whoever holds something of it.
-		std::function<void(const std::string& plugin)> Leaving;
+		std::function<void(const std::string& plugin)> Leaving; // Told before a plugin's code goes and after it came.
 		std::function<void(const std::string& plugin)> Arrived;
 	};
 

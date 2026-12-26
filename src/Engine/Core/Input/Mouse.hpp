@@ -10,8 +10,7 @@ namespace IzEngine
 		static inline vec2 Delta;
 		static inline vec2 LastDelta;
 		static inline float ScrollDelta = 0;
-		// How far a held mouse was moved since the last frame.
-		static inline vec2 HeldDelta;
+		static inline vec2 HeldDelta; // How far a held mouse was moved since the last frame.
 
 		static void Register();
 		static void Process(uint64_t msg, uint64_t state);

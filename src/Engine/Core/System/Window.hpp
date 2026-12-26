@@ -12,8 +12,7 @@ namespace IzEngine
 		uint32_t MinHeight = 0;
 		bool Maximized = false;
 		bool Dark = true;
-		// Never on screen, as for tests and pictures.
-		bool Hidden = false;
+		bool Hidden = false; // Never on screen, as for tests and pictures.
 	};
 
 	// Sees every message to the window first, and answers true for those the program gets nothing of.
@@ -31,16 +30,13 @@ namespace IzEngine
 		static inline bool IsCapture = true;
 		static inline bool IsHidden = false;
 		static inline bool IsMinimized = false;
-		// It is somebody else's.
-		static inline bool IsSwapped = false;
+		static inline bool IsSwapped = false; // It is somebody else's.
 		static inline std::optional<bool> AppliedCapture;
 
 		static inline std::atomic<WindowFilter> Filter = nullptr;
-		// Whether the window may close.
-		static inline std::function<bool()> OnClose;
+		static inline std::function<bool()> OnClose; // Whether the window may close.
 		static inline std::function<void(const std::vector<std::filesystem::path>& files)> OnDrop;
-		// The system shuts down, and ends the program whatever it does.
-		static inline std::function<void()> OnEnd;
+		static inline std::function<void()> OnEnd; // The system shuts down, and ends the program whatever it does.
 
 		static bool Initialize(const WindowDesc& desc = {});
 		static void Swap(void* handle);

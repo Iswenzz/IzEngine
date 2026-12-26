@@ -16,8 +16,7 @@ namespace IzEngine
 	struct PluginDependency
 	{
 		std::string Name;
-		// The lowest version that will do, as in "1.2".
-		std::string Version;
+		std::string Version; // The lowest version that will do, as in "1.2".
 	};
 
 	struct PluginInfo
@@ -34,6 +33,7 @@ namespace IzEngine
 		std::vector<PluginDependency> Dependencies;
 	};
 
+	// Add takes an object of a class derived from a kind, which names itself as Kind, or a plain struct.
 	class API PluginContext
 	{
 	public:
@@ -44,7 +44,6 @@ namespace IzEngine
 		IEditor* Editor() const;
 		Ref<Job> Start(JobDesc job);
 
-		// An object of a class derived from a kind, which names itself as Kind.
 		template <typename T>
 		void Add(Scope<T> item)
 		{

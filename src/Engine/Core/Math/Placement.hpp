@@ -42,12 +42,11 @@ namespace IzEngine
 	};
 
 	// Its Pivot is put on the area's Anchor, then moved by Position. Lengths are in units of the Canvas.
+	// An app that moves its own defaults adds to Version before anything is loaded.
 	class API Placement
 	{
 	public:
-		// Saved with every placement: one of another version is ignored. An app that moves its own defaults
-		// adds to it before anything is loaded.
-		static inline int Version = 1;
+		static inline int Version = 1; // Saved with every placement: one of another version is ignored.
 
 		vec2 Position = vec2(0.0f);
 		vec2 Size = vec2(0.0f);
@@ -56,8 +55,7 @@ namespace IzEngine
 		Sizing Width = Sizing::Fixed;
 		Sizing Height = Sizing::Fixed;
 		Edges Margin;
-		// None where it is zero.
-		vec2 MinSize = vec2(0.0f);
+		vec2 MinSize = vec2(0.0f); // None where it is zero.
 		vec2 MaxSize = vec2(0.0f);
 
 		void SetAnchor(const vec2& anchor);

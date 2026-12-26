@@ -12,8 +12,7 @@ namespace IzEngine
 	public:
 		static inline bool Active = false;
 		static inline bool VSync = false;
-		// Makes another device when this one is gone for good. Off for a program whose resources could not follow.
-		static inline bool Restarts = true;
+		static inline bool Restarts = true; // Makes another device when this one is gone, if resources can follow.
 		static inline vec4 Background = vec4(0.0f, 0.0f, 0.0f, 1.0f);
 
 		static bool Initialize(const RHI::DeviceDesc& desc = {}, const UIDesc& ui = {});

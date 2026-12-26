@@ -12,20 +12,19 @@
 
 namespace IzEngine
 {
+	// Translator is given a key and its English text: an app with translated text answers with its own.
+	// A window added with a plugin as its owner goes when the plugin does.
 	class API UI
 	{
 	public:
-		// Of the windows no plugin has added.
-		static constexpr const char* Owner = "Interface";
+		static constexpr const char* Owner = "Interface"; // Of the windows no plugin has added.
 
 		static inline UIDesc Desc;
 		static inline nlohmann::json Serialized;
 		static inline Bind KeyOpen;
 		static inline bool MenuKeyEnabled = true;
 
-		// Filled by the window's thread, read by the one that renders. Recursive, since ImGui's handler can send
-		// the window another message.
-		static inline std::recursive_mutex InputMutex;
+		static inline std::recursive_mutex InputMutex; // Window and render threads. Recursive: ImGui sends messages.
 
 		static inline Frame* Modal = nullptr;
 		static inline bool Active = false;
@@ -34,7 +33,6 @@ namespace IzEngine
 		static inline Canvas Screen;
 		static inline float Size = 1.0f;
 
-		// By key and English text. An app with translated text answers with its own.
 		static inline std::function<std::string(const std::string& key, const std::string& english)> Translator;
 
 		static void Initialize(const UIDesc& desc = {});
@@ -64,7 +62,6 @@ namespace IzEngine
 		static Frame* GetWindow(const std::string& name);
 		static bool* GetWindowState(const std::string& name);
 
-		// With a plugin as its owner, a window goes when the plugin does.
 		template <class T = Frame>
 		static T* Add(const std::string& owner = Owner)
 		{

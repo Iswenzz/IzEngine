@@ -7,8 +7,7 @@ namespace IzEngine
 	struct CollapsedWindow
 	{
 		DockSide Edge = DockSide::None;
-		// The dock node it was in, together with the others that were put away with it.
-		uint32_t Node = 0;
+		uint32_t Node = 0; // The dock node it was in, together with the others that were put away with it.
 	};
 
 	// Arranges the windows that have a side, where the interface was started with docking.
@@ -39,8 +38,7 @@ namespace IzEngine
 		static inline std::string Loaded;
 		static inline std::deque<std::string> Wanted;
 		static inline bool Rebuild = false;
-		// Frames until windows that were just docked can be brought to the front.
-		static inline int Settling = 0;
+		static inline int Settling = 0; // Frames until windows that were just docked can be brought to the front.
 		static inline std::map<std::string, CollapsedWindow> Collapsed;
 		static inline std::string Peeked;
 		static inline bool HadStrips = false;

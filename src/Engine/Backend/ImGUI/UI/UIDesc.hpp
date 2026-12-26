@@ -4,11 +4,8 @@ namespace IzEngine
 {
 	struct UIDesc
 	{
-		// Over a game, where a key opens and closes it. Without, the interface is the program and always open.
-		bool Overlay = true;
-		// Windows dock into each other and leave the main one, where ImGui was built with docking.
-		bool Docking = false;
-		// Windows, theme and HUD are kept in ui.json.
-		bool Persist = true;
+		bool Overlay = true;  // Over a game, opened by a key. Without it the interface is always open.
+		bool Docking = false; // Windows dock into each other and leave the main one, if ImGui was built with docking.
+		bool Persist = true;  // Windows, theme and HUD are kept in ui.json.
 	};
 }

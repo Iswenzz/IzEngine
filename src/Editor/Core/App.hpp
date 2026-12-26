@@ -14,8 +14,7 @@ namespace IzEngine::Editor
 		std::filesystem::path Project;
 		std::filesystem::path File;
 		std::vector<std::filesystem::path> Plugins;
-		// Starts without plugins, for when one of them keeps the Editor from starting.
-		bool Safe = false;
+		bool Safe = false; // Starts without plugins, for when one of them keeps the Editor from starting.
 	};
 
 	// The window with its device and interface, closed after everything that uses them.

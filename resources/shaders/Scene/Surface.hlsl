@@ -127,8 +127,7 @@ TEXTURE2D(LightMap, 6);
 
 struct Material
 {
-	// In the space the games drew in; the light multiplies it there.
-	float3 Color;
+	float3 Color; // In the space the games drew in; the light multiplies it there.
 	float Alpha;
 	float3 Bake;
 	float3 Normal;

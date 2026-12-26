@@ -17,8 +17,7 @@ namespace IzEngine
 	struct FlipResult
 	{
 		float Mean = 0.0f;
-		// Of each pixel, from 0 to 1.
-		std::vector<float> Errors;
+		std::vector<float> Errors; // Of each pixel, from 0 to 1.
 	};
 
 	// How different two pictures look, by NVIDIA's FLIP (github.com/NVlabs/flip, BSD 3-Clause).

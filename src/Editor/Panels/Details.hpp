@@ -15,8 +15,7 @@ namespace IzEngine::Editor
 		Session& Work;
 		std::string Search;
 		bool UniformScale = false;
-		// Whose name is being typed; another may be selected before it is done.
-		World::EntityId Naming = 0;
+		World::EntityId Naming = 0; // Whose name is being typed; another may be selected before it is done.
 
 		void DrawIdentity(World::Entity& active);
 		void DrawTransform(World::Entity& active);

@@ -22,8 +22,7 @@ namespace IzEngine
 		using Kind = Frame;
 
 		std::string Name = UUID();
-		// The name where it is empty.
-		std::string Title;
+		std::string Title; // The name where it is empty.
 		std::string Icon;
 		vec2 RenderPosition;
 		vec2 RenderSize;
@@ -32,8 +31,7 @@ namespace IzEngine
 		bool Bounded = true;
 		bool Designer = false;
 		bool Closable = true;
-		// Over the whole of the program's window, with nothing around it.
-		bool Fullscreen = false;
+		bool Fullscreen = false; // Over the whole of the program's window, with nothing around it.
 
 		ImGuiWindowFlags Flags = ImGuiWindowFlags_NoCollapse;
 

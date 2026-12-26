@@ -40,11 +40,9 @@ namespace IzEngine::GLTF
 	// Nodes that move against each other. The engine animates only the nodes inside one mesh, so they become one.
 	struct Rig
 	{
-		// The highest nodes that move, all below Parent (-1 for the scene itself).
-		std::vector<int> Tops;
+		std::vector<int> Tops; // The highest nodes that move, all below Parent (-1 for the scene itself).
 		int Parent = -1;
-		// Parents first.
-		std::vector<int> Nodes;
+		std::vector<int> Nodes; // Parents first.
 	};
 
 	struct Placement

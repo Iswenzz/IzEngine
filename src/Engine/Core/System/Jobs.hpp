@@ -8,8 +8,7 @@ namespace IzEngine
 	{
 		Waiting,
 		Running,
-		// Its work is over; the main thread still has to take the result.
-		Finishing,
+		Finishing, // Its work is over; the main thread still has to take the result.
 		Done,
 		Failed,
 		Cancelled,
@@ -44,8 +43,7 @@ namespace IzEngine
 		std::string Name;
 		std::vector<std::string> Plugins;
 		std::function<void(JobContext&)> Work;
-		// Runs on the main thread afterwards, whatever the outcome.
-		std::function<void(JobState, const std::string& error)> Done;
+		std::function<void(JobState, const std::string& error)> Done; // Last, on the main thread, whatever the outcome.
 	};
 
 	class API Job

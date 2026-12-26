@@ -21,8 +21,7 @@ namespace IzEngine::Render
 		bool CastShadow = true;
 		bool Mirrored = false;
 		bool Visible = false;
-		// From rest to now for each node, empty while nothing plays.
-		std::vector<mat4> Pose;
+		std::vector<mat4> Pose; // From rest to now for each node, empty while nothing plays.
 		std::vector<mat4> PoseBefore;
 		std::vector<Assets::Vertex> Bent;
 		Ref<RHI::Buffer> BentBuffer;
@@ -37,8 +36,7 @@ namespace IzEngine::Render
 		bool Lit = false;
 		bool Decal = false;
 		bool CastShadow = true;
-		// Of a decal, among those on the same wall.
-		int Sort = 0;
+		int Sort = 0; // Of a decal, among those on the same wall.
 
 		bool operator==(const BatchTraits&) const = default;
 	};

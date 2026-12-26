@@ -10,12 +10,10 @@ namespace IzEngine
 		std::string Value;
 		vec2 Skew = vec2(0.0f);
 		bool Wrap = false;
-		// From 0 at the left to 1 at the right.
-		float Align = 0.0f;
+		float Align = 0.0f; // From 0 at the left to 1 at the right.
 
 		std::string FontName;
-		// Units of the layout for a font size of one.
-		float FontRescale = 13.33f;
+		float FontRescale = 13.33f; // Units of the layout for a font size of one.
 		float FontSize = 1.4f;
 
 		Text();

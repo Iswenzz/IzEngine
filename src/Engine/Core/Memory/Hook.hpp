@@ -7,6 +7,8 @@
 
 namespace IzEngine
 {
+	// Rehooking in place writes stale bytes over whatever chained on top of us, so Update waits until our patch is gone
+	// and the prologue is back, as after a module reload.
 	template <typename T>
 	class Hook
 	{
@@ -55,8 +57,6 @@ namespace IzEngine
 			std::memcpy(Patched.data(), reinterpret_cast<const void*>(Address), Patched.size());
 		}
 
-		// Rehooking in place writes stale bytes over whatever chained on top of us, so it waits until our patch
-		// is gone and the prologue is back, as after a module reload.
 		void Update(uintptr_t address)
 		{
 			if (IsEnabled && address == Address)

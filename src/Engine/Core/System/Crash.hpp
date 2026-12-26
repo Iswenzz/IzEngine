@@ -7,8 +7,7 @@ namespace IzEngine
 	class Crash
 	{
 	public:
-		// Fills in a crash event before it is written: runs on the crashing thread, inside the handler.
-		using Enricher = void (*)(sentry_value_u* event);
+		using Enricher = void (*)(sentry_value_u* event); // Fills in the event on the crashing thread, in the handler.
 
 		static void Initialize();
 		static void Shutdown();

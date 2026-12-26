@@ -53,6 +53,7 @@ namespace IzEngine
 
 	// The parts of the Editor a plugin may use, all on the main thread. What changes between BeginEdit and EndEdit is one
 	// step of undo.
+	// OpenImport is in place of the open scene, asking about unsaved work first, or added to it.
 	class IEditor
 	{
 	public:
@@ -64,7 +65,6 @@ namespace IzEngine
 		virtual void FrameSelection() = 0;
 		virtual void BeginEdit(const std::string& label, const std::vector<World::EntityId>& entities) = 0;
 		virtual void EndEdit() = 0;
-		// In place of the open scene, asking about unsaved work first, or added to it.
 		virtual void OpenImport(const std::string& importer, const ImportRequest& request, bool add = false) = 0;
 		virtual bool IsChanged() const = 0;
 		virtual void Export(const std::string& exporter, const ExportRequest& request) = 0;

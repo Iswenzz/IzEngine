@@ -34,10 +34,8 @@ namespace IzEngine::Editor
 	{
 		World::EntityId Id = 0;
 		mat4 World = mat4(1.0f);
-		// Its place as it was written, which a matrix only gives back nearly.
-		World::Transform Before;
-		// Its rotation as a matrix gives it back, which for something mirrored is another one.
-		glm::quat Turn = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+		World::Transform Before; // Its place as it was written, which a matrix only gives back nearly.
+		glm::quat Turn = glm::quat(1.0f, 0.0f, 0.0f, 0.0f); // As a matrix gives it back: another one when mirrored.
 	};
 
 	class Gizmo

@@ -33,9 +33,8 @@ struct Surface
 	float3 Normal;
 	float3 Plane;
 	float3 F0;
-	// A surface partly of metal is two mixed: one reflects Shell over its colour, the other Metal and nothing else.
-	float3 Shell;
-	float3 Metal;
+	float3 Shell; // Reflected over the colour, by the part that is no metal.
+	float3 Metal; // Reflected alone, by the part that is.
 	float MetalPart;
 	float Roughness;
 	float Occlusion;

@@ -34,8 +34,7 @@ namespace IzEngine
 		CefRefPtr<CefBrowser> Browser;
 		CefRefPtr<BrowserClient> Client;
 		Ref<RHI::Texture> Texture;
-		// Written by CEF's thread.
-		std::mutex PixelsMutex;
+		std::mutex PixelsMutex; // Written by CEF's thread.
 		std::vector<uint32_t> Pixels;
 		uint32_t PageWidth = 0;
 		int DirtyFrom = 0;

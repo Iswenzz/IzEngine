@@ -27,15 +27,12 @@ namespace IzEngine
 	{
 	public:
 		vec4 Color = vec4(1.0f);
-		// A hidden one takes no room either.
-		bool Visible = true;
-		// Reaches into the margins that the player keeps free, as a background should.
-		bool IgnoreSafeArea = false;
+		bool Visible = true;		 // A hidden one takes no room either.
+		bool IgnoreSafeArea = false; // Reaches into the margins that the player keeps free, as a background should.
 
-		// Bounds are in units, the others in pixels.
-		Rect2D Bounds;
-		vec2 RenderPosition = vec2(0.0f);
-		vec2 RenderSize = vec2(0.0f);
+		Rect2D Bounds;					  // In units.
+		vec2 RenderPosition = vec2(0.0f); // In pixels.
+		vec2 RenderSize = vec2(0.0f);	  // In pixels.
 
 		Element2D(const Element2D&) = default;
 		Element2D& operator=(const Element2D&) = default;

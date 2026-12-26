@@ -19,14 +19,10 @@ namespace IzEngine
 		Color4,
 		Rotation,
 		String,
-		// An index into Options.
-		Choice,
-		// Bits, named by Options.
-		Flags,
-		// The id of an asset of the kind Asset names.
-		Asset,
-		// Text keys and values, like a game entity's.
-		Pairs,
+		Choice, // An index into Options.
+		Flags,	// Bits, named by Options.
+		Asset,	// The id of an asset of the kind Asset names.
+		Pairs,	// Text keys and values, like a game entity's.
 	};
 
 	using Pairs = std::map<std::string, std::string>;

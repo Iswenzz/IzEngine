@@ -18,11 +18,9 @@ namespace IzEngine
 	class API Canvas
 	{
 	public:
-		// In pixels.
-		vec2 Size = vec2(0.0f);
+		vec2 Size = vec2(0.0f); // In pixels.
 		float Scale = 1.0f;
-		// From 0 to 1, kept free along each side.
-		float SafeArea = 0.0f;
+		float SafeArea = 0.0f; // From 0 to 1, kept free along each side.
 
 		Canvas() = default;
 		explicit Canvas(const vec2& size);

@@ -9,8 +9,7 @@ namespace IzEngine
 	{
 		std::string Path;
 		nlohmann::json Options = nlohmann::json::object();
-		// Starts every asset id the import makes, so two imports never clash.
-		std::string Prefix;
+		std::string Prefix; // Starts every asset id the import makes, so two imports never clash.
 	};
 
 	// Import fills an empty scene on a background thread, and throws or calls Fail if it cannot.
@@ -21,8 +20,7 @@ namespace IzEngine
 
 		std::string Name;
 		std::string Label;
-		// With the dot and in lower case; empty for one that is not opened by file.
-		std::vector<std::string> Extensions;
+		std::vector<std::string> Extensions; // With the dot, in lower case; empty for one that is not opened by file.
 
 		virtual ~Importer() = default;
 		virtual void Import(const ImportRequest& request, World::Scene& scene, JobContext& job) = 0;

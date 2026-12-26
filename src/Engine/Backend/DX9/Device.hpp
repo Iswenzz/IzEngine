@@ -26,8 +26,7 @@ namespace IzEngine::RHI
 		uint64_t LiveBufferBytes = 0;
 		std::set<DX9Volatile*> Resources;
 		std::set<DX9Volatile*> Volatiles;
-		// Handed to everything made here, which may outlive the device.
-		std::shared_ptr<DX9Device> Self{ this, [](DX9Device*) { } };
+		std::shared_ptr<DX9Device> Self{ this, [](DX9Device*) { } }; // Held by all made here, which may outlive it.
 
 		~DX9Device() override;
 		bool Initialize(const DeviceDesc& desc);

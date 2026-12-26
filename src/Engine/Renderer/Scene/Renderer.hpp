@@ -67,8 +67,7 @@ namespace IzEngine::Render
 		RenderSettings Settings;
 		uint32_t Width = 0;
 		uint32_t Height = 0;
-		// Seconds, for what moves by itself: clouds, water, scrolling textures.
-		float Time = 0.0f;
+		float Time = 0.0f; // Seconds, for what moves by itself: clouds, water, scrolling textures.
 		float Delta = 0.0f;
 		std::span<const World::EntityId> Selected;
 		std::span<const DebugLine> Lines;

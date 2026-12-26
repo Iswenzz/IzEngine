@@ -15,14 +15,16 @@ namespace IzEngine::RHI
 	constexpr uint32_t StreamSlots = 3;
 
 	// Every call comes from the thread that made it, except texture and buffer creation on DX11.
+	// On a device of somebody else, BackBuffer is what its owner was drawing into when the frame began.
+	// IsGone is lost for good: no Restore brings it back, only a new device.
+	// BeforeReset and AfterReset are for the owner of a device this one is attached to, around its own reset.
 	class API Device
 	{
 	public:
 		RHI::Api Api = Api::DX11;
 		RHI::Caps Caps;
 		DeviceStats Stats;
-		// Counts restores: what was drawn into a texture before one is gone.
-		uint32_t Generation = 0;
+		uint32_t Generation = 0; // Counts restores: what was drawn into a texture before one is gone.
 
 		virtual ~Device() = default;
 		static Scope<Device> Create(const DeviceDesc& desc);
@@ -65,16 +67,13 @@ namespace IzEngine::RHI
 		virtual void EndTimer() = 0;
 		virtual const std::vector<TimerResult>& Timers() const = 0;
 
-		// On a device of somebody else, what its owner was drawing into when the frame began.
 		virtual Ref<Texture> BackBuffer() = 0;
 		virtual void Resize(uint32_t width, uint32_t height) = 0;
 		virtual void Present(bool vsync) = 0;
 
 		virtual bool IsLost() const = 0;
-		// Lost for good: no Restore brings it back, only a new device.
 		virtual bool IsGone() const = 0;
 		virtual bool Restore(bool force = false) = 0;
-		// For the owner of a device this one is attached to, around its own reset.
 		virtual void BeforeReset() = 0;
 		virtual bool AfterReset() = 0;
 		virtual std::vector<std::string> Messages() = 0;

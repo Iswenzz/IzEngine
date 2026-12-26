@@ -58,8 +58,7 @@ namespace IzEngine::RHI
 		TextureUse_Depth = 1 << 2,
 		TextureUse_Storage = 1 << 3,
 		TextureUse_AutoMips = 1 << 4,
-		// Written again every few frames, such as a video. A DX9 device forgets it over a reset.
-		TextureUse_Dynamic = 1 << 5,
+		TextureUse_Dynamic = 1 << 5, // Written again every few frames, as a video is. A DX9 reset loses it.
 	};
 
 	struct TextureDesc
@@ -69,8 +68,7 @@ namespace IzEngine::RHI
 		RHI::Format Format = Format::RGBA8;
 		uint32_t Width = 1;
 		uint32_t Height = 1;
-		// Layers of an array, cubes of a cube array, depth of a volume.
-		uint32_t Layers = 1;
+		uint32_t Layers = 1; // Layers of an array, cubes of a cube array, depth of a volume.
 		uint32_t Mips = 1;
 		uint32_t Use = TextureUse_Sampled;
 	};
@@ -97,8 +95,7 @@ namespace IzEngine::RHI
 		uint32_t Size = 0;
 		uint32_t Stride = 0;
 		bool Dynamic = false;
-		// Written by compute shaders; DX11 only.
-		bool Storage = false;
+		bool Storage = false; // Written by compute shaders; DX11 only.
 	};
 
 	struct VertexElement
@@ -153,10 +150,8 @@ namespace IzEngine::RHI
 		Premultiplied,
 		Additive,
 		Multiply,
-		// Only the first target blends, and only colour: decals over a G-buffer.
-		Decal,
-		// Alpha that also adds up in the target, for pictures laid over something else later.
-		Overlay,
+		Decal,	 // Only the first target blends, and only colour: decals over a G-buffer.
+		Overlay, // Alpha that also adds up in the target, for pictures laid over something else later.
 	};
 
 	struct RenderState
@@ -181,8 +176,7 @@ namespace IzEngine::RHI
 		Point,
 		Linear,
 		Anisotropic,
-		// Bilinear magnification only for the texels: nearest up close, filtered far away.
-		PointMagnify,
+		PointMagnify, // Bilinear magnification only for the texels: nearest up close, filtered far away.
 		Shadow,
 	};
 
@@ -226,8 +220,7 @@ namespace IzEngine::RHI
 		bool Compute = false;
 		bool Software = false;
 		bool Validated = false;
-		// Targets of different bit depths side by side.
-		bool MixedTargets = false;
+		bool MixedTargets = false; // Targets of different bit depths side by side.
 		bool BlockHDR = false;
 		bool ReadableDepth = true;
 		uint32_t MaxTargets = 4;
@@ -241,17 +234,12 @@ namespace IzEngine::RHI
 #else
 		RHI::Api Api = Api::DX9;
 #endif
-		// Microsoft's software renderer.
-		bool Software = false;
-		// Needs the SDK layers to be installed.
-		bool Debug = false;
-		// Null to draw into textures alone.
-		void* Window = nullptr;
-		// A device made elsewhere, such as a game's own. Its owner presents and resets it.
-		void* Native = nullptr;
+		bool Software = false;	// Microsoft's software renderer.
+		bool Debug = false;		// Needs the SDK layers to be installed.
+		void* Window = nullptr; // Null to draw into textures alone.
+		void* Native = nullptr; // A device made elsewhere, such as a game's own. Its owner presents and resets it.
 		bool VSync = false;
-		// Refuses a card whose depth buffer cannot be read, which drawing a scene needs.
-		bool ReadableDepth = false;
+		bool ReadableDepth = false; // Refuses a card whose depth buffer cannot be read, which drawing a scene needs.
 		bool Threaded = false;
 		uint32_t Width = 0;
 		uint32_t Height = 0;

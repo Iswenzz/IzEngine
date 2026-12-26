@@ -10,8 +10,7 @@ namespace IzEngine::World
 		EntityId Id = 0;
 		nlohmann::json Data;
 		EntityId Parent = 0;
-		// The sibling it stood in front of, zero for the last.
-		EntityId Next = 0;
+		EntityId Next = 0; // The sibling it stood in front of, zero for the last.
 
 		bool operator==(const EntityState&) const = default;
 	};
@@ -23,8 +22,7 @@ namespace IzEngine::World
 		std::vector<EntityState> After;
 		std::map<std::string, nlohmann::json> MaterialsBefore;
 		std::map<std::string, nlohmann::json> MaterialsAfter;
-		// An import that is undone must not come back with the saved scene.
-		std::vector<SceneSource> SourcesBefore;
+		std::vector<SceneSource> SourcesBefore; // An import that is undone must not come back with the saved scene.
 		std::vector<SceneSource> SourcesAfter;
 		std::vector<EntityId> SelectedBefore;
 		std::vector<EntityId> SelectedAfter;

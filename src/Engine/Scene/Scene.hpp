@@ -91,10 +91,8 @@ namespace IzEngine::World
 		std::string Name = "Untitled";
 		Assets::Library Library;
 		std::vector<SceneSource> Sources;
-		// Materials made in the scene itself, which exist through their edits alone.
-		static constexpr const char* OwnPrefix = "scene/";
-		// By asset id: put back over the import when the scene opens.
-		std::map<std::string, nlohmann::json> MaterialEdits;
+		static constexpr const char* OwnPrefix = "scene/"; // Materials made in the scene, existing only as their edits.
+		std::map<std::string, nlohmann::json> MaterialEdits; // By asset id, put back over the import when it opens.
 
 		Scene();
 		~Scene();
