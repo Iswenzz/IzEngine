@@ -68,7 +68,7 @@
 	},
 	"dependencies": [
 		"glm",
-		{ "name": "imgui", "features": ["club", "markdown"] },
+		{ "name": "imgui", "features": ["club", "freetype", "markdown"] },
 		"implot",
 		"libzippp",
 		"nlohmann-json",

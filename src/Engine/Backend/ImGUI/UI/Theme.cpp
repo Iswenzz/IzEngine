@@ -7,6 +7,8 @@
 namespace IzEngine
 {
 	constexpr float OverlayFontSize = 16.0f;
+	// Small light text on a dark ground is as strong as the system draws it.
+	constexpr float ProgramFontContrast = 1.3f;
 
 	// From the program's resources. The atlas goes on reading the file, so each is kept.
 	static ImFont* AddFont(const std::string& name, float size, ImFontConfig config = {})
@@ -58,9 +60,12 @@ namespace IzEngine
 		{
 			std::error_code code;
 			const std::filesystem::path path = Environment::Fonts() / name;
+			ImFontConfig letters;
+			letters.RasterizerMultiply = ProgramFontContrast;
+
 			ImFont* font = std::filesystem::exists(path, code)
-				? fonts.AddFontFromFileTTF(path.string().c_str(), size)
-				: AddFont("OpenSans-Regular.ttf", size);
+				? fonts.AddFontFromFileTTF(path.string().c_str(), size, &letters)
+				: AddFont("OpenSans-Regular.ttf", size, letters);
 
 			if (!font)
 				font = fonts.AddFontDefault();
