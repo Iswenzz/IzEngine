@@ -180,24 +180,60 @@ TEST_P(FramesTest, GoesOnWithAnotherDevice)
 
 using Microsoft::WRL::ComPtr;
 
+static ComPtr<IDirect3DDevice9> CreateGame(HWND window, D3DPRESENT_PARAMETERS& parameters)
+{
+	ComPtr<IDirect3D9> factory;
+	factory.Attach(Direct3DCreate9(D3D_SDK_VERSION));
+	parameters = {};
+	parameters.BackBufferWidth = parameters.BackBufferHeight = Side;
+	parameters.BackBufferFormat = D3DFMT_X8R8G8B8;
+	parameters.SwapEffect = D3DSWAPEFFECT_COPY;
+	parameters.hDeviceWindow = window;
+	parameters.Windowed = TRUE;
+
+	ComPtr<IDirect3DDevice9> game;
+	if (factory)
+		factory->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING,
+			&parameters, &game);
+	return game;
+}
+
+static void DrawOverGame()
+{
+	Draw2D::DrawQuad(vec3(0), vec2(64), vec4(1.0f, 0.0f, 0.0f, 1.0f));
+	ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(32, 32), ImVec2(96, 96), IM_COL32(0, 255, 0, 255));
+}
+
+static void ExpectDrawnOver(IDirect3DDevice9* game)
+{
+	ComPtr<IDirect3DSurface9> back;
+	ComPtr<IDirect3DSurface9> copy;
+
+	game->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back);
+	game->CreateOffscreenPlainSurface(Side, Side, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &copy, nullptr);
+	ASSERT_EQ(game->GetRenderTargetData(back.Get(), copy.Get()), D3D_OK);
+
+	D3DLOCKED_RECT locked = {};
+	ASSERT_EQ(copy->LockRect(&locked, nullptr, D3DLOCK_READONLY), D3D_OK);
+	const auto at = [&](int x, int y)
+	{
+		return *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(locked.pBits) + y * locked.Pitch + x * 4)
+			& 0xFFFFFF;
+	};
+	EXPECT_EQ(at(120, 4), 0x0000C8u) << "the game's own picture";
+	EXPECT_EQ(at(4, 60), 0xFF0000u) << "the 2D drawing over it";
+	EXPECT_EQ(at(40, 40), 0x00FF00u) << "the interface over that";
+	copy->UnlockRect();
+}
+
 TEST_P(FramesTest, DrawsOverAGame)
 {
 	if (GetParam() != RHI::Api::DX9)
 		GTEST_SKIP() << "only DX9 draws through a device of somebody else's";
 
-	ComPtr<IDirect3D9> factory;
-	factory.Attach(Direct3DCreate9(D3D_SDK_VERSION));
-	D3DPRESENT_PARAMETERS parameters = {};
-	parameters.BackBufferWidth = parameters.BackBufferHeight = Side;
-	parameters.BackBufferFormat = D3DFMT_X8R8G8B8;
-	parameters.SwapEffect = D3DSWAPEFFECT_COPY;
-	parameters.hDeviceWindow = Hidden;
-	parameters.Windowed = TRUE;
-
-	ComPtr<IDirect3DDevice9> game;
-	if (!factory
-		|| FAILED(factory->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, Hidden, D3DCREATE_HARDWARE_VERTEXPROCESSING,
-			&parameters, &game)))
+	D3DPRESENT_PARAMETERS parameters;
+	const ComPtr<IDirect3DDevice9> game = CreateGame(Hidden, parameters);
+	if (!game)
 		GTEST_SKIP() << "no Direct3D 9 card here";
 
 	ASSERT_TRUE(Renderer::Initialize({ .Api = RHI::Api::DX9, .Native = game.Get() }, { .Persist = false }));
@@ -206,34 +242,11 @@ TEST_P(FramesTest, DrawsOverAGame)
 	{
 		game->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 200), 1.0f, 0);
 		game->BeginScene();
-		OnEvent = [](Event&)
-		{
-			Draw2D::DrawQuad(vec3(0), vec2(64), vec4(1.0f, 0.0f, 0.0f, 1.0f));
-			ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(32, 32), ImVec2(96, 96), IM_COL32(0, 255, 0, 255));
-		};
+		OnEvent = [](Event&) { DrawOverGame(); };
 		Renderer::Frame();
 		OnEvent = nullptr;
 		EXPECT_EQ(game->EndScene(), D3D_OK);
-
-		ComPtr<IDirect3DSurface9> back;
-		ComPtr<IDirect3DSurface9> copy;
-
-		game->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back);
-		game->CreateOffscreenPlainSurface(Side, Side, D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &copy, nullptr);
-		ASSERT_EQ(game->GetRenderTargetData(back.Get(), copy.Get()), D3D_OK);
-
-		D3DLOCKED_RECT locked = {};
-		ASSERT_EQ(copy->LockRect(&locked, nullptr, D3DLOCK_READONLY), D3D_OK);
-		const auto at = [&](int x, int y)
-		{
-			return *reinterpret_cast<const uint32_t*>(
-					   static_cast<const uint8_t*>(locked.pBits) + y * locked.Pitch + x * 4)
-				& 0xFFFFFF;
-		};
-		EXPECT_EQ(at(120, 4), 0x0000C8u) << "the game's own picture";
-		EXPECT_EQ(at(4, 60), 0xFF0000u) << "the 2D drawing over it";
-		EXPECT_EQ(at(40, 40), 0x00FF00u) << "the interface over that";
-		copy->UnlockRect();
+		ExpectDrawnOver(game.Get());
 	};
 	frame();
 	Renderer::BeforeReset();
@@ -243,5 +256,64 @@ TEST_P(FramesTest, DrawsOverAGame)
 	Renderer::Shutdown();
 	game->AddRef();
 	EXPECT_EQ(game->Release(), 1u);
+}
+
+using EndScene = HRESULT(STDMETHODCALLTYPE*)(IDirect3DDevice9*);
+static EndScene GameEndScene = nullptr;
+
+static int HookCalls = 0;
+
+static HRESULT STDMETHODCALLTYPE HookedEndScene(IDirect3DDevice9* game)
+{
+	HookCalls++;
+	Renderer::Frame();
+	return GameEndScene(game);
+}
+
+static EndScene SwapEndScene(IDirect3DDevice9* game, EndScene function)
+{
+	EndScene* entry = &(*reinterpret_cast<EndScene**>(game))[42];
+	DWORD access = 0;
+
+	VirtualProtect(entry, sizeof(EndScene), PAGE_EXECUTE_READWRITE, &access);
+	const EndScene before = std::exchange(*entry, function);
+	VirtualProtect(entry, sizeof(EndScene), access, &access);
+	return before;
+}
+
+// A game client draws from a hook on EndScene, which the game also calls outside of a scene.
+TEST_P(FramesTest, DrawsFromAHookOnEndScene)
+{
+	if (GetParam() != RHI::Api::DX9)
+		GTEST_SKIP() << "only DX9 draws through a device of somebody else's";
+
+	D3DPRESENT_PARAMETERS parameters;
+	const ComPtr<IDirect3DDevice9> game = CreateGame(Hidden, parameters);
+	if (!game)
+		GTEST_SKIP() << "no Direct3D 9 card here";
+
+	ASSERT_TRUE(Renderer::Initialize({ .Api = RHI::Api::DX9, .Native = game.Get() }, { .Persist = false }));
+	GameEndScene = SwapEndScene(game.Get(), HookedEndScene);
+
+	int drawn = 0;
+	OnEvent = [&](Event&)
+	{
+		drawn++;
+		DrawOverGame();
+	};
+	for (const bool inScene : { true, false, true })
+	{
+		game->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 200), 1.0f, 0);
+		if (inScene)
+			game->BeginScene();
+
+		drawn = HookCalls = 0;
+		game->EndScene();
+		EXPECT_EQ(drawn, 1);
+		EXPECT_EQ(HookCalls, 1);
+		ExpectDrawnOver(game.Get());
+	}
+	OnEvent = nullptr;
+	SwapEndScene(game.Get(), GameEndScene);
 }
 #endif

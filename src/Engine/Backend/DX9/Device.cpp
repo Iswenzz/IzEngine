@@ -170,8 +170,8 @@ namespace IzEngine::RHI
 			SaveState();
 			WrapBackBuffer(Saved.Targets[0]);
 		}
-		// Fails inside a scene of the owner's, who then ends it too.
-		InScene = SUCCEEDED(Handle->BeginScene());
+		// The scene on a game's device is the game's. Clients draw from its EndScene, which ours would run into again.
+		InScene = !Attached && SUCCEEDED(Handle->BeginScene());
 		Forget();
 		Stats = {};
 		Stats.Textures = LiveTextures;
