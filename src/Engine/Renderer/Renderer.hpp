@@ -24,6 +24,8 @@ namespace IzEngine
 		static void Begin();
 		static void End();
 		static void Frame();
+		static void Build();
+		static void Draw();
 		static bool Picture(std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height);
 
 		static void BeforeReset();
