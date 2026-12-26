@@ -10,7 +10,6 @@ namespace IzEngine
 	static Scope<RHI::Device> Card;
 	static Scope<Painter> Paint;
 	static RHI::DeviceDesc Wanted;
-	// What this frame is drawn into, and the texture that stands in for the screen of a hidden window.
 	static Ref<RHI::Texture> Canvas;
 	static Ref<RHI::Texture> Offscreen;
 
