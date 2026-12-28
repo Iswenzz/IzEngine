@@ -424,6 +424,32 @@ namespace IzEngine::Editor
 			Work.Scene().Changed(*entity.Find(World::MeshComponent::TypeName));
 			Work.EndEdit();
 		}
+		if (tile.Kind == "Sound")
+		{
+			const bool plays = Work.IsListening(tile.Id);
+			if (ImGui::MenuItem(
+					std::format("{}  {}", Theme::Icon(plays ? "stop" : "play"), plays ? "Stop" : "Listen").c_str()))
+				Work.Listen(tile.Id);
+			if (ImGui::MenuItem(std::format("{}  Add to Scene", Theme::Icon("plus")).c_str()))
+			{
+				Work.BeginEdit(std::format("Add {}", tile.Label), {});
+				World::Entity& entity = Work.Create(tile.Label, World::SoundComponent::TypeName);
+				entity.Get<World::SoundComponent>()->Sound = tile.Id;
+				Work.Scene().Changed(*entity.Find(World::SoundComponent::TypeName));
+				Work.EndEdit();
+			}
+		}
+		if (const Ref<Assets::Texture> texture = Work.Scene().Library.FindTexture(tile.Id); texture
+			&& texture->Shape == RHI::TextureKind::Cube && Work.Scene().Environment()
+			&& ImGui::MenuItem(std::format("{}  Use as Sky", Theme::Icon("cloud-sun")).c_str()))
+		{
+			World::EnvironmentComponent& environment = *Work.Scene().Environment();
+			Work.BeginEdit("Sky", { environment.Owner->Id });
+			environment.Sky = static_cast<int>(World::SkyKind::Cube);
+			environment.SkyMap = tile.Id;
+			Work.Scene().Changed(environment);
+			Work.EndEdit();
+		}
 		if (tile.Kind == "Material" && ImGui::MenuItem(std::format("{}  Duplicate", Theme::Icon("copy")).c_str()))
 			Show(Work.NewMaterial(tile.Id));
 		if (ImGui::MenuItem(std::format("{}  Select What Uses It", Theme::Icon("crosshairs")).c_str()))
@@ -464,6 +490,8 @@ namespace IzEngine::Editor
 		{
 			if (tile.IsFolder)
 				Enter(tile.Id);
+			else if (tile.Kind == "Sound")
+				Work.Listen(tile.Id);
 			else
 				Work.ShowPanel("Asset");
 		}

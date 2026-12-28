@@ -27,8 +27,10 @@ namespace IzEngine::Editor
 		void RegisterScene(MCP::Server& server);
 		void RegisterEntities(MCP::Server& server);
 		void RegisterMaterials(MCP::Server& server);
+		void RegisterLooks(MCP::Server& server);
 		void RegisterFiles(MCP::Server& server);
 		void RegisterView(MCP::Server& server);
+		void RegisterPlay(MCP::Server& server);
 
 		void KeepWork(const nlohmann::json& arguments) const;
 		void Follow(MCP::Tool& tool, std::function<nlohmann::json()> answer);
@@ -39,5 +41,6 @@ namespace IzEngine::Editor
 		static void Fill(World::Scene& scene, World::Entity& entity, const nlohmann::json& components);
 		static void Place(World::Entity& entity, const nlohmann::json& arguments);
 		static nlohmann::json Schema(std::span<const Property> properties);
+		static nlohmann::json Schema(std::span<const Parameter> parameters);
 	};
 }

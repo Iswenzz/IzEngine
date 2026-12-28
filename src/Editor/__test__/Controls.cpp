@@ -1,8 +1,9 @@
 #include "Bench.hpp"
 
-#include "Engine/Backend/ImGUI/UI/Shortcuts.hpp"
+#include "Editor/Core/Commands.hpp"
 #include "Editor/MCP/Tools.hpp"
 #include "Editor/Panels/Panels.hpp"
+#include "Engine/Backend/ImGUI/UI/Shortcuts.hpp"
 
 class NothingExporter : public Exporter
 {
@@ -103,11 +104,22 @@ static bool Change(ImGuiTestContext* ctx, const std::string& row, const Property
 		type("/##X", 0.0f, 1.0f, now[0].get<float>());
 		return true;
 	case PropertyType::String:
-		ctx->ItemInputValue(field.c_str(), "another");
+		if (property.Names)
+			choose(property.Names().back());
+		else
+			ctx->ItemInputValue(field.c_str(), "another");
 		return true;
 	case PropertyType::Choice:
 		choose(property.Options[now.get<size_t>() ? 0 : 1]);
 		return true;
+	case PropertyType::Pick:
+	case PropertyType::Picks:
+		if (const std::vector<std::string> names = property.Names(); !names.empty())
+		{
+			choose(names.back());
+			return true;
+		}
+		return false;
 	case PropertyType::Flags:
 		choose(property.Options[0]);
 		ctx->PopupCloseAll();
@@ -717,7 +729,7 @@ static void RegisterLists(ImGuiTestEngine* engine)
 		Work().RunCommand("Editor.ShowAsset", { "test/texture" });
 		ctx->Yield(4);
 		IM_CHECK(ctx->ItemExists(Tile("test/texture")));
-		Work().NewScene();
+		Work().NewEmptyScene();
 		ctx->Yield(4);
 		IM_CHECK(ctx->ItemExists(Tile("engine")));
 	};
@@ -875,7 +887,7 @@ void RegisterControls(ImGuiTestEngine* engine)
 		const auto there = [](const char* name) { return Work().Scene().FindByName(name) != nullptr; };
 		Fresh(ctx);
 		Work().Open(file);
-		Work().NewScene();
+		Work().NewEmptyScene();
 		Work().Create("Precious");
 		IM_CHECK(Settle(ctx, 60.0));
 		IM_CHECK(there("Precious") && !there("Box"));
@@ -981,6 +993,29 @@ void RegisterControls(ImGuiTestEngine* engine)
 		const std::string opened = server.Handle(call.dump());
 		IM_CHECK_STR_EQ(opened.contains("\"isError\":false") ? "" : opened.c_str(), "");
 		IM_CHECK(there("Box"));
+	};
+
+	t = IM_REGISTER_TEST(engine, "play", "starts_and_leaves_no_trace");
+	t->TestFunc = [](ImGuiTestContext* ctx)
+	{
+		Shapes(ctx);
+		const size_t entities = Work().Scene().Count();
+		ctx->KeyPress(ImGuiMod_Alt | ImGuiKey_P);
+		ctx->Yield(10);
+		IM_CHECK(Work().Game() != nullptr);
+		IM_CHECK(Work().Game()->Time() > 0.0f);
+		IM_CHECK(Mouse::IsTaken());
+		IM_CHECK(Commands::Run(Work(), "Play.Pause"));
+		ctx->Yield(2);
+
+		const float paused = Work().Game()->Time();
+		ctx->Yield(5);
+		IM_CHECK_EQ(Work().Game()->Time(), paused);
+		IM_CHECK(!Mouse::IsTaken());
+		IM_CHECK(Commands::Run(Work(), "Play.Stop"));
+		ctx->Yield(2);
+		IM_CHECK(Work().Game() == nullptr);
+		IM_CHECK_EQ(Work().Scene().Count(), entities);
 	};
 
 	t = IM_REGISTER_TEST(engine, "file", "dropped_on_changes");

@@ -297,7 +297,7 @@ static void Register(ImGuiTestEngine* engine)
 		ctx->MouseDown();
 		ctx->MouseMoveToPos(ImVec2(View().Grip(1).x, View().Grip(1).y - 60.0f));
 		IM_CHECK(View().IsBusy());
-		Work().NewScene();
+		Work().NewEmptyScene();
 
 		std::vector<std::pair<EntityId, World::Transform>> made;
 		for (int i = 0; i < 6; i++)
@@ -589,7 +589,7 @@ static void Register(ImGuiTestEngine* engine)
 	t = IM_REGISTER_TEST(engine, "panels", "collapse");
 	t->TestFunc = [](ImGuiTestContext* ctx)
 	{
-		Work().RunCommand("Editor.ResetLayout");
+		Docking::Reset({ "Viewport", "Content Browser", "Details" });
 		ctx->Yield(6);
 		const float height = View().RenderSize.y;
 		const float width = View().RenderSize.x;
@@ -646,6 +646,11 @@ static void Register(ImGuiTestEngine* engine)
 		Work().RunCommand("Editor.ResetLayout");
 		ctx->Yield(6);
 		IM_CHECK_EQ(View().RenderSize.x, width);
+		IM_CHECK_GT(View().RenderSize.y, height + 100.0f);
+		IM_CHECK(Docking::IsCollapsed("Content Browser"));
+		IM_CHECK(!Docking::IsCollapsed("Outliner"));
+		Docking::Reset({ "Viewport", "Content Browser", "Details" });
+		ctx->Yield(6);
 		IM_CHECK_EQ(View().RenderSize.y, height);
 	};
 
@@ -1034,7 +1039,7 @@ int main(int argc, char** argv)
 			}
 		};
 		add("scene", "scenes", &Walk);
-		add("steps", "panels", &Play);
+		add("steps", "panels", &::Play);
 		ImGuiTestEngine_Start(engine, ImGui::GetCurrentContext());
 
 		ImVector<ImGuiTest*> tests;

@@ -1,4 +1,7 @@
 #pragma once
+#include "GameCode.hpp"
+
+#include "Engine/Play/Game.hpp"
 #include "Engine/Plugins/Editor.hpp"
 #include "Engine/Plugins/Manager.hpp"
 #include "Engine/Renderer/3D/SceneRenderer.hpp"
@@ -51,13 +54,16 @@ namespace IzEngine::Editor
 	class Session : public IEditor
 	{
 	public:
+		static constexpr Render::RenderSettings PlainLook = { .Grid = true };
+
 		Camera View;
-		Render::RenderSettings Look;
+		Render::RenderSettings Look = PlainLook;
 		GizmoOptions Handles;
 		float Speed = 1.0f;
 		bool GameView = false;
 		bool ShowStatistics = false;
 		bool ShowHandles = true;
+		bool Paused = false; // The game that runs, if one does.
 		std::filesystem::path File;
 		std::vector<Notice> Notices;
 		size_t Noticed = 0;
@@ -70,6 +76,9 @@ namespace IzEngine::Editor
 		std::function<void(const std::string& question, std::function<void(const std::filesystem::path&)> action)>
 			AskFile; // The question is "Open", "Add" or "Save".
 		std::function<void()> SceneReplaced;
+		GameCode Code;
+		bool IsHeard = false;	 // Whether sounds come out of the speakers.
+		bool KeepsConfig = true; // Not for a script, which brings settings of its own.
 
 		explicit Session(Scope<Render::SceneRenderer> renderer);
 		~Session() override;
@@ -104,11 +113,13 @@ namespace IzEngine::Editor
 		void LookFrom(const vec3& side);
 
 		void NewScene();
+		void NewEmptyScene();
 		void Open(const std::filesystem::path& path, bool add = false);
 		void Import(const std::string& importer, ImportRequest request, bool add);
 		void Reload();
 		bool CanReload() const;
 		bool Save(const std::filesystem::path& path);
+		bool SavePrefab(const std::filesystem::path& path, const std::vector<World::EntityId>& entities);
 		bool IsBusy() const;
 		void Shelve(const std::string& plugin);
 		void Unshelve();
@@ -142,6 +153,14 @@ namespace IzEngine::Editor
 		std::vector<World::EntityId> WithChildren(const std::vector<World::EntityId>& entities) const;
 		Assets::Bounds Extent(World::EntityId id) const;
 
+		void StartGame(const std::optional<Camera>& from = {});
+		void BuildAndStart(const std::optional<Camera>& from = {});
+		void StopGame();
+		void Listen(const std::string& sound);
+		bool IsListening(const std::string& sound) const;
+		Play::Game* Game() const;
+		World::Scene& Shown();
+
 		std::filesystem::path AutosaveFile() const;
 		void Autosave();
 		void Leave();
@@ -167,12 +186,23 @@ namespace IzEngine::Editor
 			}
 		}
 		static std::filesystem::path HomeFolder();
+		void WatchShaders(bool now = false);
+		std::filesystem::path ShaderFolder() const;
 
 	private:
 		static constexpr const char* ShapePrefix = "engine/";
 
+		void OpenMixer();
+
 		Scope<Render::SceneRenderer> Painter;
 		World::Scene Current;
+		Ref<Play::ShapeStore> Shapes = CreateRef<Play::ShapeStore>();
+		Ref<Play::PrefabStore> Prefabs = CreateRef<Play::PrefabStore>();
+		Ref<Audio::Mixer> Mixer;
+		Scope<Audio::Voice> Preview;
+		std::string Previewed;
+		Scope<World::Scene> Copied;
+		Scope<Play::Game> Running;
 		World::History Steps;
 		std::vector<World::EntityId> Chosen;
 		std::string Clipboard;
@@ -186,10 +216,13 @@ namespace IzEngine::Editor
 		std::deque<std::function<void()>> Waiting;
 		uint64_t Wanted = 0; // Counts the scenes asked for in place of the open one: only the last is wanted.
 		std::vector<std::weak_ptr<World::Scene>> Coming;
+		std::filesystem::path ShadersFrom;
+		std::chrono::steady_clock::time_point LastShaders;
 		std::vector<World::SceneSource> Brought; // Every source whose assets are here, an undone import's too.
 
 		std::string SourceName(std::string wish, bool add) const;
 		void Replace(World::Scene& fresh);
+		void StartFrom(World::Scene& fresh);
 		void Join(World::Scene& scene, const std::string& label);
 		void CallOff();
 		void Expect(const Ref<World::Scene>& scene);

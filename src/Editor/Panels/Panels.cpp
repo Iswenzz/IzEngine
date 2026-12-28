@@ -367,6 +367,13 @@ namespace IzEngine::Editor
 		if (ImGui::SliderFloat("##scale", &scale, 0.75f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
 			look["Scale"] = scale;
 
+		nlohmann::json& sound = Work.Settings("Sound");
+		float volume = Session::Setting(sound, "Volume", 1.0f) * 100.0f;
+
+		NameCell("Volume", "Of a scene that is played, and of a sound you listen to");
+		if (ImGui::SliderFloat("##volume", &volume, 0.0f, 100.0f, "%.0f %%", ImGuiSliderFlags_AlwaysClamp))
+			sound["Volume"] = volume / 100.0f;
+
 		nlohmann::json& saving = Work.Settings("Saving");
 		float minutes = Session::Setting(saving, "AutosaveMinutes", 5.0f);
 

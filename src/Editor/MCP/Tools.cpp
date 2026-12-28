@@ -2,8 +2,12 @@
 
 #include "Editor/Core/Session.hpp"
 #include "Engine/Assets/Images.hpp"
+#include "Engine/Assets/ShaderPart.hpp"
 #include "Engine/Core/System/Jobs.hpp"
 #include "Engine/Core/Utils/StringUtils.hpp"
+#include "Engine/Plugins/Registry.hpp"
+#include "Engine/Renderer/3D/Look.hpp"
+#include "Engine/Renderer/3D/Pass.hpp"
 
 namespace IzEngine::Editor
 {
@@ -30,6 +34,13 @@ namespace IzEngine::Editor
 	{
 		return { { "type", "array" }, { "items", { { "type", "number" } } }, { "minItems", 3 }, { "maxItems", 3 },
 			{ "description", help } };
+	}
+
+	static json Pair(const std::string& help)
+	{
+		json pair = Vector(help);
+		pair["minItems"] = pair["maxItems"] = 2;
+		return pair;
 	}
 
 	static json Values(const std::string& help)
@@ -126,7 +137,8 @@ namespace IzEngine::Editor
 		return "The IzEngine Editor with one open scene. Metres, Y up, right handed; angles are degrees about x, y and "
 			   "z; colours are 0 to 1. A scene is a tree of entities, and components give them what they do. Ask "
 			   "list_components for the properties each has before setting any. Look at what you made with "
-			   "render_view. "
+			   "render_view, and walk through it with play and act. What a game does is C++ in the Code folder beside "
+			   "the scene; build_code compiles it. "
 			   "Every change can be undone. Files are written only below the folders scene_info names; a relative path "
 			   "starts in the first. Tools with a plugin's name in front come from that plugin.";
 	}
@@ -136,8 +148,10 @@ namespace IzEngine::Editor
 		RegisterScene(server);
 		RegisterEntities(server);
 		RegisterMaterials(server);
+		RegisterLooks(server);
 		RegisterFiles(server);
 		RegisterView(server);
+		RegisterPlay(server);
 	}
 
 	void Tools::KeepWork(const json& arguments) const
@@ -204,7 +218,7 @@ namespace IzEngine::Editor
 
 		json info = { { "name", scene.Name }, { "file", Work.File.string() }, { "unsaved", Work.IsChanged() },
 			{ "entities", scene.Count() }, { "components", components }, { "sources", sources },
-			{ "canWriteBelow", folders }, { "selected", Work.Selection() },
+			{ "canWriteBelow", folders }, { "selected", Work.Selection() }, { "playing", Work.Game() != nullptr },
 			{ "camera", { { "position", From(Work.View.Position) }, { "forward", From(Work.View.Forward()) } } } };
 		for (const char* kind : { "Mesh", "Material", "Texture", "Sound" })
 			info["assets"][kind] = scene.Library.Ids(kind).size();
@@ -257,7 +271,8 @@ namespace IzEngine::Editor
 	{
 		static constexpr const char* Names[] = { "true or false", "whole number", "number", "[x, y]", "[x, y, z]",
 			"[x, y, z, w]", "colour [r, g, b]", "colour [r, g, b, a]", "quaternion", "text", "choice", "flags",
-			"asset id", "object of texts" };
+			"asset id", "object of texts", "name, or { Name, Values }; list_looks has the values of each",
+			"list of { Name, Values }" };
 		json list = json::object();
 
 		for (const Property& property : properties)
@@ -267,6 +282,8 @@ namespace IzEngine::Editor
 				item["help"] = property.Help;
 			if (!property.Options.empty())
 				item["options"] = property.Options;
+			if (property.Names)
+				item["options"] = property.Names();
 			if (!property.Asset.empty())
 				item["asset"] = property.Asset;
 			if (property.Min < property.Max)
@@ -275,6 +292,18 @@ namespace IzEngine::Editor
 				item["readOnly"] = true;
 			list[property.Name] = item;
 		}
+		return list;
+	}
+
+	json Tools::Schema(std::span<const Parameter> parameters)
+	{
+		std::vector<Property> values;
+		for (const Parameter& parameter : parameters)
+			values.push_back(parameter.About);
+
+		json list = Schema(std::span<const Property>(values));
+		for (const Parameter& parameter : parameters)
+			list[parameter.About.Name]["default"] = parameter.Default;
 		return list;
 	}
 
@@ -309,6 +338,8 @@ namespace IzEngine::Editor
 				const Property* property = Properties::Find(type->Properties, key);
 				if (!property)
 					throw std::runtime_error(std::format("{} has no property {}", name, key));
+				if (const std::string refusal = Properties::Refusal(*property, value); !refusal.empty())
+					throw std::runtime_error(std::format("{}: {}", property->Name, refusal));
 				if (property->Type == PropertyType::Asset && value.is_string()
 					&& !value.get_ref<const std::string&>().empty()
 					&& !scene.Library.Contains(value.get_ref<const std::string&>()))
@@ -329,11 +360,12 @@ namespace IzEngine::Editor
 
 		server.Add({ .Name = "new_scene",
 			.Help = "Starts an empty scene with an Environment. The open one is dropped, so save it first.",
-			.Arguments = Arguments({ { "discard", Flag("Drop changes that are not saved") } }),
+			.Arguments = Arguments({ { "discard", Flag("Drop changes that are not saved") },
+				{ "level", Flag("With a small level to walk through, its floor at 0") } }),
 			.Run = [this](const json& arguments)
 			{
 				KeepWork(arguments);
-				Work.NewScene();
+				arguments.value("level", false) ? Work.NewScene() : Work.NewEmptyScene();
 				return MCP::ToolAnswer{ Summary(), {} };
 			} });
 
@@ -380,7 +412,7 @@ namespace IzEngine::Editor
 
 		server.Add({ .Name = "list_assets",
 			.Help = "Ids of what the scene can show. Shapes made by the Editor are engine/Cube, engine/Sphere, "
-					"engine/Plane.",
+					"engine/Cylinder, engine/Ramp and engine/Plane.",
 			.Arguments =
 				Arguments({ { "kind",
 								{ { "type", "string" },
@@ -459,7 +491,7 @@ namespace IzEngine::Editor
 			.Help = "Makes an entity. With shape it shows a cube, sphere or plane one metre across.",
 			.Arguments = Arguments({ { "name", name }, { "parent", parent }, { "position", position },
 				{ "angles", angles }, { "scale", scale }, { "components", components },
-				{ "shape", { { "type", "string" }, { "enum", { "Cube", "Sphere", "Plane" } } } } }),
+				{ "shape", { { "type", "string" }, { "enum", { "Cube", "Sphere", "Cylinder", "Ramp", "Plane" } } } } }),
 			.Run = [this](const json& arguments)
 			{
 				const std::string shape = arguments.value("shape", "");
@@ -584,6 +616,8 @@ namespace IzEngine::Editor
 					throw std::runtime_error(std::format("a material has no property {}", name));
 				if (!value.is_null() && !Properties::Write(*property, scratch.get(), value))
 					throw std::runtime_error(std::format("{} does not take {}", name, value.dump()));
+				if (const std::string refusal = Properties::Refusal(*property, value); !refusal.empty())
+					throw std::runtime_error(std::format("{}: {}", property->Name, refusal));
 				if (property->Type == PropertyType::Asset && value.is_string()
 					&& !value.get_ref<const std::string&>().empty()
 					&& !Work.Scene().Library.Contains(value.get_ref<const std::string&>()))
@@ -643,6 +677,54 @@ namespace IzEngine::Editor
 			} });
 	}
 
+	void Tools::RegisterLooks(MCP::Server& server)
+	{
+		server.Add({ .Name = "list_looks",
+			.Help = "How a frame can be made to look: the pipelines with their passes, and the shaders a scene's "
+					"Environment or a material can pick, with the values of each. Reads the shader files that changed "
+					"since, and says what is wrong with those that do not work.",
+			.Arguments = Arguments({ { "check", Flag("Also compiles every shader, not only those in use") } }),
+			.ReadOnly = true,
+			.Run = [this](const json& arguments)
+			{
+				Work.WatchShaders(true);
+				json out = { { "folder", Work.ShaderFolder().string() }, { "pipelines", json::object() },
+					{ "shaders", json::object() } };
+
+				for (const std::string& name : Render::Pipelines::Names())
+				{
+					const Render::Pipeline* pipeline = Render::Pipelines::Find(name);
+					Render::PassList list;
+					pipeline->Build(list);
+					json passes = json::array();
+					for (const Scope<Render::Pass>& pass : list.Passes)
+						passes.push_back(
+							{ { "name", pass->Name }, { "reads", pass->Reads }, { "writes", pass->Writes } });
+					out["pipelines"][name] = { { "help", pipeline->Help }, { "passes", passes } };
+				}
+				std::map<std::string, std::string> faults = Assets::ShaderParts::Faults();
+				for (const Registered<Assets::ShaderPart>& entry : Assets::ShaderParts::All())
+				{
+					const Assets::ShaderPart& part = *entry.Item;
+					json item = { { "kind", Assets::ShaderParts::SlotName(part.Slot) }, { "help", part.Help },
+						{ "functions", part.Functions } };
+
+					item["values"] = Schema(std::span<const Parameter>(part.Parameters));
+					if (!entry.Plugin.empty())
+						item["from"] = entry.Plugin;
+					if (arguments.value("check", false))
+					{
+						if (const std::string fault = Render::Look::Fault(part, Work.Renderer().Device().Api);
+							!fault.empty())
+							faults[part.Name + ".hlsli"] = fault;
+					}
+					out["shaders"][part.Name] = item;
+				}
+				out["faults"] = faults;
+				return MCP::ToolAnswer{ out, {} };
+			} });
+	}
+
 	void Tools::RegisterFiles(MCP::Server& server)
 	{
 		const json path = Text("The file, absolute or from the first folder scene_info names");
@@ -662,7 +744,8 @@ namespace IzEngine::Editor
 
 				for (const Registered<Exporter>& entry : Registry::All<Exporter>())
 					out["exporters"].push_back({ { "name", entry.Item->Name }, { "label", entry.Item->Label },
-						{ "extension", entry.Item->Extension }, { "plugin", entry.Plugin } });
+						{ "extension", entry.Item->Extension }, { "plugin", entry.Plugin },
+						{ "options", Schema(std::span<const Parameter>(entry.Item->Options())) } });
 				return MCP::ToolAnswer{ out, {} };
 			} });
 
@@ -727,6 +810,23 @@ namespace IzEngine::Editor
 				return MCP::ToolAnswer{ { { "saved", file.string() } }, {} };
 			} });
 
+		server.Add({ .Name = "save_prefab",
+			.Help = "Saves entities, with all below them, as an .iz file of their own. Beside the scene, game code can "
+					"spawn it by its name.",
+			.Arguments = Arguments({ { "ids", Ids() }, { "path", path } }, { "ids", "path" }),
+			.Run = [this](const json& arguments)
+			{
+				std::vector<EntityId> ids;
+				for (const json& id : arguments["ids"])
+					ids.push_back(Find(id).Id);
+
+				const std::filesystem::path file = Files.Writable(arguments["path"].get<std::string>(), ".iz");
+				const size_t noticed = Work.Noticed;
+				if (!Work.SavePrefab(file, ids))
+					throw std::runtime_error(Work.ErrorSince(noticed));
+				return MCP::ToolAnswer{ { { "saved", file.string() } }, {} };
+			} });
+
 		MCP::Tool exported{ .Name = "export",
 			.Help = "Writes the open scene with one exporter: to a file of its extension, or below a folder.",
 			.Arguments =
@@ -748,6 +848,82 @@ namespace IzEngine::Editor
 			} };
 		Follow(exported, [] { return json{ { "exported", true } }; });
 		server.Add(std::move(exported));
+	}
+
+	void Tools::RegisterPlay(MCP::Server& server)
+	{
+		const auto free = [this]
+		{
+			if (Watched && Work.Game() && !Work.Paused)
+				throw std::runtime_error("the user is playing");
+		};
+		server.Add({ .Name = "play",
+			.Help = "Plays a copy of the scene, with physics and a player that walks. It stands still until act. "
+					"Nothing in it changes the scene.",
+			.Arguments = Arguments({ { "position", Vector("Where to begin, instead of at the scene's own start") },
+				{ "target", Vector("What to look at there") } }),
+			.Run = [this, free](const json& arguments)
+			{
+				free();
+				CheckSettled(Work);
+				return MCP::ToolAnswer{
+					Steps.Play(arguments.empty() ? json::object() : json{ { "camera", arguments } }), {}
+				};
+			} });
+		server.Add({ .Name = "act",
+			.Help = "Lets time go on in the game while the player does this, then says where the player is, what is in "
+					"front, which sounds are heard, and whether there is ground below. The turn comes first.",
+			.Arguments = Arguments({ { "move", Pair("To the right and ahead, -1 to 1") },
+				{ "look", Pair("Degrees to turn right and up") }, { "jump", Flag("Jumps") },
+				{ "crouch", Flag("Stays low") }, { "sprint", Flag("Runs") },
+				{ "actions",
+					{ { "type", "array" }, { "items", { { "type", "string" }, { "enum", Play::Actions::Names() } } },
+						{ "description", "Held all the while" } } },
+				{ "seconds",
+					{ { "type", "number" }, { "description", "0.5 if left out" }, { "minimum", 0 },
+						{ "maximum", 60 } } } }),
+			.Run = [this, free](const json& arguments)
+			{
+				free();
+				return MCP::ToolAnswer{ Steps.Act(arguments), {} };
+			} });
+		server.Add({ .Name = "build_code",
+			.Help = "Compiles the C++ code of the game, which is the Code folder beside the open scene, and loads it. "
+					"Makes the folder with an example if there is none. Says where it is, every error, and the "
+					"components that the code adds. Write its files as you write any other. The code runs with all "
+					"rights of the user.",
+			.Run =
+				[this, free](const json&)
+			{
+				free();
+				CheckSettled(Work);
+				if (Work.File.empty())
+					throw std::runtime_error("the scene has no file yet; save it first");
+
+				// Code can do all that the user can, so it has to lie where this program may write.
+				[[maybe_unused]] const std::filesystem::path allowed =
+					Files.Writable((Work.Code.Folder().parent_path() / "Code.iz").string(), ".iz");
+				if (Watched && Work.Code.Exists() && !Work.Code.IsTrusted())
+					throw std::runtime_error(
+						"this code came with the scene; the user has to build it once, with "
+						"Play > Build Code");
+				Steps.BuildCode();
+				return MCP::ToolAnswer{};
+			},
+			.Finish = [this]() -> std::optional<MCP::ToolAnswer>
+			{
+				if (Work.Code.IsBuilding())
+					return {};
+				return MCP::ToolAnswer{ Steps.Coded(), {} };
+			} });
+		server.Add({ .Name = "stop_playing",
+			.Help = "Ends the game. The scene is as it was before.",
+			.Run = [this, free](const json&)
+			{
+				free();
+				Work.StopGame();
+				return MCP::ToolAnswer{ Summary(), {} };
+			} });
 	}
 
 	void Tools::RegisterView(MCP::Server& server)
@@ -784,7 +960,8 @@ namespace IzEngine::Editor
 		if (const Property* mode = Properties::Find(Render::RenderSettings::Describe(), "Mode"))
 			modes = mode->Options;
 		server.Add({ .Name = "render_view",
-			.Help = "A picture of the scene from the Editor's camera, or from the place given.",
+			.Help = "A picture of the scene from the Editor's camera, or from the place given. While it is played, of "
+					"what the player sees.",
 			.Arguments = Arguments({ { "position", position }, { "target", target },
 				{ "fov", { { "type", "number" }, { "minimum", 5 }, { "maximum", 150 } } },
 				{ "width", Number("960 if left out", 64, 1920) }, { "height", Number("540 if left out", 64, 1080) },

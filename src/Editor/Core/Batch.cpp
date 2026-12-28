@@ -5,6 +5,9 @@
 #include "Engine/Assets/Images.hpp"
 #include "Engine/Core/Base/Log.hpp"
 #include "Engine/Core/System/Jobs.hpp"
+#include "Engine/Play/Characters.hpp"
+#include "Engine/Play/Sounds.hpp"
+#include "Engine/Renderer/2D/Draw2D.hpp"
 #include "Engine/Renderer/Renderer.hpp"
 
 #include <glm/gtc/packing.hpp>
@@ -40,7 +43,7 @@ namespace IzEngine::Editor
 
 	Camera Batch::CameraFrom(const json& step) const
 	{
-		Camera camera = Work.View;
+		Camera camera = Work.Game() ? Work.Game()->View : Work.View;
 		const auto it = step.find("camera");
 
 		if (it == step.end())
@@ -85,11 +88,13 @@ namespace IzEngine::Editor
 
 		if (step.value("selected", false))
 			setup.Selected = Work.Selection();
+		if (Play::Game* game = Work.Game())
+			setup.Finish = [game](RHI::Texture& picture) { game->Draw(picture); };
 
 		RHI::Format format = RHI::Format::Unknown;
 		const Clock::time_point start = Clock::now();
 
-		if (!Work.Renderer().Shoot(Work.Scene(), setup, pixels, format))
+		if (!Work.Renderer().Shoot(Work.Shown(), setup, pixels, format))
 			throw std::runtime_error("nothing was drawn");
 
 		result["ms"] = Since(start);
@@ -195,7 +200,7 @@ namespace IzEngine::Editor
 			setup.Time = time;
 			setup.Delta = 1.0f / 60.0f;
 			device.BeginFrame();
-			Work.Renderer().Render(Work.Scene(), view, setup);
+			Work.Renderer().Render(Work.Shown(), view, setup);
 			device.EndFrame();
 		};
 		for (int i = 0; i < 60 || !Work.Renderer().IsReady(); i++)
@@ -241,6 +246,107 @@ namespace IzEngine::Editor
 		result["calls"] = Work.Renderer().Stats.DrawCalls;
 		result["triangles"] = Work.Renderer().Stats.Triangles;
 		return result;
+	}
+
+	json Batch::Standing() const
+	{
+		const Play::Game& game = *Work.Game();
+		const auto numbers = [](const vec3& value) { return json{ value.x, value.y, value.z }; };
+		json out = { { "time", game.Time() }, { "eyes", numbers(game.View.Position) },
+			{ "forward", numbers(game.View.Forward()) } };
+
+		Play::Characters* characters = game.Find<Play::Characters>();
+		if (const Play::Character* player = characters ? characters->Player(game) : nullptr)
+		{
+			out["player"] = player->Entity;
+			out["position"] = numbers(player->Position);
+			out["velocity"] = numbers(player->Velocity);
+			out["onGround"] = player->OnGround;
+			out["crouched"] = player->IsCrouched;
+		}
+		if (const Play::Sounds* sounds = game.Find<Play::Sounds>())
+			out["hears"] = sounds->Heard();
+		if (const std::optional<Physics::RayHit> hit = game.Space
+				? game.Space->Trace(game.View.Position, game.View.Position + game.View.Forward() * game.View.Far,
+					  game.Player() ? game.Player()->Id : 0)
+				: std::nullopt)
+		{
+			const Entity* seen = game.Scene().Find(hit->Owner);
+			out["looksAt"] = { { "entity", hit->Owner }, { "name", seen ? seen->Name : "" },
+				{ "distance", hit->Distance } };
+		}
+		return out;
+	}
+
+	// Time goes on only with Act, always as fast as it can.
+	json Batch::Play(const json& step)
+	{
+		if (Work.Code.Exists() && Work.Code.IsTrusted() && Work.Code.IsStale())
+			throw std::runtime_error("the code has changed since it was built; build it first");
+
+		Work.StartGame(step.contains("camera") ? std::optional(CameraFrom(step)) : std::nullopt);
+		Work.Paused = true;
+		return Standing();
+	}
+
+	json Batch::Act(const json& step)
+	{
+		Play::Game* game = Work.Game();
+		if (!game)
+			throw std::runtime_error("nothing is played");
+
+		const auto pair = [&](const char* name)
+		{
+			const auto it = step.find(name);
+			return it != step.end() ? vec2(it->at(0).get<float>(), it->at(1).get<float>()) : vec2(0.0f);
+		};
+		Play::Controls wanted;
+		wanted.Move = pair("move");
+		wanted.Look = pair("look");
+		wanted.Jump = step.value("jump", false);
+		wanted.Crouch = step.value("crouch", false);
+		wanted.Sprint = step.value("sprint", false);
+		for (const std::string& action : step.value("actions", std::vector<std::string>()))
+		{
+			if (!Play::Actions::Find(action))
+				throw std::runtime_error(std::format("there is no action {}", action));
+			wanted.Actions.insert(action);
+		}
+		if (const float length = glm::length(wanted.Move); length > 1.0f)
+			wanted.Move /= length;
+
+		constexpr float frame = 1.0f / 60.0f;
+		const float seconds = std::clamp(step.value("seconds", 0.5f), 0.0f, 60.0f);
+		game->Wanted = wanted;
+		for (int i = 0; i < std::max(static_cast<int>(std::lround(seconds / frame)), 1); i++)
+			game->Update(frame);
+
+		game->Wanted = {};
+		return Standing();
+	}
+
+	void Batch::BuildCode()
+	{
+		const size_t noticed = Work.Noticed;
+		if (!Work.Code.Exists())
+			Work.Code.Create();
+		Work.Code.Build();
+		if (!Work.Code.IsBuilding())
+			throw std::runtime_error(Work.ErrorSince(noticed));
+	}
+
+	// How the last build of the game's code went, and what it added.
+	json Batch::Coded() const
+	{
+		const CodeReport& report = Work.Code.Last();
+		json types = json::array();
+		for (const World::ComponentType* type : World::ComponentTypes::All())
+		{
+			if (type->Plugin == "Game")
+				types.push_back(type->Name);
+		}
+		return { { "folder", Work.Code.Folder().string() }, { "good", report.Good }, { "errors", report.Errors },
+			{ "warnings", report.Warnings }, { "seconds", report.Seconds }, { "components", types } };
 	}
 
 	json Batch::Describe() const
@@ -305,7 +411,7 @@ namespace IzEngine::Editor
 
 		if (what == "new")
 		{
-			Work.NewScene();
+			step.value("level", false) ? Work.NewScene() : Work.NewEmptyScene();
 			return Describe();
 		}
 		if (what == "open")
@@ -342,6 +448,25 @@ namespace IzEngine::Editor
 		{
 			Work.RunCommand(step.at("name").get<std::string>(), step.value("arguments", std::vector<std::string>()));
 			settle();
+			return Describe();
+		}
+		if (what == "code")
+		{
+			BuildCode();
+			while (Work.Code.IsBuilding())
+			{
+				Work.Update();
+				std::this_thread::sleep_for(std::chrono::milliseconds(2));
+			}
+			return Coded();
+		}
+		if (what == "play")
+			return Play(step);
+		if (what == "act")
+			return Act(step);
+		if (what == "stop")
+		{
+			Work.StopGame();
 			return Describe();
 		}
 		if (what == "describe")
@@ -431,7 +556,10 @@ namespace IzEngine::Editor
 			place.Scale = VectorFrom(step.value("scale", json{ 1, 1, 1 }));
 			entity.SetLocal(place);
 
-			World::Component* component = entity.Find(step.value("component", World::MeshComponent::TypeName));
+			const std::string wanted = step.value("component", World::MeshComponent::TypeName);
+			World::Component* component = entity.Find(wanted);
+			if (!component && step.contains("component"))
+				component = entity.Add(World::ComponentTypes::Create(wanted));
 			for (const auto& [name, value] : step.value("set", json::object()).items())
 			{
 				const World::ComponentType* type = component ? World::ComponentTypes::Find(component->Type()) : nullptr;
@@ -595,9 +723,12 @@ namespace IzEngine::Editor
 				std::cerr << "no graphics device\n";
 				return 1;
 			}
+			App::FindResources();
+			Draw2D::Initialize(*own);
 			bare = CreateScope<Session>(CreateScope<Render::SceneRenderer>(*own));
 			bare->Project = project;
 			bare->Config = text.value("config", json::object());
+			bare->KeepsConfig = false;
 			Commands::Register(*bare);
 
 			PluginOptions options;
@@ -677,6 +808,7 @@ namespace IzEngine::Editor
 			{
 				PluginManager::Stop();
 				Commands::Remove();
+				Draw2D::Shutdown();
 			}
 			bare.reset();
 			app.reset();

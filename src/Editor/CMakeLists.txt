@@ -14,9 +14,15 @@ target_link_libraries(Editor PRIVATE IzEngine)
 add_custom_command(TARGET Editor POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
 	"${PROJECT_SOURCE_DIR}/resources/fonts" "$<TARGET_FILE_DIR:Editor>/Resources/Fonts")
 
+iz_install(Editor)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/fonts/" DESTINATION Resources/Fonts)
+
 if(BUILD_EDITOR_TESTS)
 	add_subdirectory(__test__)
 endif()
 
 get_target_property(SOURCES Editor SOURCES)
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SOURCES})
+
+# Last, as source_group takes no file from outside this folder.
+iz_icon(Editor)

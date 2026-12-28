@@ -1,6 +1,9 @@
 #include "Commands.hpp"
 
+#include "GameExport.hpp"
+
 #include "Engine/Assets/Shapes.hpp"
+#include "Engine/Core/System/System.hpp"
 
 namespace IzEngine::Editor
 {
@@ -25,6 +28,8 @@ namespace IzEngine::Editor
 		RegisterEdit(session);
 		RegisterCreate(session);
 		RegisterView(session);
+		RegisterPlay(session);
+		Registry::Add<Exporter>(Owner, CreateScope<GameExporter>(session));
 	}
 
 	void Commands::Remove()
@@ -61,8 +66,10 @@ namespace IzEngine::Editor
 			else
 				action();
 		};
-		Add({ "File.New", "New Scene", "Starts an empty scene", "file", "Ctrl+N",
+		Add({ "File.New", "New Scene", "Starts a scene with a small level to walk through", "file", "Ctrl+N",
 			[&session, guarded](const Arguments&) { guarded([&session] { session.NewScene(); }); } });
+		Add({ "File.NewEmpty", "New Empty Scene", "Starts a scene with a sky and a sun only", "file", "",
+			[&session, guarded](const Arguments&) { guarded([&session] { session.NewEmptyScene(); }); } });
 		Add({ "File.Open", "Open...", "Opens a scene, a model or anything a plugin can read", "folder-open", "Ctrl+O",
 			withFile("Open", [&session, guarded](const std::filesystem::path& path)
 				{ guarded([&session, path] { session.Open(path); }); }) });
@@ -82,6 +89,10 @@ namespace IzEngine::Editor
 					saveAs(arguments);
 			} });
 		Add({ "File.SaveAs", "Save As...", "Saves the scene under another name", "", "Ctrl+Shift+S", saveAs });
+		Add({ "File.SavePrefab", "Save Selection as Prefab...", "Makes a file that game code can spawn", "box", "",
+			withFile("Save",
+				[&session](const std::filesystem::path& path) { session.SavePrefab(path, session.Selection()); }),
+			[&session] { return !session.Selection().empty(); } });
 	}
 
 	void Commands::RegisterEdit(Session& session)
@@ -207,7 +218,7 @@ namespace IzEngine::Editor
 	{
 		Add({ "Create.Empty", "Empty Entity", "A place in the scene with nothing on it", "location-dot", "",
 			[&session](const Arguments&) { session.Create("Entity"); } });
-		for (const char* shape : { "Cube", "Sphere", "Plane" })
+		for (const char* shape : { "Cube", "Sphere", "Cylinder", "Ramp", "Plane" })
 			Add({ std::format("Create.{}", shape), shape, std::format("Adds a {}", shape), "cube", "",
 				[&session, shape](const Arguments&) { session.CreateShape(shape); } });
 
@@ -235,6 +246,42 @@ namespace IzEngine::Editor
 			Add({ std::format("Create.{}", name), type->Label, type->Help, type->Icon, "",
 				[&session, name, label = type->Label](const Arguments&) { session.Create(label, name); } });
 		}
+	}
+
+	void Commands::RegisterPlay(Session& session)
+	{
+		const auto plays = [&session] { return session.Game() != nullptr; };
+		Add({ "Play.Start", "Play", "Walks through the scene. What happens there does not change it", "play", "Alt+P",
+			[&session](const Arguments&)
+			{
+				if (session.Game())
+					session.Paused = false;
+				else
+					session.BuildAndStart();
+			},
+			[&session] { return (!session.Game() || session.Paused) && !session.Code.IsBuilding(); } });
+		Add({ "Play.Here", "Play from Here", "Begins where the camera is", "", "Alt+Shift+P",
+			[&session](const Arguments&) { session.BuildAndStart(session.View); },
+			[&session] { return !session.Code.IsBuilding(); } });
+		Add({ "Play.Pause", "Pause", "Lets the game stand still", "pause", "", [&session](const Arguments&)
+			{ session.Paused = !session.Paused; }, plays, [&session] { return session.Paused; } });
+		Add({ "Play.Stop", "Stop", "Goes back to the scene as it was. Escape in the viewport does it too", "stop", "",
+			[&session](const Arguments&) { session.StopGame(); }, plays });
+
+		const auto coded = [&session] { return session.Code.Exists(); };
+		Add({ "Code.New", "New C++ Code", "Makes a Code folder beside the scene, with an example in it", "code", "",
+			[&session](const Arguments&)
+			{
+				session.Code.Create();
+				if (session.Code.Exists())
+					session.Code.Build();
+			},
+			[&session] { return !session.Code.Exists(); } });
+		Add({ "Code.Build", "Build Code", "Compiles the game's code and loads it. Play does it too", "hammer", "F7",
+			[&session](const Arguments&) { session.Code.Build(); },
+			[&session, coded] { return coded() && !session.Code.IsBuilding(); } });
+		Add({ "Code.Show", "Show Code", "Opens the folder with the game's code", "", "",
+			[&session](const Arguments&) { System::Open(session.Code.Folder()); }, coded });
 	}
 
 	void Commands::RegisterView(Session& session)

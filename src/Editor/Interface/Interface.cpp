@@ -15,7 +15,8 @@ namespace IzEngine::Editor
 	using Arguments = std::vector<std::string>;
 
 	// In front of the others on their side, in a layout nobody has changed.
-	static const std::vector<std::string> FrontPanels = { "Viewport", "Content Browser", "Details" };
+	static const std::vector<std::string> FrontPanels = { "Viewport", "Details" };
+	static const std::vector<DockSide> AwaySides = { DockSide::Left, DockSide::Bottom };
 
 	static void AddCommand(Command command)
 	{
@@ -50,6 +51,7 @@ namespace IzEngine::Editor
 					{ "Don't save", action }, { "Cancel", {} } },
 				holds });
 		};
+		Docking::Footer = [this] { DrawStatus(); };
 		Work.IsAsking = [this] { return !Questions.empty(); };
 		Work.AskFile =
 			[this](const std::string& question, const std::function<void(const std::filesystem::path&)>& action)
@@ -71,6 +73,8 @@ namespace IzEngine::Editor
 		};
 		Window::OnClose = [this]
 		{
+			Work.StopGame();
+
 			// What is being typed still counts; its panel takes it in the next frame.
 			if (!Closing && (Scene->IsBusy() || ImGui::IsAnyItemActive()))
 			{
@@ -114,6 +118,7 @@ namespace IzEngine::Editor
 
 	Interface::~Interface()
 	{
+		Docking::Footer = {};
 		SaveSettings();
 		Panel::Host = nullptr;
 		Work.AskUnsaved = {};
@@ -223,7 +228,7 @@ namespace IzEngine::Editor
 			simple(
 				[this]
 				{
-					Docking::Reset(FrontPanels);
+					Docking::Reset(FrontPanels, AwaySides);
 					for (const Registered<Frame>& panel : Registry::All<Frame>())
 					{
 						if (const auto it = OpenAtFirst.find(panel.Item->Name); it != OpenAtFirst.end())
@@ -268,8 +273,9 @@ namespace IzEngine::Editor
 			}
 		};
 		menu("File",
-			{ { "File.New", "File.Open", "File.Add" }, { "File.Save", "File.SaveAs", "File.Reload", "File.OpenFolder" },
-				{}, { "File.Exit" } });
+			{ { "File.New", "File.NewEmpty", "File.Open", "File.Add" },
+				{ "File.Save", "File.SaveAs", "File.SavePrefab", "File.Reload", "File.OpenFolder" }, {},
+				{ "File.Exit" } });
 		menu("Edit",
 			{ { "Edit.Undo", "Edit.Redo" },
 				{ "Edit.Cut", "Edit.Copy", "Edit.Paste", "Edit.Duplicate", "Edit.Delete", "Edit.Rename" },
@@ -280,7 +286,7 @@ namespace IzEngine::Editor
 			{ { "Edit.SelectAll", "Edit.SelectNone", "Edit.Invert", "Edit.SelectSame" },
 				{ "View.Frame", "View.FrameAll" } });
 		menu("Create",
-			{ { "Create.Empty", "Create.Cube", "Create.Sphere", "Create.Plane" },
+			{ { "Create.Empty", "Create.Cube", "Create.Sphere", "Create.Cylinder", "Create.Ramp", "Create.Plane" },
 				{ "Create.PointLight", "Create.SpotLight", "Create.DirectionalLight" } });
 
 		int order = 200;
@@ -299,6 +305,9 @@ namespace IzEngine::Editor
 				{ "View.Start", "View.RefreshProbes" } });
 		menu("View/Smooth Edges", { { "View.Smooth.Off", "View.Smooth.FXAA", "View.Smooth.TAA" } });
 		menu("View/Look From", { { "View.Top", "View.Bottom", "View.Left", "View.Right", "View.Front", "View.Back" } });
+		menu("Play",
+			{ { "Play.Start", "Play.Here" }, { "Play.Pause", "Play.Stop" },
+				{ "Code.New", "Code.Build", "Code.Show" } });
 		menu("Window", { { "Editor.ResetLayout", "Editor.SaveLayout" } });
 		menu("Tools", { { "Editor.Search" }, { "Editor.MCP" } });
 		menu("Help", { { "Editor.Controls" } });
@@ -333,7 +342,7 @@ namespace IzEngine::Editor
 	{
 		std::ifstream file(Work.Project / "Layout.ini", std::ios::binary);
 		const std::string layout(std::istreambuf_iterator<char>(file), {});
-		layout.empty() ? Docking::Reset(FrontPanels) : Docking::Load(layout);
+		layout.empty() ? Docking::Reset(FrontPanels, AwaySides) : Docking::Load(layout);
 
 		const nlohmann::json& view = Work.Settings("Viewport");
 		const auto number = [&](const char* name, float& value, float low, float high)
@@ -354,6 +363,8 @@ namespace IzEngine::Editor
 		if (const auto look = view.find("Picture"); look != view.end())
 			Properties::WriteAll(Render::RenderSettings::Describe(), &Work.Look, *look);
 
+		// Kept by itself: what older Editors saved in the picture was off for everybody.
+		Work.Look.Grid = Session::Setting(view, "Grid", true);
 		Work.Look.Mode = Render::ViewMode::Lit;
 		Recent.clear();
 
@@ -381,6 +392,7 @@ namespace IzEngine::Editor
 			{ "SnapMove", Work.Handles.SnapMove }, { "SnapRotate", Work.Handles.SnapRotate },
 			{ "SnapScale", Work.Handles.SnapScale }, { "MoveStep", Work.Handles.MoveStep },
 			{ "RotateStep", Work.Handles.RotateStep }, { "ScaleStep", Work.Handles.ScaleStep },
+			{ "Grid", Work.Look.Grid },
 			{ "Picture", Properties::ReadAll(Render::RenderSettings::Describe(), &Work.Look) } };
 		KeepPanels();
 
@@ -499,7 +511,6 @@ namespace IzEngine::Editor
 		{
 			DrawMenus();
 			DrawToolbar();
-			DrawStatusBar();
 		}
 		Docking::Space(OnlyViewport);
 		Scene->Fullscreen = OnlyViewport;

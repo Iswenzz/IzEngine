@@ -23,14 +23,17 @@ namespace IzEngine::Editor
 		return Environment::Executable().parent_path();
 	}
 
-	Screen::Screen(const WindowDesc& window, RHI::DeviceDesc device)
+	void App::FindResources()
 	{
 		std::error_code code;
-		const std::filesystem::path resources = App::Folder() / "Resources";
-
+		const std::filesystem::path resources = Folder() / "Resources";
 		if (std::filesystem::exists(resources, code))
 			VFS::Index({ .Directory = resources.string(), .ArchiveExtension = ".zip" });
+	}
 
+	Screen::Screen(const WindowDesc& window, RHI::DeviceDesc device)
+	{
+		App::FindResources();
 		Notifications::Corner = Anchors::BottomRight;
 
 		// The scene's own textures and buffers would not come back on another device.
@@ -96,6 +99,7 @@ namespace IzEngine::Editor
 		RHI::Shaders::SetCache(options.Project / "Shaders");
 		Shown = CreateScope<Screen>(window, device);
 		Scene = CreateScope<Session>(CreateScope<Render::SceneRenderer>(*Renderer::Device()));
+		Scene->IsHeard = !Window::IsHidden;
 		Scene->Renderer().Prepare();
 		Scene->Project = options.Project;
 		Scene->LoadConfig();
@@ -135,7 +139,11 @@ namespace IzEngine::Editor
 		if (!options.Safe)
 			PluginManager::LoadAll();
 
-		Scene->NewScene();
+		// Scripts and an AI build on nothing they did not ask for.
+		if (window.Hidden)
+			Scene->NewEmptyScene();
+		else
+			Scene->NewScene();
 
 		Registry::Add(Commands::Owner,
 			Command{ .Name = "Editor.MCP",

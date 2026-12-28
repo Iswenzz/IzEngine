@@ -620,12 +620,11 @@ namespace IzEngine::Editor
 		}
 		if (Controls::Section("quality", "Picture", Theme::Icon("image")) && Controls::BeginProperties("##quality"))
 		{
-			static const Render::RenderSettings plain;
 			for (const Property& property : Render::RenderSettings::Describe())
 			{
 				if (property.Name != "Raw"
 					&& (Search.empty() || Controls::Matches(Controls::Spaced(property.Name), Search)))
-					Controls::Row(property, &Work.Look, &plain);
+					Controls::Row(property, &Work.Look, &Session::PlainLook);
 			}
 			Controls::EndProperties();
 		}

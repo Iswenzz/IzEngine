@@ -6,6 +6,7 @@
 #include "Engine/Backend/ImGUI/UI/Theme.hpp"
 #include "Engine/Core/Input/Mouse.hpp"
 #include "Engine/Core/System/Window.hpp"
+#include "Engine/Renderer/3D/Pass.hpp"
 
 #include <glm/gtc/constants.hpp>
 
@@ -31,6 +32,11 @@ namespace IzEngine::Editor
 	bool Viewport::IsFlying() const
 	{
 		return Dragging == ViewportDrag::Look;
+	}
+
+	bool Viewport::IsPlaying() const
+	{
+		return Dragging == ViewportDrag::Play;
 	}
 
 	void Viewport::Forget()
@@ -70,10 +76,19 @@ namespace IzEngine::Editor
 		return std::clamp(Assets::BoundsMath::Valid(box) ? Assets::BoundsMath::Radius(box) : 10.0f, 5.0f, 5000.0f);
 	}
 
+	void Viewport::Run(Play::Game& game, float delta) const
+	{
+		if (Work.Paused)
+			return;
+
+		game.Wanted = IsPlaying() ? Play::Controls::Read() : Play::Controls();
+		game.Update(delta);
+	}
+
 	// Has to run before ImGui's frame is drawn.
 	void Viewport::Render(float delta)
 	{
-		Time += delta;
+		Time += Work.Paused ? 0.0f : delta;
 
 		// By the clock: delta is cut short so that nothing leaps after a stall.
 		const auto now = std::chrono::steady_clock::now();
@@ -88,9 +103,13 @@ namespace IzEngine::Editor
 		if (!Width || !Height)
 			return;
 
+		Play::Game* game = Work.Game();
+		if (game)
+			Run(*game, delta);
+
 		AddShapeLines();
 		Render::ViewSetup setup;
-		setup.Camera = Work.View;
+		setup.Camera = game ? game->View : Work.View;
 		setup.Settings = Work.Look;
 
 		// Raw leaves out the step that makes the picture shown here.
@@ -101,14 +120,16 @@ namespace IzEngine::Editor
 		setup.Delta = delta;
 		setup.Lines = Lines;
 
-		if (Work.GameView)
+		if (Work.GameView || game)
 		{
 			setup.Settings.Grid = setup.Settings.Effects = false;
 			setup.Lines = {};
 		}
+		if (game)
+			setup.Finish = [game](RHI::Texture& picture) { game->Draw(picture); };
 		else
 			setup.Selected = Work.Selection();
-		Work.Renderer().Render(Work.Scene(), Targets, setup);
+		Work.Renderer().Render(Work.Shown(), Targets, setup);
 	}
 
 	bool Viewport::IsBehind(const vec3& point) const
@@ -287,6 +308,20 @@ namespace IzEngine::Editor
 					Lines.push_back({ corners[i], corners[(i + 1) % 4], color });
 				}
 			}
+			if (const auto* who = entity->Get<World::CharacterComponent>())
+			{
+				const float wide = who->Radius;
+				const vec3 low = at + up * wide;
+				const vec3 high = at + up * std::max(who->Height - wide, wide);
+				for (const vec3& center : { low, high })
+				{
+					Circle(Lines, center, right * wide, forward * wide, color);
+					Circle(Lines, center, right * wide, up * wide, color);
+					Circle(Lines, center, forward * wide, up * wide, color);
+				}
+				for (const vec3& side : { right, -right, forward, -forward })
+					Lines.push_back({ low + side * wide, high + side * wide, color });
+			}
 			if (const auto* probe = entity->Get<World::ProbeComponent>())
 				Box(Lines, glm::translate(mat4(1.0f), at), probe->Extent, color);
 			if (entity->Get<World::DecalComponent>())
@@ -353,6 +388,37 @@ namespace IzEngine::Editor
 		else
 			kept.insert(kept.end(), found.begin(), found.end());
 		Work.Select(kept);
+	}
+
+	// The game has the mouse as soon as it runs, until it is asked to give it back.
+	void Viewport::SteerGame()
+	{
+		const bool runs = Work.Game() && !Work.Paused;
+		const bool begins = runs && !std::exchange(Ran, runs);
+		const bool lost = !Window::IsHidden && !begins && !Mouse::IsHeld();
+		Ran = runs;
+
+		if (begins || (runs && !IsPlaying() && Hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)))
+		{
+			Dragging = ViewportDrag::Play;
+			ImGui::SetWindowFocus();
+			Mouse::Take((vec2(ImGui::GetItemRectMin()) + vec2(ImGui::GetItemRectMax())) * 0.5f);
+			return;
+		}
+		const bool heard = IsPlaying() || ImGui::IsWindowFocused();
+		const bool leaves = ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_F1);
+		if (IsPlaying() && (!runs || leaves || lost))
+		{
+			Dragging = ViewportDrag::None;
+			Mouse::Hold(false);
+		}
+		if (Work.Game() && heard && ImGui::IsKeyPressed(ImGuiKey_Escape))
+		{
+			Dragging = ViewportDrag::None;
+			Mouse::Hold(false);
+			Work.StopGame();
+			Ran = false;
+		}
 	}
 
 	void Viewport::Steer(bool overlay)
@@ -552,10 +618,10 @@ namespace IzEngine::Editor
 		ImGui::SeparatorText("Edges");
 		for (const char* name : { "View.Smooth.Off", "View.Smooth.FXAA", "View.Smooth.TAA" })
 			MenuCommand(Work, name);
-		if (!Registry::All<RenderPass>().empty() || !Registry::All<Overlay>().empty())
+		if (!Registry::All<Render::PassAddition>().empty() || !Registry::All<Overlay>().empty())
 			ImGui::SeparatorText("Plugins");
 
-		for (const Registered<RenderPass>& pass : Registry::All<RenderPass>())
+		for (const Registered<Render::PassAddition>& pass : Registry::All<Render::PassAddition>())
 			ImGui::MenuItem(pass.Item->Name.c_str(), nullptr, &pass.Item->Enabled);
 
 		for (const Registered<Overlay>& overlay : Registry::All<Overlay>())
@@ -726,15 +792,6 @@ namespace IzEngine::Editor
 		list->AddText(Theme::Mono, Theme::Px(13.0f), at, IM_COL32(120, 240, 130, 255), text.c_str());
 	}
 
-	void Viewport::DrawEmptyHint() const
-	{
-		const std::string text = std::format("{}  Drop a file here, or press Ctrl+O", Theme::Icon("folder-open"));
-		const ImVec2 size = ImGui::CalcTextSize(text.c_str());
-		ImGui::GetWindowDrawList()->AddText(
-			ImVec2(Shown.Min.x + (Shown.Size.x - size.x) * 0.5f, Shown.Min.y + Shown.Size.y - Theme::Px(48.0f)),
-			IM_COL32(255, 255, 255, 150), text.c_str());
-	}
-
 	void Viewport::AcceptDrop()
 	{
 		if (!ImGui::BeginDragDropTarget())
@@ -816,6 +873,13 @@ namespace IzEngine::Editor
 			ImGui::Dummy(size);
 
 		Hovered = ImGui::IsItemHovered();
+		SteerGame();
+		if (Work.Game())
+		{
+			if (Work.ShowStatistics)
+				DrawStatistics();
+			return;
+		}
 		AcceptDrop();
 
 		Shown.Eye = Work.View.Position;
@@ -849,12 +913,7 @@ namespace IzEngine::Editor
 				overlay.Item->Draw(editor, context);
 		}
 		if (!Work.GameView)
-		{
 			DrawAxes();
-			if (Work.Scene().Of(World::MeshComponent::TypeName).empty()
-				&& Work.Scene().Of(World::TerrainComponent::TypeName).empty())
-				DrawEmptyHint();
-		}
 		DrawTopBar();
 		if (Work.ShowStatistics)
 			DrawStatistics();

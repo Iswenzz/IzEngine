@@ -1,4 +1,5 @@
 #include "Session.hpp"
+#include "StartLevel.hpp"
 
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Core/Base/Log.hpp"
@@ -13,8 +14,14 @@ namespace IzEngine::Editor
 	using World::Entity;
 	using World::EntityId;
 
+	// The game may be made of what the plugin brought.
 	void Session::Shelve(const std::string& plugin)
 	{
+		StopGame();
+		Shapes->Clear();
+		Prefabs->Clear();
+		Preview.reset();
+		Mixer.reset();
 		Current.Shelve(plugin);
 		for (const std::weak_ptr<World::Scene>& coming : Coming)
 		{
@@ -48,13 +55,30 @@ namespace IzEngine::Editor
 		plain->Name = "Default";
 		plain->Color = vec4(0.72f, 0.72f, 0.72f, 1.0f);
 		scene.Library.Add(plain);
+
+		const auto add = [&](const std::string& name, const vec3& color, Pick shader)
+		{
+			const Ref<Assets::Material> made = Assets::Material::Create();
+			made->Id = prefix + name;
+			made->Name = name;
+			made->Color = vec4(color, 1.0f);
+			made->Shader = std::move(shader);
+			scene.Library.Add(made);
+		};
+		add("Grid", vec3(0.3f, 0.3f, 0.31f), { "Grid" });
+		add("Grid Light", vec3(0.52f, 0.53f, 0.55f), { "Grid", { { "Squares", 0.06f }, { "Lines", 0.5f } } });
+		add("Cyan", vec3(0.08f, 0.62f, 0.75f), {});
 		scene.Library.Add(Shapes::Cube(prefix + "Cube", 1.0f, material));
 		scene.Library.Add(Shapes::Sphere(prefix + "Sphere", 0.5f, 32, material));
+		scene.Library.Add(Shapes::Cylinder(prefix + "Cylinder", 1.0f, 48, material));
+		scene.Library.Add(Shapes::Ramp(prefix + "Ramp", 1.0f, material));
 		scene.Library.Add(Shapes::Plane(prefix + "Plane", 1.0f, material));
 	}
 
 	void Session::Replace(World::Scene& fresh)
 	{
+		StopGame();
+		Shapes->Clear();
 		Painter->Forget();
 		DropAutosave();
 		Recovered.reset();
@@ -71,14 +95,38 @@ namespace IzEngine::Editor
 			SceneReplaced();
 	}
 
+	// A file that is a sky and nothing else is brought in to be the sky: what it says goes to the environment there is.
+	static bool GiveSky(World::Scene& from, World::Scene& to)
+	{
+		if (from.Count() != 1 || from.Roots().front()->Components().size() != 1)
+			return false;
+
+		World::Component& sky = *from.Roots().front()->Components().front();
+		World::Component& there = *to.Of(World::EnvironmentComponent::TypeName).front();
+		const World::ComponentType& type = *World::ComponentTypes::Find(sky.Type());
+		for (const Property& property : type.Properties)
+		{
+			if (!Properties::Equal(property, sky.Object(), type.Defaults->Object()))
+				Properties::Write(property, there.Object(), Properties::Read(property, sky.Object()));
+		}
+		to.Changed(there);
+		from.Destroy(from.Roots().front()->Id);
+		return true;
+	}
+
 	void Session::Join(World::Scene& scene, const std::string& label)
 	{
-		if (Current.Environment())
+		const World::EnvironmentComponent* environment = Current.Environment();
+		std::vector<EntityId> changed;
+		if (environment)
+			changed.push_back(environment->Owner->Id);
+		BeginEdit(label, changed);
+
+		if (environment && !scene.Of(World::EnvironmentComponent::TypeName).empty() && !GiveSky(scene, Current))
 		{
 			for (World::Component* component : std::vector(scene.Of(World::EnvironmentComponent::TypeName)))
 				component->Owner->Remove(component);
 		}
-		BeginEdit(label, {});
 		for (const auto& [id, values] : scene.MaterialEdits)
 		{
 			BeginMaterialEdit(label, id);
@@ -161,6 +209,7 @@ namespace IzEngine::Editor
 			Replace(*scene);
 			File = file;
 			FrameStart();
+			Code.Follow();
 
 			if (left)
 			{
@@ -192,12 +241,24 @@ namespace IzEngine::Editor
 	{
 		CallOff();
 		World::Scene fresh;
-		World::Entity& light = fresh.Create("Environment");
+		StartLevel::Build(fresh);
+		StartFrom(fresh);
+	}
 
-		light.Add<World::EnvironmentComponent>();
+	void Session::NewEmptyScene()
+	{
+		CallOff();
+		World::Scene fresh;
+		fresh.Create("Environment").Add<World::EnvironmentComponent>();
+		StartFrom(fresh);
+	}
+
+	void Session::StartFrom(World::Scene& fresh)
+	{
 		Replace(fresh);
 		File.clear();
 		FrameStart();
+		Code.Follow();
 	}
 
 	void Session::Tell(const std::filesystem::path& path, const std::vector<std::string>& problems)
@@ -276,35 +337,11 @@ namespace IzEngine::Editor
 	void Session::StartOpen(const Ref<World::Scene>& scene, const std::filesystem::path& path, bool add,
 		const std::optional<LeftWork>& left, uint64_t since)
 	{
-		struct Work
-		{
-			std::vector<std::pair<Importer*, ImportRequest>> Imports;
-			std::vector<std::string> Missing;
-			World::Scene Assets;
-		};
-		const Ref<Work> work = CreateRef<Work>();
-
 		if (add)
 			MakeRoom(*scene);
 
-		std::set<std::string> plugins;
-		for (const World::SceneSource& source : scene->Sources)
-		{
-			Importer* importer = Registry::Find<Importer>(source.Importer);
-			if (!importer)
-			{
-				Notify(std::format("{} needs the importer {}, which no loaded plugin brings", path.filename().string(),
-						   source.Importer),
-					true);
-				continue;
-			}
-			for (const Registered<Importer>& entry : Registry::All<Importer>())
-			{
-				if (entry.Item == importer)
-					plugins.insert(entry.Plugin);
-			}
-			work->Imports.emplace_back(importer, ImportRequest{ source.Path, source.Options, source.Id });
-		}
+		const Ref<SourceReader> reader = CreateRef<SourceReader>(*scene);
+		std::set<std::string> plugins = reader->Plugins;
 		for (const World::ComponentType* type : World::ComponentTypes::All())
 		{
 			if (!type->Plugin.empty() && !scene->Of(type->Name).empty())
@@ -313,40 +350,21 @@ namespace IzEngine::Editor
 		Reading = Jobs::Start({
 			.Name = std::format("Open {}", path.filename().string()),
 			.Plugins = { plugins.begin(), plugins.end() },
-			.Work =
-				[work](JobContext& job)
-			{
-				for (const auto& [importer, request] : work->Imports)
-				{
-					World::Scene part;
-					try
-					{
-						importer->Import(request, part, job);
-					}
-					catch (const std::exception& e)
-					{
-						if (job.IsCancelled())
-							throw;
-
-						work->Missing.push_back(std::format("{}: {}", request.Path, e.what()));
-					}
-					work->Assets.Library.Merge(std::move(part.Library));
-				}
-			},
+			.Work = [reader](JobContext& job) { reader->Read(job); },
 			.Done =
-				[this, work, scene, path, add, left, since, wanted = Wanted](JobState state, const std::string& error)
+				[this, reader, scene, path, add, left, since, wanted = Wanted](JobState state, const std::string& error)
 			{
 				Reading.reset();
 				if (state == JobState::Failed)
-					work->Missing.push_back(error);
+					reader->Missing.push_back(error);
 
-				for (const std::string& missing : work->Missing)
+				for (const std::string& missing : reader->Missing)
 					Notify(std::format("{}: a source could not be read: {}", path.filename().string(), missing), true);
 				if (state == JobState::Cancelled)
 					Cancelled += wanted == Wanted;
 				else
 				{
-					scene->Library.Merge(std::move(work->Assets.Library));
+					reader->Give(*scene);
 					if (add)
 						Join(*scene, std::format("Add {}", path.filename().string()));
 					else
@@ -512,11 +530,50 @@ namespace IzEngine::Editor
 		DropAutosave();
 		File = path;
 		SavedMark = Steps.Mark();
+		Code.Follow();
 
 		if (Recovered)
 			Discard(*Recovered);
 
 		Recovered.reset();
+		return true;
+	}
+
+	// Some entities as a scene of their own. One alone stands where the world begins.
+	bool Session::SavePrefab(const std::filesystem::path& path, const std::vector<EntityId>& entities)
+	{
+		if (!File.empty() && std::filesystem::absolute(path) == std::filesystem::absolute(File))
+		{
+			Notify("That is the open scene; choose another name", true);
+			return false;
+		}
+		World::Scene prefab;
+		prefab.Name = path.stem().string();
+		prefab.Sources = Current.Sources;
+		for (const EntityId id : Topmost(entities))
+			prefab.Plant(*Current.Find(id));
+
+		if (prefab.Roots().size() == 1)
+		{
+			World::Transform place = prefab.Roots().front()->Local();
+			place.Position = vec3(0.0f);
+			prefab.Roots().front()->SetLocal(place);
+		}
+		std::erase_if(prefab.Sources, [&](const World::SceneSource& source) { return !prefab.Uses(source.Id + "/"); });
+		for (const auto& [id, values] : Current.MaterialEdits)
+		{
+			if (prefab.Uses(id)
+				|| std::ranges::any_of(prefab.Sources,
+					[&](const World::SceneSource& source) { return id.starts_with(source.Id + "/"); }))
+				prefab.MaterialEdits[id] = values;
+		}
+		std::string error;
+		if (!World::SceneFile::SaveTo(prefab, path, error))
+		{
+			Notify(std::format("Could not save: {}", error), true);
+			return false;
+		}
+		Notify(std::format("Saved {}", path.filename().string()));
 		return true;
 	}
 
@@ -650,6 +707,9 @@ namespace IzEngine::Editor
 
 	void Session::SaveConfig()
 	{
+		if (!KeepsConfig)
+			return;
+
 		std::error_code code;
 		std::filesystem::create_directories(Project, code);
 		const std::filesystem::path path = Project / "Editor.json";

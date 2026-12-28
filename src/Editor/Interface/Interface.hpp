@@ -42,6 +42,7 @@ namespace IzEngine::Editor
 		std::string SearchText;
 		int SearchAt = 0;
 		std::string LayoutName;
+		std::string Exporting; // The exporter whose options are being asked for.
 		float ContentScale = 1.0f;
 		std::vector<std::filesystem::path> Recent;
 		std::filesystem::path Known;
@@ -58,8 +59,10 @@ namespace IzEngine::Editor
 		void DrawMenu(const std::string& path);
 		void DrawExtras(const std::string& path);
 		void DrawToolbar();
-		void DrawStatusBar();
+		void DrawStatus();
 		void DrawQuestions();
+		void DrawExport();
+		void Export(const Exporter& exporter, const nlohmann::json& options);
 		void DrawSearch();
 		std::filesystem::path LayoutFile(const std::string& name) const;
 	};

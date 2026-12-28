@@ -44,6 +44,7 @@ namespace IzEngine::Editor
 		Session& Work();
 		Interface& Look();
 		static std::filesystem::path Folder();
+		static void FindResources();
 
 		bool IsListening() const;
 		void Listen(bool on);

@@ -83,12 +83,12 @@ void Fresh(ImGuiTestContext* ctx)
 {
 	ctx->PopupCloseAll();
 	Work().ClearPast();
-	Work().NewScene();
+	Work().NewEmptyScene();
 	Work().Handles = {};
 	Work().Look = {};
 	Work().GameView = Work().ShowStatistics = false;
 	Work().ShowHandles = true;
-	Work().RunCommand("Editor.ResetLayout");
+	Docking::Reset({ "Viewport", "Content Browser", "Details" });
 	ctx->Yield(6);
 }
 

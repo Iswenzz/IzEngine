@@ -1,0 +1,93 @@
+#include "Session.hpp"
+
+#include "Engine/Core/Base/Log.hpp"
+
+namespace IzEngine::Editor
+{
+	// It runs on a copy: whatever happens there, the scene that is edited stays as it is.
+	void Session::StartGame(const std::optional<Camera>& from)
+	{
+		StopGame();
+		EndEdits();
+
+		Preview.reset();
+		OpenMixer();
+		Copied = Current.Copy();
+		Prefabs->Folder = File.empty() ? Project : File.parent_path();
+		Running = CreateScope<Play::Game>(*Copied,
+			Play::GameOptions{ .From = from.value_or(View),
+				.Here = from.has_value(),
+				.Shapes = Shapes,
+				.Prefabs = Prefabs,
+				.Mixer = Mixer });
+		Shapes->Trim();
+	}
+
+	// With the code as it is now. What does not compile is not played.
+	void Session::BuildAndStart(const std::optional<Camera>& from)
+	{
+		if (!Code.Exists() || !Code.IsTrusted() || !Code.IsStale())
+		{
+			StartGame(from);
+			return;
+		}
+		Code.Build(
+			[this, from](bool good)
+			{
+				if (good)
+					StartGame(from);
+			});
+	}
+
+	void Session::StopGame()
+	{
+		Running.reset();
+		Copied.reset();
+		Paused = false;
+	}
+
+	Play::Game* Session::Game() const
+	{
+		return Running.get();
+	}
+
+	// Not before something is to be heard: it takes the sound card.
+	void Session::OpenMixer()
+	{
+		const Audio::Driver* driver = Mixer ? nullptr : Audio::Drivers::Find();
+		if (!driver)
+			return;
+
+		std::string error;
+		Mixer = driver->Create({ .Silent = !IsHeard }, error);
+		if (!Mixer)
+			Log::WriteLine(Channel::Warning, "{}", error);
+	}
+
+	// Plays a sound of the scene, or ends it if that is the one.
+	void Session::Listen(const std::string& sound)
+	{
+		const bool ends = IsListening(sound);
+		Preview.reset();
+		OpenMixer();
+		if (ends || !Mixer)
+			return;
+
+		std::string error;
+		Previewed = sound;
+		Preview = Mixer->Play({ .Sound = Current.Library.FindSound(sound) }, error);
+		if (!Preview)
+			Notify(error, true);
+	}
+
+	bool Session::IsListening(const std::string& sound) const
+	{
+		return Preview && Previewed == sound && !Preview->IsOver();
+	}
+
+	// The game's scene for as long as one runs.
+	World::Scene& Session::Shown()
+	{
+		return Copied ? *Copied : Current;
+	}
+}

@@ -1,5 +1,7 @@
 #include "Session.hpp"
 
+#include "Engine/Assets/ShaderPart.hpp"
+
 #include "Engine/Backend/ImGUI/Common.hpp"
 #include "Engine/Core/Base/Log.hpp"
 #include "Engine/Core/System/Jobs.hpp"
@@ -10,7 +12,7 @@ namespace IzEngine::Editor
 	using World::Entity;
 	using World::EntityId;
 
-	Session::Session(Scope<Render::SceneRenderer> renderer) : Painter(std::move(renderer))
+	Session::Session(Scope<Render::SceneRenderer> renderer) : Code(*this), Painter(std::move(renderer))
 	{
 		AddShapes(Current);
 		Steps.Clear();
@@ -30,9 +32,41 @@ namespace IzEngine::Editor
 		return *Painter;
 	}
 
+	// Where shaders of the scene's own are read from: a folder beside its file, or in the project until it has one.
+	std::filesystem::path Session::ShaderFolder() const
+	{
+		return (File.empty() ? Project : File.parent_path()) / "Shaders";
+	}
+
+	// Takes up what was changed there, so a shader can be written while its scene is shown.
+	void Session::WatchShaders(bool now)
+	{
+		const auto time = std::chrono::steady_clock::now();
+		if (!now && time - LastShaders < std::chrono::seconds(1))
+			return;
+
+		LastShaders = time;
+		if (const std::filesystem::path wanted = ShaderFolder(); wanted != ShadersFrom)
+		{
+			if (!ShadersFrom.empty())
+				Assets::ShaderParts::Unload("Scene", ShadersFrom);
+
+			ShadersFrom = wanted;
+			Assets::ShaderParts::Load("Scene", wanted);
+		}
+		else
+			Assets::ShaderParts::Refresh();
+	}
+
 	void Session::Update()
 	{
 		Jobs::Pump();
+		WatchShaders();
+		if (Mixer)
+		{
+			Mixer->SetVolume(Setting(Settings("Sound"), "Volume", 1.0f));
+			Mixer->SetPaused(Running && Paused);
+		}
 		const double minutes = Setting(Settings("Saving"), "AutosaveMinutes", 5.0);
 		const double wait = AutosaveCost < 0.03 ? std::min(minutes * 60.0, 10.0) : minutes * 60.0;
 		const auto now = std::chrono::steady_clock::now();

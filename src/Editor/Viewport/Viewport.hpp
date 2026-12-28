@@ -12,6 +12,7 @@ namespace IzEngine::Editor
 		Slide,
 		Marquee,
 		Press,
+		Play, // The mouse belongs to the game.
 	};
 
 	struct ViewportMarker
@@ -33,6 +34,7 @@ namespace IzEngine::Editor
 		void Draw(IEditor& editor) override;
 		void Forget();
 		bool IsFlying() const;
+		bool IsPlaying() const;
 		bool IsBusy() const;
 		bool IsHovered() const;
 		const ViewFrame& Frame() const;
@@ -51,6 +53,7 @@ namespace IzEngine::Editor
 		float Time = 0.0f;
 		bool Hovered = false;
 		bool Began = false;
+		bool Ran = false;
 		uint32_t Width = 0;
 		uint32_t Height = 0;
 		std::vector<ViewportMarker> Markers;
@@ -62,6 +65,8 @@ namespace IzEngine::Editor
 
 		float Reach() const;
 		void Steer(bool overlay);
+		void Run(Play::Game& game, float delta) const;
+		void SteerGame();
 		void Pick(const RHI::Rect& area, bool add, bool remove);
 		void FindMarkers();
 		void DrawMarkers() const;
@@ -71,7 +76,6 @@ namespace IzEngine::Editor
 		void DrawTopBar();
 		void DrawShowMenu();
 		void DrawStatistics() const;
-		void DrawEmptyHint() const;
 		void AcceptDrop();
 		bool IsBehind(const vec3& point) const;
 	};

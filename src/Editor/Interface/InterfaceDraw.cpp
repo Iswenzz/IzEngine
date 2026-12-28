@@ -34,13 +34,10 @@ namespace IzEngine::Editor
 					const std::string refusal = exporter.Item->Refusal(Work.Scene());
 					if (ImGui::MenuItem(exporter.Item->Label.c_str(), nullptr, false, refusal.empty()))
 					{
-						ExportRequest request;
-						request.Path = exporter.Item->Extension.empty()
-							? Dialog::Folder("Export to")
-							: Dialog::Save("Export", { { exporter.Item->Label, "*" + exporter.Item->Extension } },
-								  Work.Project / ("scene" + exporter.Item->Extension));
-						if (!request.Path.empty())
-							Work.Export(exporter.Item->Name, request);
+						if (exporter.Item->Options().empty())
+							Export(*exporter.Item, {});
+						else
+							Exporting = exporter.Item->Name;
 					}
 					Controls::Tip(refusal);
 				}
@@ -229,8 +226,13 @@ namespace IzEngine::Editor
 				button(item->Command, item->ShowLabel);
 			}
 			const float side = ImGui::GetFrameHeight();
-			ImGui::SameLine(ImGui::GetWindowWidth() - (side + ImGui::GetStyle().ItemSpacing.x) * 3.0f
-				- ImGui::GetStyle().WindowPadding.x);
+			const float three = (side + ImGui::GetStyle().ItemSpacing.x) * 3.0f;
+			const float middle = (ImGui::GetWindowWidth() - three) * 0.5f;
+			ImGui::SameLine(std::max(middle, ImGui::GetCursorPosX()));
+			for (const char* command : { "Play.Start", "Play.Pause", "Play.Stop" })
+				button(command, false);
+
+			ImGui::SameLine(ImGui::GetWindowWidth() - three - ImGui::GetStyle().WindowPadding.x);
 			button("Editor.Search", false);
 			button("Editor.Plugins", false);
 			button("Editor.Preferences", false);
@@ -242,77 +244,118 @@ namespace IzEngine::Editor
 		ImGui::PopStyleColor();
 	}
 
-	void Interface::DrawStatusBar()
+	// From the right end of the bar at the bottom, towards the windows that are put away in it.
+	void Interface::DrawStatus()
 	{
-		const float height = ImGui::GetFrameHeight() + Theme::Px(6.0f);
-		ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(30, 30, 30, 255));
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Theme::Px(6.0f), Theme::Px(3.0f)));
+		const std::string where =
+			std::format("{}   {}", Work.Renderer().Device().Api == RHI::Api::DX9 ? "DirectX 9" : "DirectX 11",
+				Work.IsChanged() ? "Not saved" : "Saved");
+		const float gap = Theme::Px(12.0f);
+		const float start = ImGui::GetCursorPosX();
+		float at = ImGui::GetWindowWidth() - ImGui::CalcTextSize(where.c_str()).x - gap;
 
-		const ImGuiWindowFlags flags =
-			ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking;
-		if (ImGui::BeginViewportSideBar("##status", ImGui::GetMainViewport(), ImGuiDir_Down, height, flags))
+		ImGui::SetCursorPosX(std::max(at, start));
+		ImGui::AlignTextToFramePadding();
+		Controls::Quiet(where);
+
+		if (Work.Game())
 		{
-			if (Controls::TextButton(Theme::Icon("folder-tree"), "Content", "Shows the Content Browser"))
-				Work.ShowPanel("Content Browser");
-
-			ImGui::SameLine();
-			const size_t failures = OutputLog::Failures();
-			if (failures)
-				ImGui::PushStyleColor(ImGuiCol_Text, Theme::Bad);
-			if (Controls::TextButton(Theme::Icon("terminal"),
-					failures ? std::format("{} errors###log", failures).c_str() : "Output Log###log",
-					"Shows the Output Log"))
-				Work.ShowPanel("Output Log");
-			if (failures)
-				ImGui::PopStyleColor();
-
-			ImGui::SameLine();
-			const std::vector<LogLine> last = OutputLog::Last(1);
-			const std::vector<Ref<Job>> jobs = Jobs::List();
-			const std::string where =
-				std::format("{}   {}", Work.Renderer().Device().Api == RHI::Api::DX9 ? "DirectX 9" : "DirectX 11",
-					Work.IsChanged() ? "Not saved" : "Saved");
-			const float right = ImGui::CalcTextSize(where.c_str()).x + Theme::Px(12.0f);
-			const float running = jobs.empty() ? 0.0f : Theme::Px(360.0f);
-
-			if (!last.empty())
-			{
-				const ImVec2 at = ImGui::GetCursorScreenPos();
-				const float end = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - right - running - Theme::Px(8.0f);
-
-				ImGui::PushClipRect(at, ImVec2(end, at.y + height), true);
-				Controls::Quiet(last.front().Text);
-				ImGui::PopClipRect();
-			}
-			if (!jobs.empty())
-			{
-				const Job& job = *jobs.front();
-				ImGui::SameLine(ImGui::GetWindowWidth() - right - running);
-				const std::string text = job.Text().empty() ? job.Name : std::format("{}: {}", job.Name, job.Text());
-				const float done = job.Progress();
-
-				ImGui::ProgressBar(done > 0.0f ? done : -static_cast<float>(ImGui::GetTime()),
-					ImVec2(running - ImGui::GetFrameHeight() - Theme::Px(12.0f), 0.0f), text.c_str());
-				if (ImGui::IsItemClicked())
-					Work.ShowPanel("Jobs");
-
-				Controls::Tip(jobs.size() > 1 ? std::format("{}\n{} more waiting", text, jobs.size() - 1) : text);
-				ImGui::SameLine();
-
-				if (Controls::IconButton(Theme::Icon("xmark"), "Cancel"))
-					jobs.front()->Cancel();
-			}
-			ImGui::SameLine(ImGui::GetWindowWidth() - right);
-			ImGui::AlignTextToFramePadding();
-			Controls::Quiet(where);
+			const char* hint = Work.Paused ? "Paused"
+				: Scene->IsPlaying()	   ? "Esc stops   Shift+F1 frees the mouse"
+										   : "Click the picture to go on   Esc stops";
+			at -= ImGui::CalcTextSize(hint).x + gap * 2.0f;
+			ImGui::SameLine(std::max(at, start));
+			ImGui::TextUnformatted(hint);
 		}
-		ImGui::End();
-		ImGui::PopStyleVar();
+
+		const std::vector<Ref<Job>> jobs = Jobs::List();
+		if (const float wide = std::min(Theme::Px(360.0f), at - start - gap); !jobs.empty() && wide > Theme::Px(80.0f))
+		{
+			const Job& job = *jobs.front();
+			const std::string text = job.Text().empty() ? job.Name : std::format("{}: {}", job.Name, job.Text());
+			const float done = job.Progress();
+
+			at -= wide + gap;
+			ImGui::SameLine(at);
+			ImGui::ProgressBar(done > 0.0f ? done : -static_cast<float>(ImGui::GetTime()),
+				ImVec2(wide - ImGui::GetFrameHeight(), 0.0f), text.c_str());
+			if (ImGui::IsItemClicked())
+				Work.ShowPanel("Jobs");
+
+			Controls::Tip(jobs.size() > 1 ? std::format("{}\n{} more waiting", text, jobs.size() - 1) : text);
+			ImGui::SameLine(0.0f, 0.0f);
+			if (Controls::IconButton(Theme::Icon("xmark"), "Cancel"))
+				jobs.front()->Cancel();
+		}
+		if (const size_t failures = OutputLog::Failures())
+		{
+			const std::string label = std::format("{} error{}###errors", failures, failures == 1 ? "" : "s");
+			const std::string icon = Theme::Icon("triangle-exclamation");
+			const float wide = ImGui::CalcTextSize((icon + "  " + label).c_str(), nullptr, true).x
+				+ ImGui::GetStyle().FramePadding.x * 2.0f;
+
+			ImGui::SameLine(std::max(at - wide - gap, start));
+			ImGui::PushStyleColor(ImGuiCol_Text, Theme::Bad);
+			if (Controls::TextButton(icon.c_str(), label.c_str(), "Shows the Output Log"))
+				Work.ShowPanel("Output Log");
+			ImGui::PopStyleColor();
+		}
+	}
+
+	void Interface::Export(const Exporter& exporter, const nlohmann::json& options)
+	{
+		ExportRequest request;
+		request.Path = exporter.Extension.empty()
+			? Dialog::Folder("Export to")
+			: Dialog::Save("Export", { { exporter.Label, "*" + exporter.Extension } },
+				  Work.Project / ("scene" + exporter.Extension));
+		if (options.is_object())
+			request.Options = options;
+		if (!request.Path.empty())
+			Work.Export(exporter.Name, request);
+	}
+
+	// What an exporter wants to know first. It is kept for the next time.
+	void Interface::DrawExport()
+	{
+		const Exporter* exporter = Exporting.empty() ? nullptr : Registry::Find<Exporter>(Exporting);
+		if (!exporter)
+			return;
+
+		const std::string title = std::format("Export {}###export", exporter->Label);
+		if (!ImGui::IsPopupOpen(title.c_str()))
+			ImGui::OpenPopup(title.c_str());
+
+		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		ImGui::SetNextWindowSize(ImVec2(Theme::Px(420.0f), 0.0f));
+		if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_NoResize))
+			return;
+
+		nlohmann::json& options = Work.Settings("Export")[exporter->Name];
+		if (Controls::BeginProperties("##options"))
+		{
+			Controls::Values(exporter->Options(), options);
+			Controls::EndProperties();
+		}
+		ImGui::Spacing();
+		ImGui::PushStyleColor(ImGuiCol_Button, Theme::Accent());
+		const bool go = ImGui::Button("Export", ImVec2(Theme::Px(110.0f), 0.0f));
 		ImGui::PopStyleColor();
+
+		ImGui::SameLine();
+		if (go || ImGui::Button("Cancel", ImVec2(Theme::Px(110.0f), 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+		{
+			ImGui::CloseCurrentPopup();
+			Exporting.clear();
+			if (go)
+				Export(*exporter, options);
+		}
+		ImGui::EndPopup();
 	}
 
 	void Interface::DrawQuestions()
 	{
+		DrawExport();
 		if (!LayoutName.empty())
 			ImGui::OpenPopup("Save layout###layout");
 
