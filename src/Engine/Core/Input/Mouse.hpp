@@ -17,11 +17,18 @@ namespace IzEngine
 		static void ProcessRaw(const void* input);
 
 		static void Hold(bool state);
+		static void Take(const vec2& at);
 		static bool IsHeld();
+		static bool IsTaken();
 		static void Follow();
 
 	private:
 		static inline vec2 HeldAt;
+		static inline vec2 HeldMoved;
+		static inline bool IsAbsolute = false; // It says where it is and not how far it went, as on a remote desktop.
 		static inline bool Held = false;
+		static inline bool Taken = false;
+
+		static void Pin();
 	};
 }

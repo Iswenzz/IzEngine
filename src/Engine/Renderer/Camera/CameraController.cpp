@@ -8,18 +8,24 @@ namespace IzEngine
 	void CameraController::Look(Camera& camera, const vec2& motion) const
 	{
 		const vec3 forward = camera.Forward();
-		const float yaw = std::atan2(forward.x, -forward.z) + glm::radians(motion.x * Settings.RotationSpeed);
+		const vec3 right = camera.Right();
+
+		// Straight up or down only the side still says which way it is turned.
+		const bool steep = std::abs(forward.y) > 0.99f;
+		const float turned = steep ? std::atan2(right.z, right.x) : std::atan2(forward.x, -forward.z);
+		const float yaw = turned + glm::radians(motion.x * Settings.RotationSpeed);
 		const float pitch =
 			std::asin(std::clamp(forward.y, -1.0f, 1.0f)) - glm::radians(motion.y * Settings.RotationSpeed);
 		camera.Rotation = glm::angleAxis(-yaw, vec3(0, 1, 0))
 			* glm::angleAxis(std::clamp(pitch, glm::radians(-89.5f), glm::radians(89.5f)), vec3(1, 0, 0));
 	}
 
+	// Around the pivot, which stays where it is in the picture.
 	void CameraController::Orbit(Camera& camera, const vec2& motion) const
 	{
-		const float distance = glm::distance(camera.Position, Pivot);
+		const vec3 away = glm::inverse(camera.Rotation) * (camera.Position - Pivot);
 		Look(camera, motion);
-		camera.Position = Pivot - camera.Forward() * distance;
+		camera.Position = Pivot + camera.Rotation * away;
 	}
 
 	// What is as far as the pivot stays under the mouse. Height is that of the picture.

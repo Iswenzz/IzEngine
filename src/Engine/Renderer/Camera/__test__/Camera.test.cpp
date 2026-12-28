@@ -88,6 +88,43 @@ TEST(CameraController, OrbitsAtItsDistance)
 	ExpectNear(camera.Forward() * 7.0f, -camera.Position);
 }
 
+TEST(CameraController, OrbitsWithoutAJump)
+{
+	Camera camera;
+	camera.Position = vec3(3.0f, 2.0f, 9.0f);
+	CameraController controller;
+	controller.Pivot = vec3(1.0f, 0.5f, -2.0f);
+
+	const vec3 position = camera.Position;
+	const vec3 seen = Seen(camera, controller.Pivot);
+	controller.Orbit(camera, vec2(0.0f));
+	ExpectNear(camera.Position, position);
+
+	controller.Orbit(camera, vec2(300.0f, 80.0f));
+	EXPECT_GT(glm::distance(camera.Position, position), 1.0f);
+	ExpectNear(Seen(camera, controller.Pivot), seen);
+}
+
+TEST(CameraController, KeepsItsHeadingFromStraightAbove)
+{
+	for (const float side : { -1.0f, 1.0f })
+	{
+		for (const float turn : { 0.0f, 70.0f, 180.0f, -110.0f })
+		{
+			Camera camera;
+			camera.Rotation = glm::angleAxis(glm::radians(-turn), vec3(0, 1, 0))
+				* glm::angleAxis(glm::radians(90.0f * side), vec3(1, 0, 0));
+			const vec3 right = camera.Right();
+
+			CameraController controller;
+			controller.Look(camera, vec2(0.0f, 0.0f));
+			ExpectNear(camera.Right(), right);
+			controller.Look(camera, vec2(0.0f, 300.0f * side));
+			ExpectNear(camera.Right(), right);
+		}
+	}
+}
+
 TEST(CameraController, SlidesWithTheMouse)
 {
 	for (const CameraMode mode : { CameraMode::Perspective, CameraMode::Orthographic })

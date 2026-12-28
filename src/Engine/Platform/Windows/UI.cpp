@@ -1,6 +1,7 @@
 #include "Base.hpp"
 
 #include "Engine/Backend/ImGUI/Common.hpp"
+#include "Engine/Core/Input/Mouse.hpp"
 #include "Engine/Core/System/Window.hpp"
 
 #include <imgui_impl_win32.h>
@@ -23,6 +24,32 @@ namespace IzEngine
 	void UI::Follow()
 	{
 		ImGui_ImplWin32_NewFrame();
+
+		// ImGui asks for the cursor by itself as well. Nowhere is the last word of this frame.
+		if (Mouse::IsTaken())
+			ImGui::GetIO().AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+	}
+
+	// A release is none of them: ImGui may have seen the press.
+	static bool IsMouse(int msg)
+	{
+		switch (msg)
+		{
+		case WM_MOUSEMOVE:
+		case WM_NCMOUSEMOVE:
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONDBLCLK:
+		case WM_RBUTTONDOWN:
+		case WM_RBUTTONDBLCLK:
+		case WM_MBUTTONDOWN:
+		case WM_MBUTTONDBLCLK:
+		case WM_XBUTTONDOWN:
+		case WM_XBUTTONDBLCLK:
+		case WM_MOUSEWHEEL:
+		case WM_MOUSEHWHEEL:
+			return true;
+		}
+		return false;
 	}
 
 	// The window's messages as ImGui's input. True for what is the interface's alone.
@@ -40,7 +67,7 @@ namespace IzEngine
 				return true;
 			break;
 		}
-		if (!Open)
+		if (!Open || (Mouse::IsTaken() && IsMouse(msg)))
 			return false;
 
 		{

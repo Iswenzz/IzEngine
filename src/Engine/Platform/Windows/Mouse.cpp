@@ -60,6 +60,8 @@ namespace IzEngine
 
 		LastDelta = vec2{ raw.data.mouse.lLastX, raw.data.mouse.lLastY };
 		Delta += LastDelta;
+		IsAbsolute = raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE;
+		HeldMoved += LastDelta;
 
 		if (raw.data.mouse.usButtonFlags & RI_MOUSE_WHEEL)
 			ScrollDelta += static_cast<short>(raw.data.mouse.usButtonData) / static_cast<float>(WHEEL_DELTA);
@@ -83,14 +85,16 @@ namespace IzEngine
 	// Hides the cursor and keeps it in place, so that a drag never ends at the edge of the screen.
 	void Mouse::Hold(bool state)
 	{
+		Taken = Taken && state;
 		if (state == Held || Window::IsHidden)
 			return;
 
 		Held = state;
-		HeldDelta = {};
+		HeldDelta = HeldMoved = {};
 
 		if (!state)
 		{
+			ClipCursor(nullptr);
 			while (ShowCursor(TRUE) < 0)
 				;
 			return;
@@ -101,6 +105,19 @@ namespace IzEngine
 
 		while (ShowCursor(FALSE) >= 0)
 			;
+		Pin();
+	}
+
+	// Holds it for a game, at a place of the screen: until it is let go, the interface hears nothing of it.
+	void Mouse::Take(const vec2& at)
+	{
+		Hold(true);
+		Taken = true;
+		if (!Held)
+			return;
+
+		HeldAt = at;
+		Pin();
 	}
 
 	bool Mouse::IsHeld()
@@ -108,7 +125,22 @@ namespace IzEngine
 		return Held;
 	}
 
-	// Once a frame. Lets go when another program comes to the front.
+	bool Mouse::IsTaken()
+	{
+		return Taken;
+	}
+
+	// Moved back alone, it would still be over something else in between, and a click would go there.
+	void Mouse::Pin()
+	{
+		const RECT spot = { static_cast<LONG>(HeldAt.x), static_cast<LONG>(HeldAt.y), static_cast<LONG>(HeldAt.x) + 1,
+			static_cast<LONG>(HeldAt.y) + 1 };
+		ClipCursor(IsAbsolute ? nullptr : &spot);
+		SetCursorPos(spot.left, spot.top);
+	}
+
+	// Once a frame. The cursor stops at the edges of the screen and Windows speeds it up, so the mouse itself is asked.
+	// Lets go when another program comes to the front.
 	void Mouse::Follow()
 	{
 		if (!Held)
@@ -116,10 +148,13 @@ namespace IzEngine
 
 		POINT at = { 0 };
 		GetCursorPos(&at);
-		HeldDelta = vec2(at.x, at.y) - HeldAt;
-		SetCursorPos(static_cast<int>(HeldAt.x), static_cast<int>(HeldAt.y));
+		const vec2 moved = std::exchange(HeldMoved, vec2(0.0f));
+		HeldDelta = IsAbsolute ? vec2(at.x, at.y) - HeldAt : moved;
 
+		// Windows forgets the pin whenever another window comes to the front.
 		if (Window::IsBehind())
 			Hold(false);
+		else
+			Pin();
 	}
 }
