@@ -3,6 +3,9 @@
 TEXTURECUBE(SkyMap, 0);
 TEXTURE2D(CloudMap, 1);
 
+#define SkyIsLinear cb1[0].x
+#define SkyMip cb1[0].y
+
 float3 Gradient(float3 d)
 {
 	float zenith = saturate(d.y);
@@ -40,7 +43,10 @@ float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 	float3 color = Horizon;
 
 	if (SkyKind == 1.0)
-		color = ToLinear(SAMPLE_CUBE(SkyMap, SkyDirection(d), 0).rgb) * SkyTint * SkyIntensity;
+	{
+		color = SAMPLE_CUBE(SkyMap, SkyDirection(d), SkyMip).rgb;
+		color = (SkyIsLinear > 0.5 ? color : ToLinear(color)) * SkyTint * SkyIntensity;
+	}
 	else if (SkyKind == 0.0)
 		color = Gradient(d);
 	return float4(Sane(color), 1.0);

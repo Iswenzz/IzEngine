@@ -1,0 +1,11 @@
+{
+	"Name": "Media",
+	"Label": "Pictures, Sounds and Skies",
+	"Version": "1.0",
+	"Description": "Opens single pictures, sounds and skies",
+	"Author": "Iswenzz",
+	"Interface": 3,
+	"Kind": "Runtime",
+	"Enabled": true,
+	"Dependencies": []
+}

@@ -5,6 +5,8 @@ endif()
 target_sources(IzEngine PRIVATE
 	Asset.hpp
 	Asset.cpp
+	AssetFile.hpp
+	AssetFile.cpp
 	BlockDecoder.hpp
 	BlockDecoder.cpp
 	DDS.hpp
@@ -13,5 +15,9 @@ target_sources(IzEngine PRIVATE
 	Images.cpp
 	Library.hpp
 	Library.cpp
+	Panorama.hpp
+	Panorama.cpp
+	ShaderPart.hpp
+	ShaderPart.cpp
 	Shapes.hpp
 	Shapes.cpp)

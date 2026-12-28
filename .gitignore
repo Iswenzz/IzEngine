@@ -6,3 +6,5 @@ build/
 # Plugins of others, each cloned here from its own repository
 /src/Plugins/*/
 !/src/Plugins/GLTF/
+!/src/Plugins/Looks/
+!/src/Plugins/Media/
