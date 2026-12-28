@@ -14,6 +14,8 @@ add_test(NAME Editor.Start
 	COMMAND ${PWSH} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/start.ps1 -Bin ${BIN} -Out ${OUT}/start)
 add_test(NAME Editor.MCP
 	COMMAND ${PWSH} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/mcp.ps1 -Bin ${BIN} -Out ${OUT}/mcp)
+add_test(NAME Editor.Features
+	COMMAND ${PWSH} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/features.ps1 -Bin ${BIN} -Out ${OUT}/features)
 add_test(NAME Editor.LeftWork
 	COMMAND ${PWSH} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/left.ps1 -Bin ${BIN} -Out ${OUT}/left)
 add_test(NAME Render.Pictures
@@ -29,5 +31,5 @@ if(BUILD_EDITOR_TESTS)
 endif()
 
 # They share the graphics card.
-set_tests_properties(Editor.BrokenPlugins Editor.Start Editor.MCP Editor.LeftWork Render.Pictures Render.Cycles PROPERTIES
+set_tests_properties(Editor.BrokenPlugins Editor.Start Editor.MCP Editor.Features Editor.LeftWork Render.Pictures Render.Cycles PROPERTIES
 	LABELS picture RUN_SERIAL TRUE SKIP_RETURN_CODE 77 TIMEOUT 3600)

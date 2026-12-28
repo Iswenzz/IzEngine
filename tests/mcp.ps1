@@ -148,8 +148,49 @@ Assert 'the material did not come back' ([math]::Abs((Invoke-Tool $editor get_ma
 $second = Invoke-Tool $editor render_view @{ position = 5, 4, 6; target = 1, 1, 0; width = 320; height = 180 }
 Assert 'another colour gave the same picture' ($picture -ne $second)
 [void](Invoke-Tool $editor undo)
+
+Write-Host '--- another look'
+$views = @{ position = 5, 4, 6; target = 1, 1, 0; width = 320; height = 180 }
+$sky = (Invoke-Tool $editor list_entities @{ component = 'Environment' }).items.id
+$looks = Invoke-Tool $editor list_looks @{ check = $true }
+Assert 'the usual pipeline is missing' ($looks.pipelines.Default.passes.name -contains 'Tone')
+Assert 'the example looks are missing' ($looks.pipelines.Toon.help -and $looks.shaders.Ink.from -eq 'Looks')
+Assert 'a value does not say what it takes' ($looks.shaders.Ink.values.Width.range[1] -eq 6 -and $looks.shaders.Ink.values.Width.default -eq 1.25)
+Assert "shaders are broken: $($looks.faults | ConvertTo-Json -Compress)" (-not $looks.faults.PSObject.Properties.Name)
+[void](Invoke-Tool $editor change_entity @{ id = $sky; components = @{ Environment = @{ Pipeline = 'Toon'; Effects = @('Ink', @{ Name = 'Ink'; Values = @{ Width = 3 } }) } } })
+Assert 'another pipeline gave the same picture' ((Invoke-Tool $editor render_view $views) -ne $picture)
+Invoke-Tool $editor change_entity @{ id = $sky; components = @{ Environment = @{ Pipeline = 'Nothing' } } } 'only'
+Invoke-Tool $editor change_entity @{ id = $sky; components = @{ Environment = @{ Effects = @(@{ Name = 'Ink'; Values = @{ Nothing = 3 } }) } } } 'no value Nothing'
+Invoke-Tool $editor change_material @{ id = $paint.id; values = @{ Shader = 'Ink' } } 'only'
+[void](Invoke-Tool $editor undo)
+[void](New-Item -ItemType Directory -Force $looks.folder)
+Set-Content "$($looks.folder)/Hot.hlsli" "// Glows.`nuniform float Much = 2.0; // 0..9`nMaterial Read(Varyings input) { Material m = Standard(input); m.Emission += Much; return m; }"
+Assert 'a new shader was not taken up' ((Invoke-Tool $editor list_looks).shaders.Hot.help -eq 'Glows.')
+[void](Invoke-Tool $editor change_material @{ id = $paint.id; values = @{ Shader = @{ Name = 'Hot'; Values = @{ Much = 4 } } } })
+Assert 'its shader changed nothing' ((Invoke-Tool $editor render_view $views) -ne $picture)
+Set-Content "$($looks.folder)/Hot.hlsli" 'Material Read(Varyings input) { return Nonsense(input); }'
+Assert 'nobody says what is wrong with it' ((Invoke-Tool $editor list_looks @{ check = $true }).faults.'Hot.hlsli' -match 'Nonsense')
+Assert 'a broken shader was not left out' ((Invoke-Tool $editor render_view $views) -eq $picture)
+[void](Invoke-Tool $editor undo)
+Remove-Item $looks.folder -Recurse
+Assert 'a shader that is gone is still there' ($null -eq (Invoke-Tool $editor list_looks).shaders.Hot)
+
 Assert 'the old colour did not come back' (Test-Near (Invoke-Tool $editor get_material @{ id = $paint.id }).values.Color (0.8, 0.1, 0.1, 1))
 Assert 'the old picture did not come back' ((Invoke-Tool $editor render_view @{ position = 5, 4, 6; target = 1, 1, 0; width = 320; height = 180 }) -eq $picture)
+
+Write-Host '--- playing'
+Invoke-Tool $editor act @{} 'nothing is played'
+$begun = Invoke-Tool $editor play @{ position = 6, 3, 6; target = 1, 2.35, 0 }
+Assert 'the player is somewhere else' ([math]::Abs($begun.eyes[0] - 6) -lt 0.05 -and [math]::Abs($begun.eyes[2] - 6) -lt 0.05)
+$landed = Invoke-Tool $editor act @{ seconds = 1.5 }
+Assert 'the player did not land on the floor' ($landed.onGround -and [math]::Abs($landed.position[1]) -lt 0.05)
+Assert 'the ball is not in front' ($landed.looksAt.entity -eq $ball.id)
+$walked = Invoke-Tool $editor act @{ move = 0, 1; seconds = 0.5 }
+Assert 'the player did not walk' ($walked.position[0] -lt $landed.position[0] - 1)
+Assert 'the picture is not what the player sees' ((Invoke-Tool $editor render_view @{ width = 320; height = 180 }) -ne $picture)
+Assert 'it does not say that it plays' ((Invoke-Tool $editor scene_info).playing)
+Assert 'playing changed the scene' ((Invoke-Tool $editor stop_playing).entities -eq 4 -and -not (Invoke-Tool $editor scene_info).playing)
+
 $saved = Invoke-Tool $editor save_scene @{ path = 'made.iz' }
 Assert 'the scene is not there' (Test-Path "$Root/made.iz")
 [IO.File]::WriteAllBytes("$Root/map.iz", [byte[]](0x28, 0xB5, 0x2F, 0xFD, 1, 2, 3))
@@ -162,6 +203,51 @@ Assert 'the plugin exported something else' ((Get-Content "$Root/count.sample") 
 Remove-Item "$Root/count.sample"
 Assert 'the plugin counted wrong' ((Invoke-Tool $editor good_count @{ to = 5 }).counted -eq 5)
 Invoke-Tool $editor good_count @{ to = 51 } 'at most'
+
+Write-Host '--- code of a game'
+Remove-Item "$Root/Code" -Recurse -ErrorAction Ignore
+$built = Invoke-Tool $editor build_code
+Assert "the example was not built: $($built.errors)" ($built.good -and $built.components -contains 'Spinner')
+$pad = Invoke-Tool $editor create_entity @{ name = 'Pad'; shape = 'Cube'; position = 5, 0.1, 0; scale = 2, 0.2, 2
+	components = @{ Spinner = @{ Speed = 30; Throw = 6 } } }
+[void](Invoke-Tool $editor play @{ position = 5, 1.85, 0; target = 5, 1.85, -5 })
+$thrown = Invoke-Tool $editor act @{ seconds = 0.3 }
+Assert 'the pad did not throw the player' ($thrown.position[1] -gt 0.5 -and -not $thrown.onGround)
+[void](Invoke-Tool $editor stop_playing)
+$code = Get-Content "$Root/Code/Spinner.cpp" -Raw
+$code.Replace('Throw = 8.0f;', "Throw = 8.0f;`n`tfloat Height = nothing;") | Set-Content "$Root/Code/Spinner.cpp"
+Invoke-Tool $editor play @{} 'changed since it was built'
+$broken = Invoke-Tool $editor build_code
+Assert 'a mistake was not named' (-not $broken.good -and $broken.errors[0] -match '^Spinner.cpp\(\d+,\d+\).*nothing')
+Assert 'the last good code is gone' ($null -ne (Invoke-Tool $editor list_components).Spinner)
+$code.Replace('Throw = 8.0f;', "Throw = 8.0f;`n`tint Height = 3;") | Set-Content "$Root/Code/Spinner.cpp"
+Assert 'the mended code was not built' ((Invoke-Tool $editor build_code).good)
+$values = (Invoke-Tool $editor get_entity @{ id = $pad.id }).components.Spinner
+Assert 'new code lost the old values' ($values.Speed -eq 30 -and $values.Throw -eq 6)
+
+$prefab = Invoke-Tool $editor save_prefab @{ ids = @($pad.id); path = 'Pad.iz' }
+Invoke-Tool $editor save_prefab @{ ids = @($pad.id); path = 'made.iz' } 'open scene'
+$code.Replace('Owner->SetLocal(place);', @'
+Owner->SetLocal(place);
+		if (game.Time() > 0.5f && !Spawned)
+			game.Spawn("Pad", { .Position = vec3(-5.0f, 0.1f, 0.0f) }).Get<Spinner>()->Spawned = true;
+		Spawned |= game.Time() > 0.5f;
+	}
+
+	bool Spawned = false;
+
+	void Frame(Play::Game&, float) override
+	{
+'@).Replace('Step(Play::Game&,', 'Step(Play::Game& game,') | Set-Content "$Root/Code/Spinner.cpp"
+$built = Invoke-Tool $editor build_code
+Assert "the spawning code was not built: $($built.errors)" $built.good
+[void](Invoke-Tool $editor play @{ position = -5, 1.65, 6; target = -5, 0.15, 1 })
+Assert 'the prefab is there too early' ((Invoke-Tool $editor act @{ seconds = 0.1 }).looksAt.name -ne 'Pad')
+$spawned = Invoke-Tool $editor act @{ seconds = 1 }
+Assert 'the prefab was not spawned' ($spawned.looksAt.name -eq 'Pad')
+[void](Invoke-Tool $editor stop_playing)
+[void](Invoke-Tool $editor delete_entities @{ ids = @($pad.id) })
+[void](Invoke-Tool $editor save_scene)
 
 Write-Host '--- importing'
 $formats = Invoke-Tool $editor list_formats
@@ -227,7 +313,8 @@ Invoke-Tool $editor run_program @{ path = 'cmd.exe' } 'no such tool'
 $after = Invoke-Tool $editor scene_info
 Assert 'something refused was left behind' ($after.entities -eq 4 -and -not $after.unsaved)
 Assert 'a file was written outside' (-not (Get-ChildItem $Outside -Recurse) -and (Test-Path 'C:/a.iz', "$env:APPDATA/a.iz") -notcontains $true)
-Assert 'something else was written' ((Get-ChildItem $Root -Recurse -File).Name -join ' ' -eq 'made.iz')
+$files = (Get-ChildItem $Root -Recurse -File | Where-Object FullName -NotLike "$Root\Code\build\*").Name | Sort-Object
+Assert "something else was written: $files" ("$files" -eq '.gitignore CMakeLists.txt made.iz Pad.iz Spinner.cpp')
 
 Write-Host '--- broken requests'
 foreach ($line in '{', '[]', '7', '{"id":1}', '{"id":1,"method":"nothing"}', '{"id":1,"method":"tools/call","params":[]}', ('[' * 200000), ('{"id":1,"method":"tools/call","params":' + '[' * 200000 + ']' * 200000 + '}'), ('"' + 'a' * 2000000 + '"'), ('"' + 'a' * 17MB + '"')) {
@@ -236,6 +323,8 @@ foreach ($line in '{', '[]', '7', '{"id":1}', '{"id":1,"method":"nothing"}', '{"
 	Assert "no error for $($line.Substring(0, [math]::Min(60, $line.Length)))" ($null -ne $answer.error)
 	Assert "it answers nothing after $($line.Length) characters" ($null -ne (Send-Request $editor 'ping').result)
 }
+$ground = Invoke-Tool $editor new_scene @{ discard = $true; level = $true }
+Assert 'the new scene has no level' ($ground.entities -gt 30 -and [math]::Abs($ground.bounds.max[1] - 4) -lt 1e-3)
 [void](Invoke-Tool $editor new_scene @{ discard = $true })
 
 Write-Host '--- requests that name their version'
