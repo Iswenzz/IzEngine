@@ -11,6 +11,8 @@ project leaves them out of its own `vcpkg.json`.
 | `BUILD_SCENE` | on in this repository, off inside another project | Scenes and the 3D renderer |
 | `BUILD_EXAMPLES` | on in this repository, off inside another project | The programs of `src/Examples`. Needs the scene |
 | `BUILD_EDITOR` | off | The Editor and `src/Plugins`, with the engine as a DLL. Needs the scene |
+| `BUILD_JOLT` | as `BUILD_EDITOR` | Physics. Without it nothing falls and nothing is solid. Needs the scene |
+| `BUILD_MINIAUDIO` | as `BUILD_EDITOR` | Sound. Without it a game is quiet. Needs the scene |
 | `BUILD_CEF` | off | Web pages as textures |
 | `BUILD_OPENXR` | off | Headsets |
 | `BUILD_VULKAN` | off | A Vulkan bridge for headsets. It is not a renderer |
@@ -29,6 +31,7 @@ They draw through whichever API is on.
 | DirectX 11 | | ● | ● |
 | 2D, text, HUD, camera | ● | ● | ● |
 | Scenes and 3D | | ● | ● |
+| Physics and sound | | | ● |
 
 ## Presets
 

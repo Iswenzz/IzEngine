@@ -70,7 +70,7 @@ IZ_PLUGIN(DotsModule)
 	"Version": "1.0",
 	"Description": "Opens .dots files",
 	"Author": "Iswenzz",
-	"Interface": 2
+	"Interface": 3
 }
 ```
 
@@ -92,11 +92,18 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 | --- | --- |
 | `Importer`, `Exporter` | Files, or whole games, in and out |
 | `AssetType` | How a kind of asset looks in the Content Browser |
-| `RenderPass` | Drawing of its own inside the 3D frame |
+| `Render::PassAddition` | A pass of its own in the 3D frame, or in place of one. See [Looks](looks.md) |
+| `Render::Pipeline` | A whole way to draw a frame, by a name that scenes can pick |
+| `Play::Movement`, `Play::Action`, `Play::SystemType` | Ways to walk, keys, and what runs in a [game](games.md) |
+| `Physics::Solver`, `Audio::Driver` | Another library for physics or sound |
 | `Panel` | A window of the Editor, which is a [`Frame`](interface.md) that gets the Editor to draw with |
 | `SettingsPage`, `Overlay` | A page of its Preferences, and drawing over its picture |
 | `Command`, `MenuItem`, `ToolbarButton` | Something to do, and the ways to reach it |
 | `MCP::Tool` | Something an AI may ask for |
+
+Shaders need no line of code: those in the `Shaders` folder beside the DLL are there while the plugin is loaded.
+
+An exporter whose `Options` are not empty gets a dialog that asks for them.
 
 `World::ComponentTypes::Add<T>` adds a component. Its fields appear in the Editor, and are saved and undone by
 themselves. `context.Start` runs slow work in the background.
@@ -128,7 +135,7 @@ to copy.
 ## A plugin with a solution of its own
 
 A plugin in another repository stays out of the engine's solution and builds against the finished engine. Clone it into
-`src/Plugins`: git ignores every folder there except `GLTF`. Its `CMakeLists.txt`:
+`src/Plugins`: git ignores every folder there except `GLTF`, `Looks` and `Media`. Its `CMakeLists.txt`:
 
 ```cmake
 cmake_minimum_required(VERSION 4.2)

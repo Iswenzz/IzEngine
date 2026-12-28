@@ -4,17 +4,24 @@
 
 ![The Editor](images/editor.png)
 
+A new scene has a small level to walk through, with squares of one metre. `File > New Empty Scene` has only the sky and
+the sun, and `Show > Grid` turns off the lines at height 0.
+
 | Part | What it does |
 | --- | --- |
+| Play | Walk through the scene and run its code: see [Games](games.md) |
 | Viewport | Fly, orbit, pick, move, rotate and scale, with snapping |
 | View modes | Lit, unlit, wireframe, baked light, color, normal, roughness, metallic, occlusion, reflectance, depth and collision |
 | Outliner | The tree of entities: search, hide, lock, group |
 | Details | The fields of what is selected, also those of a plugin's components |
 | World Settings | Sky, sun, fog, water, exposure and colours |
-| Content Browser | Meshes, materials and textures with thumbnails |
+| Content Browser | Meshes, materials, textures and sounds with thumbnails |
 | History | Every step of undo |
 | Plugins | Load, unload and reload, and why one failed |
 | Statistics, Jobs, Output Log | Timings of each pass, slow work, messages |
+
+A picture, a sound or a sky is opened or dropped in like a scene. A sky is a `.hdr` file: it lights the scene, and the sun
+in it becomes one that casts shadows.
 
 After a crash, the next start offers the unsaved work back.
 
@@ -49,8 +56,10 @@ The Editor has no console of its own, so a terminal does not wait for it. In Pow
 }
 ```
 
-A script loads only the plugins in the folders it names. Other paths count from the script's folder. Other steps are `new`, `import`, `export`, `set`, `place`, `material`, `select`,
-`undo`, `redo`, `command`, `describe`, `measure` and `plugin`. [Batch.cpp](../src/Editor/Core/Batch.cpp) has them all.
+A script loads only the plugins in the folders it names. Other paths count from the script's folder. Other steps are `new`
+(empty, or with `"level": true`), `import`, `export`, `set`, `place`, `material`, `select`, `undo`, `redo`, `command`,
+`describe`, `measure`, `plugin`, and for a game `code`, `play`, `act` and `stop`.
+[Batch.cpp](../src/Editor/Core/Batch.cpp) has them all.
 
 ## For an AI
 
@@ -60,15 +69,19 @@ A script loads only the plugins in the folders it names. Other paths count from 
 
 | Tools | For |
 | --- | --- |
-| `scene_info`, `list_entities`, `get_entity`, `list_assets`, `list_components`, `get_material`, `list_formats` | Looking at what is there |
+| `scene_info`, `list_entities`, `get_entity`, `list_assets`, `list_components`, `list_looks`, `get_material`, `list_formats` | Looking at what is there |
 | `create_entity`, `change_entity`, `duplicate_entities`, `delete_entities`, `create_material`, `change_material` | Changing it |
 | `render_view`, `set_camera`, `select_entities`, `trace` | Seeing it, and finding what is at a place |
+| `build_code`, `save_prefab`, `play`, `act`, `stop_playing` | Making a game, and playing it |
 | `new_scene`, `open_file`, `import`, `export`, `save_scene`, `undo`, `redo` | Files and history |
 
 Plugins add tools of their own.
 
-It writes only below the folders given with `--root`, starts no programs, and reaches nothing from another computer or
-another user.
+An AI can change how a scene looks as well: it writes a shader into the `Shaders` folder that `list_looks` names, asks
+`list_looks` what the compiler has against it, and sets it in the scene or a material. See [Looks](looks.md).
+
+It writes only below the folders given with `--root`, starts no programs but the compiler for a game's code, and
+reaches nothing from another computer or another user.
 
 `Editor --mcp --attach` lets the AI work in the Editor you have open. You allow that first with Tools > AI Access. Its
 changes are in the same undo history as yours.

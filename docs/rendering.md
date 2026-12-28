@@ -227,9 +227,15 @@ int main()
 | `ReflectionProbe` | What mirrors show around a place |
 | `Decal` | A picture laid over what is below it |
 | `Camera` | A view to go back to |
-| `Collision`, `Effect`, `Sound`, `Data` | Kept, shown and exported. Nothing is simulated or played |
+| `Body`, `Character`, `Collision`, `Sound` | What a [game](games.md) is made of. The renderer only shows where they are |
+| `Effect`, `Data` | Kept, shown and exported. Nothing is simulated or played |
+
+The sky is a gradient, a colour or a cube. `Assets::Panorama` makes a cube of a `.hdr` picture, and takes the sun out of it
+to be the one that casts shadows. The light of the scene then comes from that sky.
 
 For a view that moves, keep a `ViewTargets` and call `Render` each frame. `Shoot` is for one finished picture.
+
+How all this looks can be changed, down to every pass of the frame: see [Looks](looks.md).
 
 ## What DirectX 9 leaves out
 
@@ -244,4 +250,5 @@ The 3D renderer works on both. On DirectX 9 these are missing:
 ## Shaders
 
 There is one HLSL source for both APIs, in `resources/shaders`, and it is compiled into the engine.
-`RHI::Shaders::SetOverride` names a folder to read them from instead, for working on them.
+`RHI::Shaders::SetOverride` names a folder to read them from instead, for working on them. Shaders of your own need no
+change there: [Looks](looks.md) says where they go.
