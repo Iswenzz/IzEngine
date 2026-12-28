@@ -333,6 +333,111 @@ namespace IzEngine
 		edit.Finished |= held.empty() || onward;
 	}
 
+	// One of the names a property may have; none is what the engine does by itself.
+	static bool EditName(const Property& property, std::string& name, bool mixed, const char* none)
+	{
+		const std::string before = name;
+		const std::vector<std::string> names = property.Names();
+		const bool known = name.empty() || std::ranges::contains(names, name);
+
+		if (!known)
+			ImGui::PushStyleColor(ImGuiCol_Text, Theme::Bad);
+		const bool open = ImGui::BeginCombo("##value", mixed ? "Different values" : name.empty() ? none : name.c_str());
+		if (!known)
+			ImGui::PopStyleColor();
+		if (!open)
+			return false;
+
+		bool picked = ImGui::Selectable(none, name.empty() && !mixed);
+		if (picked)
+			name.clear();
+		for (const std::string& other : names)
+		{
+			if (ImGui::Selectable(other.c_str(), other == name && !mixed))
+			{
+				name = other;
+				picked = true;
+			}
+		}
+		ImGui::EndCombo();
+		return picked && (mixed || name != before);
+	}
+
+	// A row for each. Only values that are not as they come are kept.
+	PropertyEdit Controls::Values(std::span<const Parameter> parameters, nlohmann::json& values)
+	{
+		PropertyEdit edit;
+		for (const Parameter& parameter : parameters)
+		{
+			Loose loose = Properties::Take(parameter, values);
+			const Loose usual = Properties::Take(parameter, nullptr);
+			const PropertyEdit now = Row(parameter.About, &loose, &usual);
+
+			edit.Started |= now.Started;
+			edit.Changed |= now.Changed;
+			edit.Finished |= now.Finished;
+			if (!now.Changed)
+				continue;
+
+			if (!Properties::Equal(parameter.About, &loose, &usual))
+				values[parameter.About.Name] = Properties::Read(parameter.About, &loose);
+			else if (values.is_object())
+				values.erase(parameter.About.Name);
+			if (values.empty())
+				values = nullptr;
+		}
+		return edit;
+	}
+
+	static void EditValues(const Property& property, Pick& pick, PropertyEdit& edit)
+	{
+		if (pick.Name.empty() || !property.Parameters)
+			return;
+
+		ImGui::Indent();
+		const PropertyEdit now = Controls::Values(property.Parameters(pick.Name), pick.Values);
+		ImGui::Unindent();
+
+		edit.Started |= now.Started;
+		edit.Changed |= now.Changed;
+		edit.Finished |= now.Finished;
+	}
+
+	// Each with its values, in the order they come; the last row adds one.
+	static void EditPicks(const Property& property, std::vector<Pick>& picks, PropertyEdit& edit)
+	{
+		std::optional<size_t> removed;
+		std::optional<size_t> raised;
+
+		for (size_t i = 0; i < picks.size(); i++)
+		{
+			ImGui::PushID(static_cast<int>(i));
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn();
+			ImGui::TableNextColumn();
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(picks[i].Name.c_str());
+			ImGui::SameLine(ImGui::GetContentRegionAvail().x - ImGui::GetFrameHeight() * 2.0f);
+
+			ImGui::BeginDisabled(i == 0);
+			if (Controls::IconButton(Theme::Icon("arrow-up"), "Earlier"))
+				raised = i;
+			ImGui::EndDisabled();
+			ImGui::SameLine(0.0f, 0.0f);
+
+			if (Controls::IconButton(Theme::Icon("trash"), "Remove"))
+				removed = i;
+			EditValues(property, picks[i], edit);
+			ImGui::PopID();
+		}
+		if (raised)
+			std::swap(picks[*raised], picks[*raised - 1]);
+		if (removed)
+			picks.erase(picks.begin() + static_cast<ptrdiff_t>(*removed));
+		if (raised || removed)
+			edit.Started = edit.Changed = edit.Finished = true;
+	}
+
 	PropertyEdit Controls::Row(const Property& property, void* object, const void* defaults, bool mixed)
 	{
 		PropertyEdit edit;
@@ -410,8 +515,31 @@ namespace IzEngine
 			break;
 		}
 		case PropertyType::String:
-			Note(edit, ImGui::InputText("##value", static_cast<std::string*>(value)));
+			if (property.Names)
+				once(EditName(property, *static_cast<std::string*>(value), mixed, "Usual"));
+			else
+				Note(edit, ImGui::InputText("##value", static_cast<std::string*>(value)));
 			break;
+		case PropertyType::Pick:
+		{
+			auto& pick = *static_cast<Pick*>(value);
+			if (EditName(property, pick.Name, mixed, "Usual"))
+			{
+				pick.Values = nullptr;
+				once(true);
+			}
+			break;
+		}
+		case PropertyType::Picks:
+		{
+			std::string added;
+			if (EditName(property, added, false, "Add one"))
+			{
+				static_cast<std::vector<Pick>*>(value)->push_back({ added });
+				once(true);
+			}
+			break;
+		}
 		case PropertyType::Choice:
 		{
 			int& at = *static_cast<int*>(value);
@@ -471,6 +599,10 @@ namespace IzEngine
 				once(true);
 			}
 		}
+		if (!mixed && property.Type == PropertyType::Pick)
+			EditValues(property, *static_cast<Pick*>(value), edit);
+		if (!mixed && property.Type == PropertyType::Picks)
+			EditPicks(property, *static_cast<std::vector<Pick>*>(value), edit);
 		ImGui::PopID();
 		return edit;
 	}

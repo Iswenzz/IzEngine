@@ -11,6 +11,7 @@ namespace IzEngine
 			{ "angles-left", ICON_FA_ANGLES_LEFT },
 			{ "angles-right", ICON_FA_ANGLES_RIGHT },
 			{ "arrow-left", ICON_FA_ARROW_LEFT },
+			{ "arrow-up", ICON_FA_ARROW_UP },
 			{ "arrows-to-dot", ICON_FA_ARROWS_TO_DOT },
 			{ "bolt", ICON_FA_BOLT },
 			{ "border-all", ICON_FA_BORDER_ALL },

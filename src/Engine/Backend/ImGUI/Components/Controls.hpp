@@ -32,6 +32,7 @@ namespace IzEngine
 		static bool BeginProperties(const char* id);
 		static void EndProperties();
 		static PropertyEdit Row(const Property& property, void* object, const void* defaults, bool mixed = false);
+		static PropertyEdit Values(std::span<const Parameter> parameters, nlohmann::json& values);
 		static PropertyEdit Vector(const char* id, float* values, float step, const char* format = "%.3f",
 			float unset = 0.0f);
 

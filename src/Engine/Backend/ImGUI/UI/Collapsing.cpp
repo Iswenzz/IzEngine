@@ -122,10 +122,11 @@ namespace IzEngine
 			if (frame.Item->Open && window != Collapsed.end() && window->second.Edge == edge)
 				frames.push_back(frame.Item);
 		}
-		if (frames.empty())
+		const bool stays = edge == DockSide::Bottom && Footer;
+		if (frames.empty() && !stays)
 			return;
 
-		HadStrips = true;
+		HadStrips |= !stays;
 		const ImGuiDir direction = DirectionOf(edge);
 		const std::string name = std::format("##strip{}", static_cast<int>(edge));
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -142,6 +143,8 @@ namespace IzEngine
 				if (edge == DockSide::Bottom)
 					ImGui::SameLine();
 			}
+			if (stays)
+				Footer();
 		}
 		ImGui::End();
 		ImGui::PopStyleVar(2);
@@ -183,7 +186,7 @@ namespace IzEngine
 #endif
 	}
 
-	// Beside its strip and over the others, as large as it was when it was docked.
+	// Beside its strip and over the others, as large as it was when it was docked. From the bottom, as wide as the screen.
 	bool Docking::BeginPeek(Frame& frame)
 	{
 #ifdef IMGUI_HAS_DOCK
@@ -193,14 +196,14 @@ namespace IzEngine
 		const bool right = window.Edge == DockSide::Right;
 		const bool bottom = window.Edge == DockSide::Bottom;
 
-		const ImVec2 all = main->WorkSize;
+		const ImVec2 at(bottom ? main->Pos.x : main->WorkPos.x, main->WorkPos.y);
+		const ImVec2 all(bottom ? main->Size.x : main->WorkSize.x, main->WorkSize.y);
 		const ImVec2 size = node ? node->SizeRef : ImVec2(all.x * 0.25f, all.y * 0.3f);
 		const ImVec2 least(bottom ? all.x : Theme::Px(160.0f), bottom ? Theme::Px(120.0f) : all.y);
 
 		ImGui::SetNextWindowViewport(main->ID);
-		ImGui::SetNextWindowPos(
-			ImVec2(main->WorkPos.x + (right ? all.x : 0.0f), main->WorkPos.y + (bottom ? all.y : 0.0f)),
-			ImGuiCond_Always, ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
+		ImGui::SetNextWindowPos(ImVec2(at.x + (right ? all.x : 0.0f), at.y + (bottom ? all.y : 0.0f)), ImGuiCond_Always,
+			ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
 		ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
 		ImGui::SetNextWindowSizeConstraints(least, ImVec2(std::max(all.x, least.x), std::max(all.y, least.y)));
 

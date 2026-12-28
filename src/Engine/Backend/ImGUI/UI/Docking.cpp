@@ -40,10 +40,11 @@ namespace IzEngine
 		Loaded = layout;
 	}
 
-	// Every window back to its side, with the given ones in front.
-	void Docking::Reset(const std::vector<std::string>& front)
+	// Every window back to its side, with the given ones in front and some sides put away in their strips.
+	void Docking::Reset(const std::vector<std::string>& front, const std::vector<DockSide>& away)
 	{
 		Rebuild = true;
+		Away = away;
 		Settling = SettlingFrames;
 		Collapsed.clear();
 		Peeked.clear();
@@ -75,7 +76,8 @@ namespace IzEngine
 		}
 		if (!hidden)
 		{
-			for (const DockSide edge : { DockSide::Left, DockSide::Right, DockSide::Bottom })
+			// The first has the whole width of the screen.
+			for (const DockSide edge : { DockSide::Bottom, DockSide::Left, DockSide::Right })
 				DrawStrip(edge);
 		}
 		ImGui::DockSpaceOverViewport(space, ImGui::GetMainViewport(),
@@ -85,7 +87,7 @@ namespace IzEngine
 			DrawButtons(space);
 
 		const Frame* next = Wanted.empty() ? nullptr : Registry::Find<Frame>(Wanted.front());
-		if (!Wanted.empty() && (!next || !next->Open))
+		if (!Wanted.empty() && (!next || !next->Open || IsCollapsed(next->Name)))
 			Wanted.pop_front();
 #endif
 	}
@@ -149,8 +151,13 @@ namespace IzEngine
 
 		for (const Registered<Frame>& frame : Registry::All<Frame>())
 		{
-			if (const auto node = nodes.find(frame.Item->Side); node != nodes.end())
-				ImGui::DockBuilderDockWindow(frame.Item->Label().c_str(), node->second);
+			const auto node = nodes.find(frame.Item->Side);
+			if (node == nodes.end())
+				continue;
+
+			ImGui::DockBuilderDockWindow(frame.Item->Label().c_str(), node->second);
+			if (std::ranges::contains(Away, node->first))
+				Collapsed[frame.Item->Name] = { node->first, node->second };
 		}
 		ImGui::DockBuilderFinish(space);
 #endif

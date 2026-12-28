@@ -14,13 +14,16 @@ namespace IzEngine
 	class API Docking
 	{
 	public:
+		static inline std::function<void()>
+			Footer; // Drawn behind the names in the bottom strip, which then always stays.
+
 		static bool IsOn();
 		static void Begin();
 		static void Space(bool hidden = false);
 
 		static void Place(const Frame& frame);
 		static void Focus(const std::string& name);
-		static void Reset(const std::vector<std::string>& front = {});
+		static void Reset(const std::vector<std::string>& front = {}, const std::vector<DockSide>& away = {});
 
 		static void Collapse(const std::string& name);
 		static void Expand(const std::string& name);
@@ -37,6 +40,7 @@ namespace IzEngine
 
 		static inline std::string Loaded;
 		static inline std::deque<std::string> Wanted;
+		static inline std::vector<DockSide> Away; // Sides that begin in their strip once it is built.
 		static inline bool Rebuild = false;
 		static inline int Settling = 0; // Frames until windows that were just docked can be brought to the front.
 		static inline std::map<std::string, CollapsedWindow> Collapsed;

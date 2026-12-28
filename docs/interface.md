@@ -64,6 +64,9 @@ the same, and `Docking::Save` keeps it with the layout.
 A plugin adds its windows with `context.Add`, and they leave with it. In the Editor it derives them from `Panel`, a `Frame`
 that is handed the Editor: see [Plugins](plugins.md).
 
+`Docking::Footer` draws into the strip at the bottom, which then always stays and lies below the panels of every side. The
+Editor shows its status there, beside the names of the panels that are put away.
+
 ## Theme
 
 `Theme` has two presets: `Overlay` is dark and see-through, `Program` solid and compact. `UIDesc::Overlay` picks one.
