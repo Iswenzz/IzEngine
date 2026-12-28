@@ -9,6 +9,14 @@ namespace IzEngine
 		return lists;
 	}
 
+	static uint32_t Changes = 1;
+
+	// Another number whenever something came or went, for those who keep what they found.
+	uint32_t Registry::Version()
+	{
+		return Changes;
+	}
+
 	std::vector<RegistryEntry>& Registry::List(const std::type_info& kind)
 	{
 		const std::string_view name = kind.name();
@@ -20,6 +28,13 @@ namespace IzEngine
 	{
 		static uint64_t added = 0;
 		List(kind).push_back({ plugin, std::move(item), added++ });
+		Changes++;
+	}
+
+	void Registry::Drop(const std::type_info& kind, const void* item)
+	{
+		std::erase_if(List(kind), [&](const RegistryEntry& entry) { return entry.Item.get() == item; });
+		Changes++;
 	}
 
 	RegistryCounts Registry::Count(const std::string& plugin)
@@ -55,6 +70,7 @@ namespace IzEngine
 			std::ranges::move(rest, std::back_inserter(leaving));
 			list.erase(rest.begin(), rest.end());
 		}
+		Changes++;
 		std::ranges::sort(leaving, {}, &RegistryEntry::Order);
 		while (!leaving.empty())
 			leaving.pop_back();

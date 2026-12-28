@@ -4,7 +4,7 @@
 	"Version": "1.0",
 	"Description": "Opens glTF 2.0 files, .gltf and .glb",
 	"Author": "Iswenzz",
-	"Interface": 2,
+	"Interface": 3,
 	"Kind": "Runtime",
 	"Enabled": true,
 	"Dependencies": []

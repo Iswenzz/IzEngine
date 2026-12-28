@@ -24,7 +24,7 @@ whose dependencies are missing, too old or in a circle, and says why in the Plug
 	"Name": "Mine",
 	"Label": "My plugin",
 	"Version": "1.0",
-	"Interface": 2,
+	"Interface": 3,
 	"Kind": "Runtime",
 	"Dependencies": [{ "Name": "GLTF", "Version": "1.0" }]
 }
@@ -53,7 +53,8 @@ IZ_PLUGIN(MyModule)
 | --- | --- |
 | `Importer`, `Exporter` | Fill a scene from something, or write something from a scene |
 | `AssetType` | How a kind of asset looks in the Content Browser |
-| `RenderPass` | Drawing of its own, before or after the engine's |
+| `Render::PassAddition` | A pass of its own, before, after or instead of one of the engine's |
+| `Render::Pipeline` | A whole way to draw a frame. [Looks](../Looks) adds two |
 | `Panel`, `SettingsPage`, `Overlay` | Parts of the Editor's window, drawn with ImGui |
 | `Command`, `MenuItem`, `ToolbarButton` | Something to do, and the ways to reach it |
 | `MCP::Tool` | Something an AI may ask for. Importers and exporters are offered to it already |

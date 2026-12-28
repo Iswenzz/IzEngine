@@ -38,6 +38,8 @@ namespace IzEngine
 		static void Start(PluginOptions options);
 		static void Stop();
 		static void Discover();
+		static void AddFolder(const std::filesystem::path& folder);
+		static void RemoveFolder(const std::filesystem::path& folder);
 		static void LoadAll();
 		static void UnloadAll();
 		static bool Load(const std::string& name);

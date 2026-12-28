@@ -69,9 +69,17 @@ namespace IzEngine
 		static RegistryCounts Count(const std::string& plugin);
 		static RegistryCounts CountAll();
 		static void RemovePlugin(const std::string& plugin);
+		static uint32_t Version();
+
+		template <typename T>
+		static void Remove(const T* item)
+		{
+			Drop(typeid(T), item);
+		}
 
 	private:
 		static std::vector<RegistryEntry>& List(const std::type_info& kind);
 		static void Keep(const std::type_info& kind, const std::string& plugin, Ref<void> item);
+		static void Drop(const std::type_info& kind, const void* item);
 	};
 }

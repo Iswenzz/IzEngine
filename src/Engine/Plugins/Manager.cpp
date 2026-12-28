@@ -3,6 +3,9 @@
 #include "Engine/Core/Base/Log.hpp"
 #include "Engine/Core/System/DynamicLibrary.hpp"
 #include "Engine/Core/System/System.hpp"
+#ifdef BUILD_SCENE
+	#include "Engine/Assets/ShaderPart.hpp"
+#endif
 
 namespace IzEngine
 {
@@ -131,6 +134,32 @@ namespace IzEngine
 					record.Loads = known->second.Loads;
 				Known[record.Info.Name] = std::move(record);
 			}
+		}
+	}
+
+	void PluginManager::AddFolder(const std::filesystem::path& folder)
+	{
+		if (!std::ranges::contains(Settings.Folders, folder))
+			Settings.Folders.push_back(folder);
+		Discover();
+	}
+
+	// Unloads what came from there.
+	void PluginManager::RemoveFolder(const std::filesystem::path& folder)
+	{
+		if (!std::erase(Settings.Folders, folder))
+			return;
+
+		std::vector<std::string> names;
+		for (const auto& [name, record] : Known)
+		{
+			if (record.Folder.parent_path() == folder || record.Folder == folder)
+				names.push_back(name);
+		}
+		for (const std::string& name : names)
+		{
+			Unload(name);
+			Known.erase(name);
 		}
 	}
 
@@ -311,6 +340,9 @@ namespace IzEngine
 			ReleaseLibrary(record);
 			return Refuse(record, error.empty() ? "it would not load" : error);
 		}
+#ifdef BUILD_SCENE
+		Assets::ShaderParts::Load(name, record.Folder / "Shaders");
+#endif
 		record.State = PluginState::Loaded;
 		record.Error.clear();
 		Loaded.push_back(name);
@@ -355,6 +387,9 @@ namespace IzEngine
 		if (Settings.Leaving)
 			Settings.Leaving(name);
 
+#ifdef BUILD_SCENE
+		Assets::ShaderParts::Unload(name);
+#endif
 		Registry::RemovePlugin(name);
 		record.Module->Unload();
 

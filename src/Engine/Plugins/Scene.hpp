@@ -28,6 +28,22 @@ namespace IzEngine
 		static Importer* For(const std::filesystem::path& file);
 	};
 
+	// A scene's file only names what it shows. Reads that again from the scene's sources.
+	class API SourceReader
+	{
+	public:
+		std::set<std::string> Plugins;	  // Whose code reads it.
+		std::vector<std::string> Missing; // What could not be read, and why.
+
+		explicit SourceReader(const World::Scene& scene); // On the main thread, like Give.
+		void Read(JobContext& job);
+		void Give(World::Scene& scene);
+
+	private:
+		std::vector<std::pair<Importer*, ImportRequest>> Imports;
+		World::Scene Assets;
+	};
+
 	struct ExportRequest
 	{
 		std::filesystem::path Path;
@@ -47,6 +63,7 @@ namespace IzEngine
 
 		virtual ~Exporter() = default;
 		virtual std::string Refusal(const World::Scene& scene) const;
+		virtual std::vector<Parameter> Options() const; // What a request may say, to be asked for first.
 		virtual std::function<void(JobContext&)> Begin(const World::Scene& scene, const ExportRequest& request) = 0;
 	};
 
@@ -62,39 +79,5 @@ namespace IzEngine
 
 		virtual ~AssetType() = default;
 		virtual bool Thumbnail(const Assets::Asset& asset, uint32_t size, std::vector<uint8_t>& pixels);
-	};
-
-	enum class PassStage : int
-	{
-		AfterOpaque,
-		AfterTransparent,
-		AfterPost,
-	};
-
-	struct PassContext
-	{
-		RHI::Device& Device;
-		const World::Scene& Scene;
-		RHI::Texture* Color = nullptr;
-		RHI::Texture* Depth = nullptr;
-		mat4 View = mat4(1.0f);
-		mat4 Projection = mat4(1.0f);
-		vec3 Eye = vec3(0.0f);
-		uint32_t Width = 0;
-		uint32_t Height = 0;
-		float Time = 0.0f;
-	};
-
-	class API RenderPass
-	{
-	public:
-		using Kind = RenderPass;
-
-		std::string Name;
-		PassStage Stage = PassStage::AfterTransparent;
-		bool Enabled = true;
-
-		virtual ~RenderPass() = default;
-		virtual void Draw(const PassContext& context) = 0;
 	};
 }

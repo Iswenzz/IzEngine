@@ -1,4 +1,5 @@
 #include "Engine/Plugins/Common.hpp"
+#include "Engine/Renderer/3D/Frame.hpp"
 
 using namespace IzEngine;
 
@@ -62,10 +63,10 @@ public:
 	}
 };
 
-class SamplePass : public RenderPass
+class SamplePass : public Render::Pass
 {
 public:
-	void Draw(const PassContext&) override { }
+	void Draw(Render::Frame&) override { }
 };
 
 class SamplePanel : public Panel
@@ -102,7 +103,9 @@ public:
 		auto type = CreateScope<AssetType>();
 		type->Name = "Sample." SAMPLE_NAME;
 		context.Add(std::move(type));
-		context.Add(CreateScope<SamplePass>());
+		context.Add(Render::PassAddition{ .Name = "sample." SAMPLE_NAME, .Of = "Transparent", .Make = [] {
+											 return CreateScope<SamplePass>();
+										 } });
 		context.Add(CreateScope<SamplePanel>());
 		context.Add(CreateScope<SamplePage>());
 		context.Add(CreateScope<SampleOverlay>());
