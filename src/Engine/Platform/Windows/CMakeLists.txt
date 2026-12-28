@@ -14,6 +14,7 @@ target_sources(IzEngine PRIVATE
 	Keyboard.cpp
 	Memory.cpp
 	Mouse.cpp
+	Process.cpp
 	Shaders.cpp
 	Signature.cpp
 	System.cpp

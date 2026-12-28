@@ -9,6 +9,7 @@ target_sources(IzEngine PRIVATE
 	Environment.cpp
 	Jobs.hpp
 	Jobs.cpp
+	Process.hpp
 	System.hpp
 	System.cpp
 	ThreadPool.hpp

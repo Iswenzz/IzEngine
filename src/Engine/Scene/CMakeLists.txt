@@ -7,6 +7,8 @@ target_sources(IzEngine PRIVATE
 	Component.cpp
 	History.hpp
 	History.cpp
+	Package.hpp
+	Package.cpp
 	Scene.hpp
 	Scene.cpp
 	SceneFile.cpp)

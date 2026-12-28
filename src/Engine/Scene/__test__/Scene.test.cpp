@@ -147,7 +147,10 @@ TEST(Scene, ASourceIsRenamedWithAllItsAssets)
 	scene.Create("Air").Add(
 		World::ComponentPtr(unknown, World::ComponentDeleter{ [](World::Component* component) { delete component; } }));
 	scene.MaterialEdits["plant/material/leaf"] = { { "ColorMap", "plant/texture/leaf" }, { "Metalness", 1.0f } };
-	scene.MaterialEdits["scene/Green"] = { { "ColorMap", "plants/texture/leaf" } };
+	scene.MaterialEdits["scene/Green"] = { { "ColorMap", "plants/texture/leaf" },
+		{ "Shader", { { "Name", "Sway" }, { "Values", { { "Pattern", "plant/texture/noise" }, { "Speed", 2 } } } } } };
+	auto* environment = scene.Create("Sky").Add<World::EnvironmentComponent>();
+	environment->Effects = { { "Paper" }, { "Paper", { { "Grain", "plant/texture/grain" } } } };
 
 	EXPECT_TRUE(scene.Uses("plant/"));
 	scene.Rename("plant/", "plant-2/");
@@ -167,6 +170,18 @@ TEST(Scene, ASourceIsRenamedWithAllItsAssets)
 	ASSERT_EQ(scene.MaterialEdits.size(), 2u);
 	EXPECT_EQ(scene.MaterialEdits["plant-2/material/leaf"]["ColorMap"], "plant-2/texture/leaf");
 	EXPECT_EQ(scene.MaterialEdits["scene/Green 2"]["ColorMap"], "plants/texture/leaf");
+	EXPECT_EQ(scene.MaterialEdits["scene/Green 2"]["Shader"]["Values"]["Pattern"], "plant-2/texture/noise");
+	EXPECT_EQ(environment->Effects[1].Values["Grain"], "plant-2/texture/grain");
+}
+
+TEST(Scene, APictureOnlyAShaderShowsIsUsed)
+{
+	World::Scene scene;
+	auto* environment = scene.Create("Sky").Add<World::EnvironmentComponent>();
+	environment->Effects = { { "Paper" }, { "Paper", { { "Grain", "plant/texture/grain" } } } };
+	EXPECT_TRUE(scene.Uses("plant/"));
+	environment->Effects.pop_back();
+	EXPECT_FALSE(scene.Uses("plant/"));
 }
 
 TEST(Scene, WhatOnlyNamesItsSourceUsesIt)

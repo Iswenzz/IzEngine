@@ -147,7 +147,14 @@ namespace IzEngine::World
 		return nullptr;
 	}
 
-	Scene::Scene() = default;
+	static uint64_t NextSerial()
+	{
+		static std::atomic<uint64_t> last = 0;
+		return ++last;
+	}
+
+	Scene::Scene() : Serial(NextSerial()) { }
+
 	Scene::~Scene() = default;
 
 	Entity& Scene::Create(const std::string& name, Entity* parent, EntityId id)
@@ -379,12 +386,14 @@ namespace IzEngine::World
 			if (id + "/" == from)
 				id = to.substr(0, to.size() - 1);
 		};
-		const auto renameAll = [&](json& values)
+		const std::function<void(json&)> renameAll = [&](json& values)
 		{
 			for (json& value : values)
 			{
 				if (value.is_string())
 					rename(value.get_ref<std::string&>());
+				else if (value.is_structured())
+					renameAll(value);
 			}
 		};
 		for (auto& [type, components] : ByType)
@@ -409,6 +418,12 @@ namespace IzEngine::World
 					{
 						if (property.Type == PropertyType::Asset)
 							rename(*static_cast<std::string*>(property.Access(component->Object())));
+						else if (property.Type == PropertyType::Pick || property.Type == PropertyType::Picks)
+						{
+							json values = Properties::Read(property, component->Object());
+							renameAll(values);
+							Properties::Write(property, component->Object(), values);
+						}
 						else if (property.NamesSource)
 							renameSource(*static_cast<std::string*>(property.Access(component->Object())));
 					}
@@ -432,10 +447,13 @@ namespace IzEngine::World
 	bool Scene::Uses(const std::string& prefix) const
 	{
 		const auto within = [&](const std::string& text) { return text.starts_with(prefix) || text + "/" == prefix; };
-		const auto names = [&](const json& values)
+		const std::function<bool(const json&)> names = [&](const json& values)
 		{
 			return std::ranges::any_of(values,
-				[&](const json& value) { return value.is_string() && within(value.get_ref<const std::string&>()); });
+				[&](const json& value) {
+					return value.is_string() ? within(value.get_ref<const std::string&>())
+											 : value.is_structured() && names(value);
+				});
 		};
 		for (const auto& [type, components] : ByType)
 		{
@@ -451,6 +469,8 @@ namespace IzEngine::World
 					&& std::ranges::any_of(known->Properties,
 						[&](const Property& property)
 						{
+							if (property.Type == PropertyType::Pick || property.Type == PropertyType::Picks)
+								return names(Properties::Read(property, component->Object()));
 							return (property.Type == PropertyType::Asset || property.NamesSource)
 								&& within(*static_cast<const std::string*>(property.Access(component->Object())));
 						}))
@@ -500,6 +520,65 @@ namespace IzEngine::World
 		other.MaterialEdits.clear();
 		StructureVersion++;
 		MovementVersion++;
+	}
+
+	static ComponentPtr CopyOf(const Component& part)
+	{
+		if (const auto* unknown = dynamic_cast<const UnknownComponent*>(&part))
+			return ComponentPtr(new UnknownComponent(*unknown),
+				ComponentDeleter{ [](Component* component) { delete component; } });
+
+		const ComponentType* type = ComponentTypes::Find(part.Type());
+		if (type && type->Copy)
+			return ComponentPtr(type->Copy(part), ComponentDeleter{ type->Destroy });
+
+		ComponentPtr copy = ComponentTypes::Create(part.Type());
+		if (copy)
+		{
+			Properties::WriteAll(type->Properties, copy->Object(),
+				Properties::ReadAll(type->Properties, part.Object()));
+			copy->Enabled = part.Enabled;
+		}
+		return copy;
+	}
+
+	// The same entities under the same ids, with the same assets.
+	Scope<Scene> Scene::Copy() const
+	{
+		auto copy = CreateScope<Scene>();
+		copy->Name = Name;
+		copy->Library.Share(Library);
+		copy->Sources = Sources;
+		copy->MaterialEdits = MaterialEdits;
+		copy->MaterialsBefore = MaterialsBefore;
+
+		Each(
+			[&](Entity& entity)
+			{
+				Entity& made =
+					copy->Create(entity.Name, entity.Above ? copy->Find(entity.Above->Id) : nullptr, entity.Id);
+				made.Visible = entity.Visible;
+				made.Locked = entity.Locked;
+				made.Placed = entity.Placed;
+				for (const ComponentPtr& part : entity.Parts)
+					made.Add(CopyOf(*part));
+			});
+		copy->NextId = NextId;
+		return copy;
+	}
+
+	// A copy of an entity, which may be of another scene, with everything below it.
+	Entity& Scene::Plant(const Entity& from, Entity* parent)
+	{
+		Entity& made = Create(from.Name, parent);
+		made.Visible = from.Visible;
+		made.Locked = from.Locked;
+		made.Placed = from.Placed;
+		for (const ComponentPtr& part : from.Parts)
+			made.Add(CopyOf(*part));
+		for (const Entity* child : from.Below)
+			Plant(*child, &made);
+		return made;
 	}
 
 	void Scene::ApplyMaterialEdits()

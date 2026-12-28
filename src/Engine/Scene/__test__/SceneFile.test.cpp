@@ -216,3 +216,28 @@ TEST(SceneFile, PastingGivesNewIds)
 	EXPECT_EQ(scene.Count(), 7u);
 	EXPECT_TRUE(problems.empty());
 }
+
+// A folder with a scene and what it uses can be moved.
+TEST(SceneFile, WhatLiesBesideItIsFoundAfterAMove)
+{
+	const std::filesystem::path home = std::filesystem::temp_directory_path() / "IzEngine.MovedScene";
+	std::filesystem::remove_all(home);
+	std::filesystem::create_directories(home / "first/models");
+	std::ofstream(home / "first/models/a.glb") << "a";
+	std::ofstream(home / "outside.glb") << "b";
+
+	Scene scene;
+	scene.Sources = { { "s1", "gltf", (home / "first/models/a.glb").string() },
+		{ "s2", "gltf", (home / "outside.glb").string() }, { "s3", "game", "mp_backlot" } };
+	std::string error;
+	std::vector<std::string> problems;
+	ASSERT_TRUE(SceneFile::SaveTo(scene, home / "first/level.iz", error)) << error;
+	std::filesystem::rename(home / "first", home / "second");
+
+	Scene moved;
+	ASSERT_TRUE(SceneFile::LoadFrom(moved, home / "second/level.iz", error, problems)) << error;
+	EXPECT_EQ(std::filesystem::path(moved.Sources[0].Path), home / "second/models/a.glb");
+	EXPECT_EQ(moved.Sources[1].Path, scene.Sources[1].Path);
+	EXPECT_EQ(moved.Sources[2].Path, "mp_backlot");
+	std::filesystem::remove_all(home);
+}

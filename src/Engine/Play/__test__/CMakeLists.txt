@@ -1,0 +1,7 @@
+target_sources(IzEngine.Tests PRIVATE Movement.test.cpp)
+if(BUILD_MINIAUDIO)
+	target_sources(IzEngine.Tests PRIVATE Sounds.test.cpp)
+endif()
+if(BUILD_JOLT)
+	target_sources(IzEngine.Tests PRIVATE Behaviour.test.cpp Game.test.cpp)
+endif()

@@ -53,6 +53,14 @@
 			"description": "Build CEF",
 			"dependencies": ["cef"]
 		},
+		"jolt": {
+			"description": "Build Jolt physics",
+			"dependencies": ["joltphysics"]
+		},
+		"miniaudio": {
+			"description": "Build miniaudio",
+			"dependencies": ["miniaudio"]
+		},
 		"openxr": {
 			"description": "Build OpenXR",
 			"dependencies": ["openxr-loader"]
@@ -81,7 +89,9 @@
 		{ "name": "gtest", "version": "1.14.0#1" },
 		{ "name": "imgui", "version": "1.92.8#1" },
 		{ "name": "implot", "version": "0.16#1" },
+		{ "name": "joltphysics", "version": "5.4.0" },
 		{ "name": "libzippp", "version": "7.1-1.10.1" },
+		{ "name": "miniaudio", "version": "0.11.23" },
 		{ "name": "nlohmann-json", "version": "3.11.3" },
 		{ "name": "openxr-loader", "version": "1.0.22#3" },
 		{ "name": "polyhook2", "version": "2024-02-08" },

@@ -34,6 +34,7 @@ namespace IzEngine
 		static void Begin(const Camera& camera, const vec2& size);
 		static void Begin(const mat4& viewProjection);
 		static void End();
+		static void Into(RHI::Texture& target, const std::function<void()>& draw);
 
 		static void PushClip(const Rect2D& pixels);
 		static void PopClip();

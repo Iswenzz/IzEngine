@@ -283,13 +283,24 @@ namespace IzEngine::World
 		return roots;
 	}
 
-	std::string SceneFile::Save(const Scene& scene)
+	// What lies beside the scene or below it is named from there, so the folder can be moved as a whole.
+	static std::string PathFrom(const std::filesystem::path& folder, const std::string& path)
+	{
+		const std::filesystem::path given(path);
+		if (folder.empty() || !given.is_absolute())
+			return path;
+
+		const std::filesystem::path below = given.lexically_normal().lexically_relative(folder);
+		return below.empty() || below == "." || *below.begin() == ".." ? path : below.generic_string();
+	}
+
+	std::string SceneFile::Save(const Scene& scene, const std::filesystem::path& folder)
 	{
 		json out = { { "IzScene", Version }, { "Name", scene.Name } };
 		out["Sources"] = json::array();
 		for (const SceneSource& source : scene.Sources)
-			out["Sources"].push_back({ { "Id", source.Id }, { "Importer", source.Importer }, { "Path", source.Path },
-				{ "Options", source.Options } });
+			out["Sources"].push_back({ { "Id", source.Id }, { "Importer", source.Importer },
+				{ "Path", PathFrom(folder, source.Path) }, { "Options", source.Options } });
 
 		out["Materials"] = json::object();
 		for (const auto& [id, values] : scene.MaterialEdits)
@@ -379,13 +390,30 @@ namespace IzEngine::World
 		return file >> first && first == '{';
 	}
 
+	static std::string PathBeside(const std::filesystem::path& folder, const std::string& path)
+	{
+		const std::filesystem::path given(path);
+		if (path.empty() || given.is_absolute() || given.has_root_name())
+			return path;
+
+		std::error_code code;
+		const std::filesystem::path whole = (folder / given).lexically_normal();
+		return std::filesystem::exists(whole, code) ? whole.string() : path;
+	}
+
+	static std::filesystem::path FolderOf(const std::filesystem::path& file)
+	{
+		std::error_code code;
+		return std::filesystem::absolute(file, code).lexically_normal().parent_path();
+	}
+
 	bool SceneFile::SaveTo(const Scene& scene, const std::filesystem::path& path, std::string& error)
 	{
 		// Written aside first, so a crash or a full disk halfway through leaves the last good file.
 		const std::filesystem::path pending = std::filesystem::path(path).concat(".saving");
 		{
 			std::ofstream file(pending, std::ios::binary | std::ios::trunc);
-			const std::string text = Save(scene);
+			const std::string text = Save(scene, FolderOf(path));
 
 			file.write(text.data(), static_cast<std::streamsize>(text.size()));
 			file.flush();
@@ -424,6 +452,11 @@ namespace IzEngine::World
 			error = std::format("could not read {}", path.string());
 			return false;
 		}
-		return Load(scene, text, error, problems);
+		if (!Load(scene, text, error, problems))
+			return false;
+
+		for (SceneSource& source : scene.Sources)
+			source.Path = PathBeside(FolderOf(path), source.Path);
+		return true;
 	}
 }

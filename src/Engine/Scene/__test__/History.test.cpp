@@ -5,7 +5,7 @@
 #include <random>
 
 using namespace IzEngine;
-using IzEngine::Editor::History;
+using IzEngine::World::History;
 using World::Entity;
 using World::EntityId;
 

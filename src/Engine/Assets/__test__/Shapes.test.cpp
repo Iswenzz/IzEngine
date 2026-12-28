@@ -41,6 +41,16 @@ TEST(Shapes, AreWholeAndFaceOutwards)
 	Check(*sphere, true);
 	EXPECT_NEAR(sphere->Box.Max.y, 0.5f, 1e-5f);
 	Check(*Shapes::Plane("plane", 3.0f), false);
+
+	const Ref<Mesh> cylinder = Shapes::Cylinder("cylinder", 2.0f);
+	Check(*cylinder, true);
+	EXPECT_EQ(cylinder->Box.Max.y, 1.0f);
+	EXPECT_NEAR(cylinder->Box.Max.x, 1.0f, 1e-5f);
+
+	const Ref<Mesh> ramp = Shapes::Ramp("ramp", 2.0f);
+	Check(*ramp, true);
+	EXPECT_EQ(ramp->Box.Min, vec3(-1.0f));
+	EXPECT_EQ(ramp->Box.Max, vec3(1.0f));
 }
 
 TEST(Shapes, BoxesTransformAsTheirCornersDo)

@@ -88,6 +88,7 @@ namespace IzEngine::World
 	class API Scene
 	{
 	public:
+		const uint64_t Serial; // No other scene has had it.
 		std::string Name = "Untitled";
 		Assets::Library Library;
 		std::vector<SceneSource> Sources;
@@ -100,6 +101,7 @@ namespace IzEngine::World
 		Scene& operator=(const Scene&) = delete;
 
 		Entity& Create(const std::string& name = "Entity", Entity* parent = nullptr, EntityId id = 0);
+		Entity& Plant(const Entity& from, Entity* parent = nullptr);
 		void Destroy(EntityId id);
 		void Clear();
 		bool Reparent(Entity& entity, Entity* parent, Entity* before = nullptr);
@@ -122,6 +124,7 @@ namespace IzEngine::World
 		void Rename(const std::string& from, const std::string& to);
 		bool Uses(const std::string& prefix) const;
 		void Absorb(Scene& other);
+		Scope<Scene> Copy() const;
 		void ApplyMaterialEdits();
 		void EditMaterial(const std::string& id, const nlohmann::json& values);
 
@@ -155,7 +158,7 @@ namespace IzEngine::World
 			std::vector<std::string>& problems);
 		static void ApplyEntity(Entity& entity, const nlohmann::json& item, std::vector<std::string>& problems);
 		static bool IsScene(const std::filesystem::path& path);
-		static std::string Save(const Scene& scene);
+		static std::string Save(const Scene& scene, const std::filesystem::path& folder = {});
 		static bool Load(Scene& scene, const std::string& text, std::string& error, std::vector<std::string>& problems);
 		static bool SaveTo(const Scene& scene, const std::filesystem::path& path, std::string& error);
 		static bool LoadFrom(Scene& scene, const std::filesystem::path& path, std::string& error,

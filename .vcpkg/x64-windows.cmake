@@ -20,6 +20,17 @@ if(BUILD_CEF)
 	list(APPEND VCPKG_MANIFEST_FEATURES "cef")
 endif()
 
+# The Editor plays scenes.
+option(BUILD_JOLT "Build Jolt physics" ${BUILD_EDITOR})
+if(BUILD_JOLT)
+	list(APPEND VCPKG_MANIFEST_FEATURES "jolt")
+endif()
+
+option(BUILD_MINIAUDIO "Build miniaudio" ${BUILD_EDITOR})
+if(BUILD_MINIAUDIO)
+	list(APPEND VCPKG_MANIFEST_FEATURES "miniaudio")
+endif()
+
 option(BUILD_OPENXR "Build OpenXR" OFF)
 if(BUILD_OPENXR)
 	list(APPEND VCPKG_MANIFEST_FEATURES "openxr")

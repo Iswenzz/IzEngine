@@ -145,6 +145,29 @@ namespace IzEngine
 		Data.Open = false;
 	}
 
+	// A picture of its own, also while another is being drawn. Whoever draws next has to set targets again.
+	void Draw2D::Into(RHI::Texture& target, const std::function<void()>& draw)
+	{
+		if (!Data.Device)
+			return;
+
+		Draw2DData outer = std::exchange(Data, {});
+		const Canvas screen = Screen;
+		Data.Device = outer.Device;
+		Data.Program = outer.Program;
+		Data.VertexBuffer = outer.VertexBuffer;
+		Data.QuadIndices = outer.QuadIndices;
+		Data.White = outer.White;
+
+		const RHI::TargetView view = { &target };
+		Data.Device->SetTargets({ &view, 1 });
+		Begin(vec2(target.Desc.Width, target.Desc.Height));
+		draw();
+		End();
+		Data = std::move(outer);
+		Screen = screen;
+	}
+
 	void Draw2D::PushClip(const Rect2D& pixels)
 	{
 		glm::ivec2 start = glm::max(glm::ivec2(glm::round(pixels.Position)), glm::ivec2(0));

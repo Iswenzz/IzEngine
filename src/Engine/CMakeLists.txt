@@ -16,6 +16,9 @@ add_subdirectory(Plugins)
 add_subdirectory(Renderer)
 
 if(BUILD_SCENE)
+	add_subdirectory(Audio)
+	add_subdirectory(Physics)
+	add_subdirectory(Play)
 	add_subdirectory(Scene)
 endif()
 

@@ -6,10 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+set(IzEngine_CMAKE ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 include(ClangTools)
+include(Install)
 include(Plugins)
 include(Programs)
 include(Resources)
+include(Sdk)
 include(Shaders)
 
 option(BUILD_HOOKS "Build the packages of Memory's hooks and assembler" ON)
@@ -24,6 +27,14 @@ if(BUILD_CRASH AND NOT (BUILD_HOOKS AND BUILD_NETWORK))
 	message(FATAL_ERROR "ERROR: BUILD_CRASH needs BUILD_HOOKS and BUILD_NETWORK.")
 endif()
 
+if(BUILD_JOLT AND NOT BUILD_SCENE)
+	message(FATAL_ERROR "ERROR: BUILD_JOLT needs BUILD_SCENE.")
+endif()
+
+if(BUILD_MINIAUDIO AND NOT BUILD_SCENE)
+	message(FATAL_ERROR "ERROR: BUILD_MINIAUDIO needs BUILD_SCENE.")
+endif()
+
 if(BUILD_EXAMPLES AND NOT BUILD_SCENE)
 	message(FATAL_ERROR "ERROR: BUILD_EXAMPLES needs BUILD_SCENE.")
 endif()
@@ -34,6 +45,12 @@ if(BUILD_EDITOR)
 	endif()
 	set(IzEngine_BIN ${CMAKE_BINARY_DIR}/bin)
 	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${IzEngine_BIN})
+	if(PROJECT_IS_TOP_LEVEL)
+		set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD ON)
+		if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+			set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/install CACHE PATH "Where the finished Editor goes" FORCE)
+		endif()
+	endif()
 endif()
 
 find_package(glm CONFIG REQUIRED)
@@ -57,6 +74,10 @@ endif()
 
 if(BUILD_CEF)
 	find_package(CEF REQUIRED)
+endif()
+
+if(BUILD_JOLT)
+	find_package(Jolt CONFIG REQUIRED)
 endif()
 
 if(BUILD_OPENXR)
@@ -89,6 +110,10 @@ if(BUILD_TESTING)
 endif()
 
 add_subdirectory(src)
+
+if(BUILD_EDITOR)
+	iz_sdk()
+endif()
 
 if(BUILD_EDITOR)
 	set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Editor)

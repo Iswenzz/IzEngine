@@ -30,6 +30,7 @@ namespace IzEngine::World
 		bool Single = true;
 		Component* (*Create)() = nullptr;
 		void (*Destroy)(Component* component) = nullptr;
+		Component* (*Copy)(const Component& component) = nullptr;
 		std::vector<Property> Properties;
 		std::string Plugin;
 		Ref<Component> Defaults;
@@ -65,6 +66,8 @@ namespace IzEngine::World
 			type.Plugin = std::move(plugin);
 			type.Create = []() -> Component* { return new T(); };
 			type.Destroy = [](Component* component) { delete component; };
+			type.Copy = [](const Component& component) -> Component*
+			{ return new T(*static_cast<const T*>(component.Object())); };
 			type.Properties = T::Describe();
 			return Add(std::move(type));
 		}
@@ -199,6 +202,12 @@ namespace IzEngine::World
 		float Vignette = 0.0f;
 		float Hour = 12.0f;
 
+		std::string Pipeline;
+		Pick Surface;
+		Pick Lighting;
+		Pick Tone;
+		std::vector<Pick> Effects;
+
 		static std::vector<Property> Describe();
 	};
 
@@ -271,6 +280,60 @@ namespace IzEngine::World
 		std::string Mesh;
 		std::string Material;
 		int Contents = 0;
+
+		static std::vector<Property> Describe();
+	};
+
+	enum class BodyMotion : int
+	{
+		Static,
+		Dynamic,
+		Kinematic,
+		None,
+	};
+
+	enum class BodyShape : int
+	{
+		Auto,
+		Box,
+		Sphere,
+		Capsule,
+		Cylinder,
+		Hull,
+		Mesh,
+	};
+
+	class API BodyComponent : public ComponentOf<BodyComponent>
+	{
+	public:
+		static constexpr const char* TypeName = "Body";
+		int Motion = static_cast<int>(BodyMotion::Dynamic);
+		int Shape = 0;
+		vec3 Size = vec3(0.0f);
+		float Mass = 0.0f;
+		float Friction = 0.5f;
+		float Bounce = 0.0f;
+		bool Trigger = false;
+
+		static std::vector<Property> Describe();
+	};
+
+	// Stands with its feet where the entity is. A camera below it is its eyes.
+	class API CharacterComponent : public ComponentOf<CharacterComponent>
+	{
+	public:
+		static constexpr const char* TypeName = "Character";
+		bool Player = true;
+		std::string Movement = "Walk";
+		float Speed = 5.0f;
+		float SprintSpeed = 8.0f;
+		float CrouchSpeed = 2.5f;
+		float JumpHeight = 1.1f;
+		float Gravity = 20.0f;
+		float Radius = 0.35f;
+		float Height = 1.8f;
+		float StepHeight = 0.4f;
+		float MaxSlope = 50.0f;
 
 		static std::vector<Property> Describe();
 	};

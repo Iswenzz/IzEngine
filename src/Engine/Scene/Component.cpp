@@ -1,10 +1,16 @@
 #include "Component.hpp"
 
+#include "Engine/Assets/ShaderPart.hpp"
 #include "Engine/Core/Base/Log.hpp"
+#include "Engine/Play/Movement.hpp"
 #include "Engine/Plugins/Registry.hpp"
+#include "Engine/Renderer/3D/Pass.hpp"
 
 namespace IzEngine::World
 {
+	using Assets::PartSlot;
+	using Assets::ShaderParts;
+
 	void ComponentDeleter::operator()(Component* component) const
 	{
 		if (component && Destroy)
@@ -80,6 +86,8 @@ namespace IzEngine::World
 		type.Single = single;
 		type.Create = []() -> Component* { return new T(); };
 		type.Destroy = [](Component* component) { delete component; };
+		type.Copy = [](const Component& component) -> Component*
+		{ return new T(*static_cast<const T*>(component.Object())); };
 		type.Properties = T::Describe();
 		Keep(std::move(type));
 	}
@@ -96,6 +104,8 @@ namespace IzEngine::World
 		BuiltIn<EffectComponent>("Effect", "fire", "Where a particle effect plays");
 		BuiltIn<SoundComponent>("Sound", "volume", "A sound at a point, or heard everywhere");
 		BuiltIn<CollisionComponent>("Collision", "shield", "What stops a player");
+		BuiltIn<BodyComponent>("Body", "cubes", "Falls, is pushed around, or stands in the way");
+		BuiltIn<CharacterComponent>("Character", "person", "Walks, jumps and climbs stairs. The player is one");
 		BuiltIn<DataComponent>("Data", "tag", "A game entity's class and keys");
 		return true;
 	}
@@ -333,6 +343,43 @@ namespace IzEngine::World
 				.Access = AccessMember<&E::Hour>,
 				.Max = 24.0f,
 				.Help = "The time of day it was made for. Kept for exports; the picture does not change with it" },
+			{ .Name = "Pipeline",
+				.Group = "Look",
+				.Type = PropertyType::String,
+				.Access = AccessMember<&E::Pipeline>,
+				.Help = "The passes a frame is made of",
+				.Names = Render::Pipelines::Names },
+			{ .Name = "Surface",
+				.Group = "Look",
+				.Type = PropertyType::Pick,
+				.Access = AccessMember<&E::Surface>,
+				.Help = "What every material shows that has no shader of its own",
+				.Names = [] { return ShaderParts::Names(PartSlot::Surface); },
+				.Parameters = [](const std::string& name)
+				{ return ShaderParts::ParametersOf(PartSlot::Surface, name); } },
+			{ .Name = "Lighting",
+				.Group = "Look",
+				.Type = PropertyType::Pick,
+				.Access = AccessMember<&E::Lighting>,
+				.Help = "How light falls on the scene",
+				.Names = [] { return ShaderParts::Names(PartSlot::Lighting); },
+				.Parameters = [](const std::string& name)
+				{ return ShaderParts::ParametersOf(PartSlot::Lighting, name); } },
+			{ .Name = "Tone",
+				.Group = "Look",
+				.Type = PropertyType::Pick,
+				.Access = AccessMember<&E::Tone>,
+				.Help = "How light turns into the colours of a screen",
+				.Names = [] { return ShaderParts::Names(PartSlot::Tone); },
+				.Parameters = [](const std::string& name) { return ShaderParts::ParametersOf(PartSlot::Tone, name); } },
+			{ .Name = "Effects",
+				.Group = "Look",
+				.Type = PropertyType::Picks,
+				.Access = AccessMember<&E::Effects>,
+				.Help = "What is done to the finished picture, in this order",
+				.Names = [] { return ShaderParts::Names(PartSlot::Effect); },
+				.Parameters = [](const std::string& name)
+				{ return ShaderParts::ParametersOf(PartSlot::Effect, name); } },
 		};
 	}
 
@@ -431,6 +478,76 @@ namespace IzEngine::World
 				.Group = "Collision",
 				.Type = PropertyType::Int,
 				.Access = AccessMember<&CollisionComponent::Contents> },
+		};
+	}
+
+	std::vector<Property> BodyComponent::Describe()
+	{
+		return {
+			{ .Name = "Motion",
+				.Group = "Body",
+				.Type = PropertyType::Choice,
+				.Access = AccessMember<&BodyComponent::Motion>,
+				.Options = { "Static", "Dynamic", "Kinematic", "None" },
+				.Help = "Stays, falls, is moved by something else and pushes, or stops nothing" },
+			{ .Name = "Shape",
+				.Group = "Body",
+				.Type = PropertyType::Choice,
+				.Access = AccessMember<&BodyComponent::Shape>,
+				.Options = { "Auto", "Box", "Sphere", "Capsule", "Cylinder", "Hull", "Mesh" },
+				.Help = "Auto takes the mesh as it is, or its hull when it moves" },
+			{ .Name = "Size",
+				.Group = "Body",
+				.Type = PropertyType::Vec3,
+				.Access = AccessMember<&BodyComponent::Size>,
+				.Help = "From side to side. Zero takes the mesh's" },
+			{ .Name = "Mass",
+				.Group = "Body",
+				.Access = AccessMember<&BodyComponent::Mass>,
+				.Max = 1000000.0f,
+				.Help = "In kilograms. Zero goes by its size" },
+			{ .Name = "Friction", .Group = "Body", .Access = AccessMember<&BodyComponent::Friction>, .Max = 2.0f },
+			{ .Name = "Bounce", .Group = "Body", .Access = AccessMember<&BodyComponent::Bounce>, .Max = 1.0f },
+			{ .Name = "Trigger",
+				.Group = "Body",
+				.Type = PropertyType::Bool,
+				.Access = AccessMember<&BodyComponent::Trigger>,
+				.Help = "Stops nothing. Game code is told what comes in and what goes out" },
+		};
+	}
+
+	std::vector<Property> CharacterComponent::Describe()
+	{
+		using C = CharacterComponent;
+		return {
+			{ .Name = "Player",
+				.Group = "Character",
+				.Type = PropertyType::Bool,
+				.Access = AccessMember<&C::Player>,
+				.Help = "Does what the keys and the mouse say" },
+			{ .Name = "Movement",
+				.Group = "Character",
+				.Type = PropertyType::String,
+				.Access = AccessMember<&C::Movement>,
+				.Help = "The way it moves. Plugins can add their own",
+				.Names = Play::Movements::Names },
+			{ .Name = "Speed", .Group = "Movement", .Access = AccessMember<&C::Speed>, .Max = 100.0f },
+			{ .Name = "SprintSpeed", .Group = "Movement", .Access = AccessMember<&C::SprintSpeed>, .Max = 100.0f },
+			{ .Name = "CrouchSpeed", .Group = "Movement", .Access = AccessMember<&C::CrouchSpeed>, .Max = 100.0f },
+			{ .Name = "JumpHeight", .Group = "Movement", .Access = AccessMember<&C::JumpHeight>, .Max = 100.0f },
+			{ .Name = "Gravity", .Group = "Movement", .Access = AccessMember<&C::Gravity>, .Max = 200.0f },
+			{ .Name = "Radius", .Group = "Shape", .Access = AccessMember<&C::Radius>, .Min = 0.05f, .Max = 10.0f },
+			{ .Name = "Height", .Group = "Shape", .Access = AccessMember<&C::Height>, .Min = 0.2f, .Max = 50.0f },
+			{ .Name = "StepHeight",
+				.Group = "Shape",
+				.Access = AccessMember<&C::StepHeight>,
+				.Max = 10.0f,
+				.Help = "The highest stair it walks up" },
+			{ .Name = "MaxSlope",
+				.Group = "Shape",
+				.Access = AccessMember<&C::MaxSlope>,
+				.Max = 89.0f,
+				.Help = "The steepest ground it can stand on, in degrees" },
 		};
 	}
 
