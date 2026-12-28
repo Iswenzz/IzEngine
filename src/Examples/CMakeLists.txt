@@ -2,6 +2,7 @@
 function(add_example API)
 	add_executable(Example.${API} Example.cpp)
 	iz_no_console(Example.${API})
+	iz_icon(Example.${API})
 	target_compile_definitions(Example.${API} PRIVATE EXAMPLE_API=${API})
 	target_link_libraries(Example.${API} PRIVATE IzEngine)
 	set_target_properties(Example.${API} PROPERTIES FOLDER Examples)

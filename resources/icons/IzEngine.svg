@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+	<defs>
+		<clipPath id="gem">
+			<path d="M128 10 226 128 128 246 30 128z"/>
+		</clipPath>
+	</defs>
+	<rect x="8" y="8" width="240" height="240" rx="52" fill="#16191e"/>
+	<g transform="translate(128 128) scale(.8) translate(-128 -128)">
+		<g clip-path="url(#gem)">
+			<path fill="#eceff3" d="M0 0H256V94H166L72 150H0z"/>
+			<path fill="#7d8694" d="M256 256H0V162H90L184 106H256z"/>
+		</g>
+		<path fill="#22c7e6" d="M128 108 158 128 128 148 98 128z"/>
+	</g>
+</svg>
