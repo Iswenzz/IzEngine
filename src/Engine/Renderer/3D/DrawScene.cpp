@@ -228,6 +228,8 @@ namespace IzEngine::Render
 		traits.Decal = look.Decal;
 		traits.CastShadow = look.CastShadow;
 		traits.Sort = look.Decal ? look.Sort : 0;
+		traits.Look = look.Shader;
+		traits.Lighting = look.Lighting;
 		return traits;
 	}
 
@@ -243,6 +245,8 @@ namespace IzEngine::Render
 
 	void DrawScene::Rebuild(World::Scene& scene)
 	{
+		static std::atomic<uint32_t> editions = 0;
+		Edition = ++editions;
 		Drawables.clear();
 		Batches.clear();
 		ByEntity.clear();
@@ -315,7 +319,7 @@ namespace IzEngine::Render
 					batch.Sky = drawable.Sky;
 					batch.Collision = drawable.Collision;
 					batch.Order = static_cast<uint32_t>(Batches.size());
-					batch.Look = looks.try_emplace(look.get(), static_cast<uint32_t>(looks.size())).first->second;
+					batch.Kind = looks.try_emplace(look.get(), static_cast<uint32_t>(looks.size())).first->second;
 					Batches.push_back(std::move(batch));
 				}
 				Batches[it->second].Drawables.push_back(index);
@@ -354,10 +358,9 @@ namespace IzEngine::Render
 		// Neighbours share their material and mesh. Decals keep the order of their layers: the bias alone cannot
 		// tell more than sixteen apart.
 		std::ranges::stable_sort(Batches,
-			[](const Batch& a, const Batch& b)
-			{
-				return std::tuple(a.Terrain, a.Layer, a.Cutout, a.Look)
-					< std::tuple(b.Terrain, b.Layer, b.Cutout, b.Look);
+			[](const Batch& a, const Batch& b) {
+				return std::tuple(a.Terrain, a.Layer, a.Cutout, a.Kind)
+					< std::tuple(b.Terrain, b.Layer, b.Cutout, b.Kind);
 			});
 	}
 
@@ -395,11 +398,11 @@ namespace IzEngine::Render
 			Revision++;
 
 		Values = scene.Values();
-		if (Source != &scene || Structure != scene.Structure() || LibraryVersion != scene.Library.Version()
+		if (Source != scene.Serial || Structure != scene.Structure() || LibraryVersion != scene.Library.Version()
 			|| (edited && IsRegrouped()))
 		{
 			Revision++;
-			Source = &scene;
+			Source = scene.Serial;
 			Structure = scene.Structure();
 			LibraryVersion = scene.Library.Version();
 			Movement = scene.Movement();
@@ -408,15 +411,20 @@ namespace IzEngine::Render
 		else if (Movement != scene.Movement())
 		{
 			Movement = scene.Movement();
-			Revision++;
-
 			bool turned = false;
+			bool moved = false;
+
 			for (Drawable& drawable : Drawables)
 			{
+				if (drawable.World == drawable.Entity->World() && drawable.Shown == drawable.Entity->IsShown())
+					continue;
+
 				const bool mirrored = drawable.Mirrored;
 				Place(drawable);
 				turned |= mirrored != drawable.Mirrored;
+				moved = true;
 			}
+			Revision += moved;
 			// Mirrored placements are grouped apart, since their triangles turn the other way.
 			if (turned)
 				Rebuild(scene);

@@ -622,6 +622,26 @@ TEST_P(RendererTest, ADecalStaysOnItsSideOfAWallFarAway)
 	EXPECT_EQ(Complaints(*Device), "");
 }
 
+TEST_P(RendererTest, TheGridLiesOnAFloorAtItsHeight)
+{
+	Scene.Environment()->Water = false;
+	const auto drawn = [&](Render::AntiAliasing smooth, float height)
+	{
+		Scene.FindByName("Floor")->SetLocal({ .Position = vec3(0.0f, height, 0.0f) });
+		Render::ViewSetup setup = Look();
+		setup.Settings.Smooth = smooth;
+		const std::vector<uint8_t> plain = Shoot(*Renderer, Scene, setup);
+		setup.Settings.Grid = true;
+		return static_cast<float>(Apart(Shoot(*Renderer, Scene, setup), plain).second);
+	};
+	const float below = drawn(Render::AntiAliasing::Off, -0.01f);
+	EXPECT_GT(below, 1000.0f);
+	EXPECT_NEAR(drawn(Render::AntiAliasing::Off, 0.0f) / below, 1.0f, 0.1f);
+	EXPECT_NEAR(drawn(Render::AntiAliasing::TAA, 0.0f) / below, 1.0f, 0.1f);
+	EXPECT_LT(drawn(Render::AntiAliasing::TAA, 0.2f) / below, 0.3f);
+	EXPECT_EQ(Complaints(*Device), "");
+}
+
 TEST_P(RendererTest, ColorsThatAreNoNumbersStayWhereTheyAre)
 {
 	const Ref<Material> broken = Scene.Library.FindMaterial("metal");

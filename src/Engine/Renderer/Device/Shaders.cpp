@@ -39,6 +39,42 @@ namespace IzEngine::RHI
 		return embedded;
 	}
 
+	struct AddedShader
+	{
+		const ShaderFile* Owner = nullptr;
+		std::string Name;
+		std::string Text;
+	};
+
+	static std::mutex AddedGuard;
+	static std::atomic<uint32_t> Changes = 1;
+
+	static std::vector<AddedShader>& Added()
+	{
+		static std::vector<AddedShader> added;
+		return added;
+	}
+
+	ShaderFile::ShaderFile(std::string name, std::string text) : Name(std::move(name))
+	{
+		const std::scoped_lock lock(AddedGuard);
+		Added().push_back({ this, Name, std::move(text) });
+		Changes++;
+	}
+
+	ShaderFile::~ShaderFile()
+	{
+		const std::scoped_lock lock(AddedGuard);
+		std::erase_if(Added(), [&](const AddedShader& shader) { return shader.Owner == this; });
+		Changes++;
+	}
+
+	// Another number whenever a file has been added, changed or taken away.
+	uint32_t Shaders::Version()
+	{
+		return Changes;
+	}
+
 	bool Shaders::Embed(const EmbeddedShader* shaders, size_t count)
 	{
 		Embedded().emplace_back(shaders, count);
@@ -48,6 +84,7 @@ namespace IzEngine::RHI
 	void Shaders::SetOverride(const std::filesystem::path& folder)
 	{
 		OverrideFolder = folder;
+		Changes++;
 	}
 
 	void Shaders::SetCache(const std::filesystem::path& folder)
@@ -76,6 +113,12 @@ namespace IzEngine::RHI
 			if (stream)
 				return { std::istreambuf_iterator<char>(stream), {} };
 		}
+		{
+			const std::scoped_lock lock(AddedGuard);
+			const auto newest = std::ranges::find(Added() | std::views::reverse, file, &AddedShader::Name);
+			if (newest != Added().rend())
+				return newest->Text;
+		}
 		for (const auto& [name, parts] : std::views::join(Embedded()))
 		{
 			if (file != name)
@@ -91,12 +134,13 @@ namespace IzEngine::RHI
 
 	// The guards leave it to the compiler which of several includes counts: one may stand in a branch
 	// that is not taken.
-	static std::string Expand(const std::string& file, std::vector<std::string>& open)
+	static std::string Expand(const std::string& file, const ProgramDesc& desc, std::vector<std::string>& open)
 	{
 		if (std::ranges::contains(open, file))
 			return {};
 
-		const std::string source = Shaders::Source(file);
+		const auto swap = std::ranges::find(desc.Swaps, file, &ShaderText::File);
+		const std::string source = swap != desc.Swaps.end() ? swap->Text : Shaders::Source(file);
 		if (source.empty())
 			return std::format("#error missing shader file {}\n", file);
 
@@ -116,7 +160,7 @@ namespace IzEngine::RHI
 				continue;
 			}
 			const size_t begin = at + 10;
-			out += Expand(line.substr(begin, line.find('"', begin) - begin), open);
+			out += Expand(line.substr(begin, line.find('"', begin) - begin), desc, open);
 			out += std::format("#line {} \"{}\"\n", number + 1, file);
 		}
 		open.pop_back();
@@ -137,7 +181,7 @@ namespace IzEngine::RHI
 		if (*profile != 'c')
 			text += *profile == 'v' ? "#define VERTEX 1\n" : "#define PIXEL_STAGE 1\n";
 
-		text += Expand(desc.File, open);
+		text += Expand(desc.File, desc, open);
 
 		const uint64_t key = Hash(entry, Hash(profile, Hash(text)));
 		Ref<CompiledShader> shader;
@@ -225,6 +269,20 @@ namespace IzEngine::RHI
 			Compile(desc, desc.Pixel, old ? "ps_3_0" : "ps_5_0", api, code, error);
 		if (!desc.Compute.empty() && !old)
 			Compile(desc, desc.Compute, "cs_5_0", api, code, error);
+	}
+
+	// What the compiler says against it, or nothing.
+	std::string Shaders::Fault(const ProgramDesc& desc, Api api)
+	{
+		std::vector<uint8_t> code;
+		std::string error;
+		const bool old = api == Api::DX9;
+
+		if (!desc.Vertex.empty() && !Compile(desc, desc.Vertex, old ? "vs_3_0" : "vs_5_0", api, code, error))
+			return error;
+		if (!desc.Pixel.empty() && !Compile(desc, desc.Pixel, old ? "ps_3_0" : "ps_5_0", api, code, error))
+			return error;
+		return {};
 	}
 
 	uint32_t Shaders::Translated()

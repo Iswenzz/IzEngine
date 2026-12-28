@@ -116,6 +116,12 @@ namespace IzEngine::RHI
 		std::string Value = "1";
 	};
 
+	struct ShaderText
+	{
+		std::string File;
+		std::string Text;
+	};
+
 	struct ProgramDesc
 	{
 		std::string File;
@@ -124,6 +130,7 @@ namespace IzEngine::RHI
 		std::string Compute;
 		std::vector<ShaderMacro> Macros;
 		std::vector<VertexElement> Layout;
+		std::vector<ShaderText> Swaps; // Read in place of files of these names, for this program alone.
 	};
 
 	enum class CullMode : uint8_t

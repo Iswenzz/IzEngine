@@ -11,6 +11,7 @@ namespace IzEngine::Assets
 		void Remove(const std::string& id);
 		void Clear();
 		void Merge(Library&& other);
+		void Share(const Library& other);
 		bool Contains(const std::string& id) const;
 		size_t Count() const;
 		uint64_t Bytes() const;

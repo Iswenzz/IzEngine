@@ -23,7 +23,10 @@ Stored Load(float2 uv, float2 pixel, float depth)
 	float4 surface = SAMPLE_LEVEL(SurfaceTarget, uv, 0);
 	Stored s;
 
-	s.Light = SAMPLE_LEVEL(LightTarget, uv, 0).rgb;
+	float4 light = SAMPLE_LEVEL(LightTarget, uv, 0);
+
+	s.Light = light.rgb;
+	s.Lit.Custom = light.a;
 	s.Model = round(normal.a * 3.0);
 	s.Gamma = color.rgb;
 
@@ -32,7 +35,13 @@ Stored Load(float2 uv, float2 pixel, float depth)
 	s.Lit.Normal = normalize(normal.xyz * 2.0 - 1.0);
 	s.Lit.Plane = FlatNormal(fromEye, s.Lit.Normal);
 	s.Lit.Foliage = s.Model == MODEL_FOLIAGE ? 1.0 : 0.0;
+#ifdef LIGHT_MODELS
+	float kind = round(color.a * 255.0);
+	s.Lit.Model = floor(kind / 4.0);
+	s.Lit.Style = kind - s.Lit.Model * 4.0;
+#else
 	s.Lit.Style = round(color.a * 3.0);
+#endif
 	s.Lit.Pixel = pixel;
 	s.Lit.Occlusion = OcclusionEnabled > 0.5 ? SAMPLE_LEVEL(OcclusionTarget, uv, 0).r : 1.0;
 
@@ -108,10 +117,14 @@ float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 	float3 L = LampMore.z > 0.5 ? -LampCone.xyz : toLight * rsqrt(max(distance2, 1e-8));
 	float strength = LampMore.z > 0.5 ? 1.0
 									  : Falloff(distance2, LampPlace.w, LampMore.y) * Cone(L, LampCone.xyz, LampMore.x, LampCone.w);
-	float3 color = s.Lit.Style != STYLE_PHYSICAL ? s.Lit.Albedo * saturate(dot(s.Lit.Normal, L))
-												 : Reflect(s.Lit, normalize(Eye - s.Lit.World), L, 0.0);
+	Light light;
+	light.Direction = L;
+	light.Color = LampColor.rgb;
+	light.Power = strength;
+	light.Shadow = 1.0;
+	light.Sun = 0.0;
 
-	color *= LampColor.rgb * strength * s.Lit.Bake;
+	float3 color = LIGHT_DIRECT(s.Lit, normalize(Eye - s.Lit.World), light) * s.Lit.Bake;
 	color *= 1.0 - FogAt(s.Lit.World, 0.92).a;
 	return float4(Sane(color), 0.0);
 }

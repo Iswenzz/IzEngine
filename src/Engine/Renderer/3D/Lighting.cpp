@@ -1,16 +1,20 @@
-#include "SceneRendererImpl.hpp"
+#include "Frame.hpp"
 
 namespace IzEngine::Render
 {
-	void SceneRenderer::Impl::DrawSunShadows(const ViewSetup& setup)
+	using namespace RHI;
+
+	// Draws those that are out of date, and tells the lighting of them.
+	void Frame::DrawSunShadows()
 	{
-		const vec3 sun = vec3(Frame.Sun);
-		if (!setup.Settings.Shadows || !SunCasts || Frame.Sun.w <= 0.0f || !(Layout.AnyLit || setup.Settings.IgnoreBake)
-			|| !Assets::BoundsMath::Valid(Layout.Box))
+		const ViewSetup& setup = *Setup;
+		const vec3 sun = vec3(Constants.Sun);
+		if (!setup.Settings.Shadows || !Environment->SunShadows || Constants.Sun.w <= 0.0f
+			|| !(Layout.AnyLit || setup.Settings.IgnoreBake) || !Assets::BoundsMath::Valid(Layout.Box))
 			return;
 
 		const Camera& camera = setup.Camera;
-		const float aspect = Frame.Resolution.x / Frame.Resolution.y;
+		const float aspect = Constants.Resolution.x / Constants.Resolution.y;
 		const float tangent = std::tan(glm::radians(camera.FieldOfView) * 0.5f);
 		const float reach = std::min(setup.Settings.ShadowDistance, camera.Far);
 		const int count = 4;
@@ -83,30 +87,32 @@ namespace IzEngine::Render
 		if (!SunDrawn.Whole || SunDrawn.Revision != Layout.Revision || !std::ranges::equal(matrices, SunDrawn.Cascades))
 			DrawCascades(matrices);
 
-		Frame.SunColor.w = 1.0f;
-		Frame.Shadow.y = static_cast<float>(count);
+		Constants.SunColor.w = 1.0f;
+		Constants.Shadow.y = static_cast<float>(count);
 
 		for (int i = 0; i < count; i++)
 		{
-			Frame.Cascades[i] = glm::transpose(matrices[i]);
-			Frame.CascadeSizes[i] = sizes[i];
+			Constants.Cascades[i] = glm::transpose(matrices[i]);
+			Constants.CascadeSizes[i] = sizes[i];
 		}
 	}
 
-	static bool IsAnimated(const Range& range)
+	static bool IsAnimated(const MeshRange& range)
 	{
 		const Assets::Material& look = *range.Group->Material;
+		if (range.Group->Shader && range.Group->Shader->Part->Moving)
+			return true;
 		return range.Group->Cutout && (look.Scroll != vec2(0.0f) || (look.Frames.size() > 1 && look.FrameTime > 0.0f));
 	}
 
-	void SceneRenderer::Impl::DrawCascades(std::span<const mat4, 4> matrices)
+	void Frame::DrawCascades(std::span<const mat4, 4> matrices)
 	{
 		const TargetView depth = { SunShadow.get() };
-		Card.SetTexture(8, nullptr);
-		Card.SetTargets({}, depth);
-		Card.ClearDepth(0.0f);
+		Device.SetTexture(8, nullptr);
+		Device.SetTargets({}, depth);
+		Device.ClearDepth(0.0f);
 
-		const FrameConstants kept = Frame;
+		const FrameConstants kept = Constants;
 		const bool missing = std::exchange(Missing, false);
 		bool animated = false;
 
@@ -118,40 +124,40 @@ namespace IzEngine::Render
 			toClip[3] = vec4(-1.0f, 1.0f, 0.0f, 1.0f);
 
 			const mat4 draw = toClip * matrices[i];
-			Frame.ViewProjection = glm::transpose(draw);
-			SendFrame();
+			Constants.ViewProjection = glm::transpose(draw);
+			SendConstants();
 
 			Frustum frustum = Frustum::FromMatrix(draw);
 
 			// What stands nearer the sun than the box still casts into it.
 			frustum.Count = 4;
-			InstanceData.clear();
+			StartSet(*Scratch);
 
-			const std::vector<Range> ranges = Collect([](const Batch& batch)
+			const MeshList list = Collect([](const Batch& batch)
 				{ return !batch.Transparent && !batch.Decal && !batch.Collision && !batch.Sky && batch.CastShadow; },
 				[&](const Drawable& drawable)
-				{
-					return drawable.Shown && drawable.CastShadow && !drawable.Collision && frustum.Holds(drawable.Box);
-				});
-			animated |= std::ranges::any_of(ranges, IsAnimated);
-			SendInstances();
+				{ return drawable.Shown && drawable.CastShadow && !drawable.Collision && frustum.Holds(drawable.Box); },
+				Scratch);
+			animated |= std::ranges::any_of(list.Ranges, IsAnimated);
 
 			const int half = static_cast<int>(ShadowSize) / 2;
-			Card.SetViewport({ i % 2 * half, i / 2 * half, half, half });
-			Card.SetScissor({ i % 2 * half, i / 2 * half, half, half });
-			DrawRanges(ranges, Pass::Depth,
+			Device.SetViewport({ i % 2 * half, i / 2 * half, half, half });
+			Device.SetScissor({ i % 2 * half, i / 2 * half, half, half });
+			DrawMeshes(list, MeshPass::Depth,
 				{ .Scissor = true, .DepthClamp = true, .DepthBias = -2, .SlopeBias = -1.5f });
 		}
-		Frame = kept;
+		Constants = kept;
 		std::ranges::copy(matrices, SunDrawn.Cascades);
 		SunDrawn.Revision = Layout.Revision;
 		SunDrawn.Whole = !Missing && !animated && Assets.IsIdle();
 		Missing |= missing;
 	}
 
-	void SceneRenderer::Impl::GatherLights(World::Scene& scene, const ViewSetup& setup)
+	// The lamps that light something in view, the ones that matter most first.
+	void Frame::GatherLights(bool shadows)
 	{
-		Lamps.clear();
+		const ViewSetup& setup = *Setup;
+		Lights.clear();
 		Tiles.clear();
 
 		if (!Layout.AnyLit && !setup.Settings.IgnoreBake)
@@ -165,9 +171,9 @@ namespace IzEngine::Render
 			bool Spot;
 		};
 		std::vector<Choice> choices;
-		const Frustum frustum = Frustum::FromMatrix(glm::transpose(Frame.ViewProjection));
+		const Frustum frustum = Frustum::FromMatrix(glm::transpose(Constants.ViewProjection));
 
-		for (World::Component* component : scene.Of(World::LightComponent::TypeName))
+		for (World::Component* component : Scene->Of(World::LightComponent::TypeName))
 		{
 			const auto& light = *static_cast<World::LightComponent*>(component->Object());
 			if (!light.Enabled || light.Intensity <= 0.0f || !component->Owner->IsShown())
@@ -201,14 +207,14 @@ namespace IzEngine::Render
 			choice.Light.More = vec4(inner, light.Windowed ? 1.0f : 0.0f, sun ? 1.0f : 0.0f, -1.0f);
 			choices.push_back(choice);
 		}
-		const size_t most = Card.Caps.Compute ? MaxLights : MaxLamps;
+		const size_t most = Device.Caps.Compute ? MaxLights : MaxLamps;
 		std::ranges::stable_sort(choices, std::greater<>(), &Choice::Weight);
 		choices.resize(std::min(choices.size(), most));
 
 		for (Choice& choice : choices)
 		{
 			const uint32_t faces = choice.Spot ? 1 : 6;
-			if (choice.Casts && setup.Settings.Shadows && LocalShadow && !InsideProbe
+			if (shadows && choice.Casts && setup.Settings.Shadows && LocalShadow && !InsideProbe
 				&& Tiles.size() + faces <= MaxShadowTiles)
 			{
 				choice.Light.More.w = static_cast<float>(Tiles.size());
@@ -243,13 +249,18 @@ namespace IzEngine::Render
 					Tiles.push_back(tile);
 				}
 			}
-			Lamps.push_back(choice.Light);
+			Lights.push_back(choice.Light);
 		}
-		Stats->Lights = static_cast<uint32_t>(Lamps.size());
-		Frame.Clusters.w = static_cast<float>(Lamps.size());
+		Stats->Lights = static_cast<uint32_t>(Lights.size());
+		Constants.Clusters.w = static_cast<float>(Lights.size());
 	}
 
-	void SceneRenderer::Impl::DrawLocalShadows()
+	std::span<const GpuLight> Frame::Lamps() const
+	{
+		return Lights;
+	}
+
+	void Frame::DrawLampShadows()
 	{
 		if (Tiles.empty()
 			|| (LampsDrawn.Whole && LampsDrawn.Revision == Layout.Revision
@@ -257,11 +268,11 @@ namespace IzEngine::Render
 			return;
 
 		const TargetView depth = { LocalShadow.get() };
-		Card.SetTexture(9, nullptr, { Filter::Shadow });
-		Card.SetTargets({}, depth);
-		Card.ClearDepth(0.0f);
+		Device.SetTexture(9, nullptr, { Filter::Shadow });
+		Device.SetTargets({}, depth);
+		Device.ClearDepth(0.0f);
 
-		const FrameConstants kept = Frame;
+		const FrameConstants kept = Constants;
 		const bool missing = std::exchange(Missing, false);
 		bool animated = false;
 
@@ -269,72 +280,81 @@ namespace IzEngine::Render
 		for (size_t i = 0; i < Tiles.size(); i++)
 		{
 			LampsDrawn.Tiles.push_back(Tiles[i].Matrix);
-			Frame.ViewProjection = Tiles[i].Matrix;
-			SendFrame();
+			Constants.ViewProjection = Tiles[i].Matrix;
+			SendConstants();
 
 			const Frustum frustum = Frustum::FromMatrix(glm::transpose(Tiles[i].Matrix));
-			InstanceData.clear();
-			const std::vector<Range> ranges = Collect([](const Batch& batch)
+			StartSet(*Scratch);
+			const MeshList list = Collect([](const Batch& batch)
 				{ return !batch.Transparent && !batch.Decal && !batch.Collision && !batch.Sky && batch.CastShadow; },
 				[&](const Drawable& drawable)
-				{
-					return drawable.Shown && drawable.CastShadow && !drawable.Collision && frustum.Holds(drawable.Box);
-				});
-			animated |= std::ranges::any_of(ranges, IsAnimated);
-			SendInstances();
+				{ return drawable.Shown && drawable.CastShadow && !drawable.Collision && frustum.Holds(drawable.Box); },
+				Scratch);
+			animated |= std::ranges::any_of(list.Ranges, IsAnimated);
 
 			constexpr int size = LocalShadowSize / LocalTiles;
 			const Rect rect = { static_cast<int>(i % LocalTiles) * size, static_cast<int>(i / LocalTiles) * size, size,
 				size };
 
-			Card.SetViewport(rect);
-			Card.SetScissor(rect);
-			DrawRanges(ranges, Pass::Depth, { .Scissor = true, .DepthBias = -4, .SlopeBias = -2.0f });
+			Device.SetViewport(rect);
+			Device.SetScissor(rect);
+			DrawMeshes(list, MeshPass::Depth, { .Scissor = true, .DepthBias = -4, .SlopeBias = -2.0f });
 		}
-		Frame = kept;
-		Card.UpdateBuffer(*ShadowBuffer, Tiles.data(), static_cast<uint32_t>(Tiles.size() * sizeof(ShadowTile)));
+		Constants = kept;
+		Device.UpdateBuffer(*ShadowBuffer, Tiles.data(), static_cast<uint32_t>(Tiles.size() * sizeof(ShadowTile)));
 		LampsDrawn.Revision = Layout.Revision;
 		LampsDrawn.Whole = !Missing && !animated && Assets.IsIdle();
 		Missing |= missing;
 	}
 
-	void SceneRenderer::Impl::SortLights()
+	// Into the blocks the view is cut into, so that a pixel only looks at the lamps near it.
+	void Frame::SortLights()
 	{
-		if (!Card.Caps.Compute || Lamps.empty())
+		if (!Device.Caps.Compute || Lights.empty())
 			return;
 
-		Card.UpdateBuffer(*LightBuffer, Lamps.data(), static_cast<uint32_t>(Lamps.size() * sizeof(GpuLight)));
-		Card.SetProgram(Get("Cluster.hlsl", "CS", {}, ""));
-		Card.SetBuffer(0, LightBuffer.get());
-		Card.SetStorage(0, ClusterBuffer.get());
-		Card.Dispatch(ClustersX / 8, (ClustersY + 7) / 8, ClustersZ / 4);
-		Card.SetStorage(0, static_cast<RHI::Buffer*>(nullptr));
-		Card.SetBuffer(0, nullptr);
+		static const ProgramDesc sort = { .File = "Cluster.hlsl", .Compute = "CS" };
+		Device.UpdateBuffer(*LightBuffer, Lights.data(), static_cast<uint32_t>(Lights.size() * sizeof(GpuLight)));
+		Device.SetProgram(Program(sort));
+		Device.SetBuffer(0, LightBuffer.get());
+		Device.SetStorage(0, ClusterBuffer.get());
+		Device.Dispatch(ClustersX / 8, (ClustersY + 7) / 8, ClustersZ / 4);
+		Device.SetStorage(0, static_cast<RHI::Buffer*>(nullptr));
+		Device.SetBuffer(0, nullptr);
 	}
 
-	void SceneRenderer::Impl::DrawSkyBehind(World::Scene& scene, const TargetView& color, const TargetView& depth,
-		bool map)
+	// Everywhere, or with a depth where nothing stands before it.
+	void Frame::DrawSky(const TargetView& color, const TargetView& depth)
 	{
 		RHI::Texture* cube = nullptr;
-		if (map && Frame.Horizon.w == 1.0f)
+		if (Constants.Horizon.w == 1.0f)
 		{
-			const Ref<Assets::Texture> texture = scene.Library.FindTexture(scene.Environment()->SkyMap);
+			const Ref<Assets::Texture> texture = Scene->Library.FindTexture(Environment->SkyMap);
 			cube = texture && texture->Shape == TextureKind::Cube ? Assets.Find(texture) : nullptr;
 			Missing |= texture && !cube;
 
 			if (!cube)
 			{
-				Frame.Horizon.w = 0.0f;
-				SendFrame();
+				Constants.Horizon.w = 0.0f;
+				SendConstants();
+			}
+			else
+			{
+				// A probe's picture is far smaller than the sky's, and would miss most of what is in it.
+				const float level = std::log2(static_cast<float>(texture->Width) / static_cast<float>(ProbeSize));
+				PassConstants options;
+				options.Option[0] = vec4(texture->Linear ? 1.0f : 0.0f,
+					Constants.Options.w > 0.0f && texture->Linear ? std::max(level, 0.0f) : 0.0f, 0.0f, 0.0f);
+				Device.SetConstants(1, &options, sizeof(options));
 			}
 		}
-		Card.SetTargets({ &color, 1 }, depth);
-		Card.SetTexture(0, cube, { Filter::Linear, Address::Clamp, Address::Clamp });
-		Card.SetTexture(1, Assets.Clouds(), { Filter::Linear });
+		Device.SetTargets({ &color, 1 }, depth);
+		Device.SetTexture(0, cube, { Filter::Linear, Address::Clamp, Address::Clamp });
+		Device.SetTexture(1, Assets.Clouds(), { Filter::Linear });
 
 		RenderState state = ScreenState();
 		state.DepthTest = depth.Texture != nullptr;
-		DrawScreen(Get("Sky.hlsl", "PS", {}), state);
+		DrawScreen(Screen("Sky.hlsl"), state);
 	}
 
 	static Camera FaceCamera(const vec3& position, uint32_t face)
@@ -358,10 +378,10 @@ namespace IzEngine::Render
 		return projection;
 	}
 
-	void SceneRenderer::Impl::Convolve(uint32_t slot)
+	void Frame::Convolve(uint32_t slot)
 	{
-		Card.SetTexture(0, nullptr);
-		Card.GenerateMips(*Captured);
+		Device.SetTexture(0, nullptr);
+		Device.GenerateMips(*Captured);
 
 		for (uint32_t mip = 0; mip <= ProbeMips; mip++)
 		{
@@ -369,25 +389,25 @@ namespace IzEngine::Render
 			for (uint32_t face = 0; face < 6; face++)
 			{
 				const TargetView target = { matt ? Irradiance.get() : Radiance.get(), matt ? 0 : mip, slot * 6 + face };
-				Card.SetTargets({ &target, 1 });
+				Device.SetTargets({ &target, 1 });
 				PassConstants options;
 				options.Option[0] =
 					vec4(static_cast<float>(face), std::max(static_cast<float>(mip) / (ProbeMips - 1), 0.03f),
 						static_cast<float>(ProbeSize), static_cast<float>(FormatInfo::MipCount(ProbeSize, ProbeSize)));
-				Card.SetConstants(1, &options, sizeof(options));
-				Card.SetTexture(0, Captured.get(), { Filter::Linear, Address::Clamp, Address::Clamp });
+				Device.SetConstants(1, &options, sizeof(options));
+				Device.SetTexture(0, Captured.get(), { Filter::Linear, Address::Clamp, Address::Clamp });
 				DrawScreen(Screen("Probe.hlsl", matt ? "PASS_IRRADIANCE" : "PASS_RADIANCE"), ScreenState());
 			}
 		}
-		Card.SetTexture(0, nullptr);
+		Device.SetTexture(0, nullptr);
 	}
 
-	void SceneRenderer::Impl::UpdateSky(World::Scene& scene, const ViewSetup& setup)
+	void Frame::UpdateSky()
 	{
-		if (Frame.AmbientSky.w <= 0.0f || InsideProbe)
+		if (Constants.AmbientSky.w <= 0.0f || InsideProbe)
 			return;
 
-		FrameConstants look = Frame;
+		FrameConstants look = Constants;
 		struct Key
 		{
 			vec4 Values[7];
@@ -402,7 +422,7 @@ namespace IzEngine::Render
 
 		if (look.Horizon.w == 1.0f)
 		{
-			const Ref<Assets::Texture> texture = scene.Library.FindTexture(scene.Environment()->SkyMap);
+			const Ref<Assets::Texture> texture = Scene->Library.FindTexture(Environment->SkyMap);
 			key.Map = texture ? Assets.Find(texture) : nullptr;
 			key.Version = texture ? texture->Version : 0;
 		}
@@ -413,34 +433,38 @@ namespace IzEngine::Render
 
 		SkyKey = std::move(bytes);
 
-		const FrameConstants kept = Frame;
+		const FrameConstants kept = Constants;
 		for (uint32_t face = 0; face < 6; face++)
 		{
 			const Camera camera = FaceCamera(vec3(0.0f), face);
 			const mat4 matrix = MirrorX(camera.Projection(1.0f)) * camera.View();
 
-			Frame = kept;
-			Frame.Eye = vec4(0.0f, 0.0f, 0.0f, 0.0f);
-			Frame.InverseViewProjection = glm::transpose(glm::inverse(matrix));
-			Frame.Options.w = 1.0f;
-			SendFrame();
-			DrawSkyBehind(scene, { Captured.get(), 0, face }, {}, true);
+			Constants = kept;
+			Constants.Eye = vec4(0.0f, 0.0f, 0.0f, 0.0f);
+			Constants.InverseViewProjection = glm::transpose(glm::inverse(matrix));
+			Constants.Options.w = 1.0f;
+			SendConstants();
+			DrawSky({ Captured.get(), 0, face }, {});
 		}
-		Frame = kept;
+		Constants = kept;
 		Convolve(0);
-		SendFrame();
+		SendConstants();
 	}
 
-	void SceneRenderer::Impl::CaptureProbes(World::Scene& scene, const ViewSetup& setup)
+	void Frame::CaptureProbes(World::Scene& scene, const ViewSetup& setup)
 	{
-		if (!Card.Caps.Compute || InsideProbe || setup.Capture)
+		if (!Device.Caps.Compute || InsideProbe || setup.Capture)
 			return;
 
 		const std::vector<World::Component*>& probes = scene.Of(World::ProbeComponent::TypeName);
+		ProbesStale |= !probes.empty() && ProbesLook != LookKey;
 		if (ProbesStale && Assets.IsIdle())
 		{
+			if (!probes.empty())
+				ProbesLook = LookKey;
 			ProbeSlots.clear();
-			const FrameConstants kept = Frame;
+			const FrameConstants kept = Constants;
+			ViewTargets* const view = View;
 			InsideProbe = true;
 			if (!ProbeView)
 				ProbeView = CreateScope<ViewTargets>();
@@ -470,11 +494,11 @@ namespace IzEngine::Render
 
 					// The rows run the right way already; only the columns have to turn round.
 					options.Option[0] = vec4(-1.0f, 1.0f, 0.0f, 0.0f);
-					Card.SetConstants(1, &options, sizeof(options));
+					Device.SetConstants(1, &options, sizeof(options));
 
 					const TargetView target = { Captured.get(), 0, face };
-					Card.SetTargets({ &target, 1 });
-					Card.SetTexture(0, ProbeView->Scene.get(), { Filter::Point, Address::Clamp, Address::Clamp });
+					Device.SetTargets({ &target, 1 });
+					Device.SetTexture(0, ProbeView->Scene.get(), Exact);
 					DrawScreen(Screen("Post.hlsl", "PASS_MIRROR"), ScreenState());
 				}
 				Convolve(slot);
@@ -482,8 +506,10 @@ namespace IzEngine::Render
 			}
 			InsideProbe = false;
 			ProbesStale = !Assets.IsIdle();
-			Frame = kept;
-			SendFrame();
+			Constants = kept;
+			View = view;
+			Setup = &setup;
+			SendConstants();
 		}
 		ProbeBoxes.clear();
 		for (World::Component* component : probes)
@@ -502,24 +528,47 @@ namespace IzEngine::Render
 			ProbeBoxes.emplace_back(glm::max(probe.Extent, vec3(0.01f)), 0.0f);
 			ProbeBoxes.emplace_back(probe.Intensity, static_cast<float>(slot->second), 0.0f, 0.0f);
 		}
-		Frame.AmbientGround.w = static_cast<float>(ProbeBoxes.size() / 3);
+		Constants.AmbientGround.w = static_cast<float>(ProbeBoxes.size() / 3);
 		if (!ProbeBoxes.empty())
-			Card.UpdateBuffer(*ProbeBuffer, ProbeBoxes.data(), static_cast<uint32_t>(ProbeBoxes.size() * sizeof(vec4)));
+			Device.UpdateBuffer(*ProbeBuffer, ProbeBoxes.data(),
+				static_cast<uint32_t>(ProbeBoxes.size() * sizeof(vec4)));
 	}
 
-	void SceneRenderer::Impl::BindLighting()
+	// All that Lighting.hlsli reads, and a lamp for the pass that adds lamps one by one.
+	void Frame::BindLighting(const GpuLight* lamp)
 	{
-		Card.SetTexture(8, SunShadow.get(), { Filter::Shadow, Address::Clamp, Address::Clamp });
-		const Sampler smooth = { Filter::Linear, Address::Clamp, Address::Clamp };
-		if (Card.Caps.Compute)
+		struct LightingConstants
 		{
-			Card.SetTexture(9, LocalShadow.get(), { Filter::Shadow, Address::Clamp, Address::Clamp });
-			Card.SetBuffer(16, LightBuffer.get());
-			Card.SetBuffer(17, ClusterBuffer.get());
-			Card.SetBuffer(18, ShadowBuffer.get());
-			Card.SetBuffer(19, ProbeBuffer.get());
+			GpuLight Lamp;
+			vec4 Values[ConstantRegisters[3] - 4];
+		};
+		LightingConstants constants = {};
+		if (lamp)
+			constants.Lamp = *lamp;
+
+		std::ranges::copy(LightingValues, constants.Values);
+		if (lamp || !LightingValues.empty())
+			Device.SetConstants(3, &constants,
+				static_cast<uint32_t>(sizeof(GpuLight) + LightingValues.size() * sizeof(vec4)));
+		if (lamp)
+			return;
+
+		Device.SetTexture(8, SunShadow.get(), { Filter::Shadow, Address::Clamp, Address::Clamp });
+		if (Device.Caps.Compute)
+		{
+			Device.SetTexture(9, LocalShadow.get(), { Filter::Shadow, Address::Clamp, Address::Clamp });
+			Device.SetBuffer(16, LightBuffer.get());
+			Device.SetBuffer(17, ClusterBuffer.get());
+			Device.SetBuffer(18, ShadowBuffer.get());
+			Device.SetBuffer(19, ProbeBuffer.get());
 		}
-		Card.SetTexture(10, Radiance.get(), smooth);
-		Card.SetTexture(11, Irradiance.get(), smooth);
+		Device.SetTexture(10, Radiance.get(), Smooth);
+		Device.SetTexture(11, Irradiance.get(), Smooth);
+
+		for (const ShownPart& model : Models)
+		{
+			if (!model.Textures.empty())
+				Device.SetTexture(15, Find(model.Textures.front()), { Filter::Linear });
+		}
 	}
 }

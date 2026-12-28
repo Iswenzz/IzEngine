@@ -18,7 +18,23 @@ struct Everything
 	vec4 Turn = vec4(0.0f, 0.0f, 0.0f, 1.0f);
 	std::string Text;
 	Pairs Keys;
+	Pick One;
+	std::vector<Pick> Several;
 };
+
+// Two that can be picked, one of them with a value.
+static std::vector<std::string> PickNames()
+{
+	return { "Plain", "Striped" };
+}
+
+static std::span<const Parameter> PickParameters(const std::string& name)
+{
+	static const std::vector<Parameter> parameters = {
+		{ { .Name = "Width", .Access = Properties::LooseAccess(PropertyType::Float), .Min = 0.0f, .Max = 4.0f }, 0.5f },
+	};
+	return name == "Striped" ? std::span<const Parameter>(parameters) : std::span<const Parameter>();
+}
 
 static const std::vector<Property>& Describe()
 {
@@ -38,6 +54,16 @@ static const std::vector<Property>& Describe()
 		{ .Name = "Turn", .Type = PropertyType::Rotation, .Access = AccessMember<&E::Turn> },
 		{ .Name = "Text", .Type = PropertyType::String, .Access = AccessMember<&E::Text> },
 		{ .Name = "Keys", .Type = PropertyType::Pairs, .Access = AccessMember<&E::Keys> },
+		{ .Name = "One",
+			.Type = PropertyType::Pick,
+			.Access = AccessMember<&E::One>,
+			.Names = PickNames,
+			.Parameters = PickParameters },
+		{ .Name = "Several",
+			.Type = PropertyType::Picks,
+			.Access = AccessMember<&E::Several>,
+			.Names = PickNames,
+			.Parameters = PickParameters },
 	};
 	return properties;
 }
@@ -56,6 +82,8 @@ TEST(Property, EveryTypeSurvivesATripThroughJson)
 	a.Turn = vec4(0.6f, 0.0f, 0.8f, 0.0f);
 	a.Text = "a \"quoted\" \xC3\xA9 text";
 	a.Keys = { { "classname", "light" }, { "", "empty key" } };
+	a.One = { "Striped", { { "Width", 2.0f } } };
+	a.Several = { { "Plain" }, { "Striped", { { "Width", 1.0f } } }, { "Plain" } };
 
 	const json saved = json::parse(Properties::ReadAll(Describe(), &a).dump());
 	Everything b;
@@ -86,6 +114,11 @@ TEST(Property, WrongValuesAreRefusedAndChangeNothing)
 		{ "Turn", { 0, 0, 0, 0 } },
 		{ "Text", 5 },
 		{ "Keys", { { "a", 1 } } },
+		{ "One", 3 },
+		{ "One", { { "Values", json::object() } } },
+		{ "One", { { "Name", "Striped" }, { "Values", 3 } } },
+		{ "Several", "Plain" },
+		{ "Several", { "Plain", 3 } },
 		{ "Nothing", 1 },
 	};
 	const Everything untouched;
@@ -126,6 +159,34 @@ TEST(Property, NumbersSetInCodeAreHeldToTheSameLimits)
 	Everything again;
 	EXPECT_TRUE(Properties::WriteAll(Describe(), &again, Properties::ReadAll(Describe(), &object)).empty());
 	EXPECT_EQ(Properties::ReadAll(Describe(), &again), Properties::ReadAll(Describe(), &object));
+}
+
+TEST(Property, APickTakesOnlyWhatThereIs)
+{
+	const Property& one = *Properties::Find(Describe(), "One");
+	const Property& several = *Properties::Find(Describe(), "Several");
+	const auto width = [](const json& value) -> json
+	{ return { { "Name", "Striped" }, { "Values", { { "Width", value } } } }; };
+	EXPECT_EQ(Properties::Refusal(one, "Plain"), "");
+	EXPECT_EQ(Properties::Refusal(one, ""), "");
+	EXPECT_EQ(Properties::Refusal(one, width(1.0f)), "");
+	EXPECT_EQ(Properties::Refusal(several, { "Plain", width(1.0f) }), "");
+	EXPECT_EQ(Properties::Refusal(several, json::array()), "");
+
+	EXPECT_NE(Properties::Refusal(one, "Dotted").find("only Plain, Striped"), std::string::npos);
+	EXPECT_NE(Properties::Refusal(one, width("wide")).find("Width"), std::string::npos);
+	EXPECT_NE(Properties::Refusal(several, { "Plain", "Dotted" }).find("Dotted"), std::string::npos);
+	EXPECT_NE(Properties::Refusal(one, { { "Name", "Plain" }, { "Values", { { "Width", 1 } } } }).find("Width"),
+		std::string::npos);
+
+	// The name alone is enough, and a value that is missing or wrong is as it comes.
+	Everything object;
+	ASSERT_TRUE(Properties::Write(one, &object, "Striped"));
+	EXPECT_EQ(object.One, Pick{ "Striped" });
+	const Parameter& parameter = PickParameters("Striped").front();
+	EXPECT_EQ(Properties::Take(parameter, nullptr).Numbers.x, 0.5f);
+	EXPECT_EQ(Properties::Take(parameter, { { "Width", "wide" } }).Numbers.x, 0.5f);
+	EXPECT_EQ(Properties::Take(parameter, { { "Width", 9.0f } }).Numbers.x, 4.0f);
 }
 
 TEST(Property, OnlyChangesAreSaved)

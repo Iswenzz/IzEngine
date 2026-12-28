@@ -46,6 +46,7 @@ namespace IzEngine::Assets
 		uint32_t Height = 0;
 		uint32_t Mips = 1;
 		bool HasAlpha = false;
+		bool Linear = false;	   // Light, which may be brighter than white, instead of colours for a screen.
 		std::vector<uint8_t> Data; // Every face, each with its mips from the largest down, rows packed tightly.
 
 		static Ref<Texture> Create();
@@ -91,6 +92,8 @@ namespace IzEngine::Assets
 		float NormalScale = 1.0f;
 		float OcclusionStrength = 1.0f;
 		float AlphaCutoff = 0.0f;
+		Pick Shader;
+		std::string Lighting;
 		bool TwoSided = false;
 		bool Decal = false;
 		bool CastShadow = true;
@@ -153,6 +156,7 @@ namespace IzEngine::Assets
 		bool Skinned = false;
 		float Brightness = 1.0f; // What its vertices' light is times, for a bake brighter than eight bits can say.
 		Bounds Box;
+		bool Solid = true; // Stops what moves, unless its material says that it cannot.
 	};
 
 	struct Pose

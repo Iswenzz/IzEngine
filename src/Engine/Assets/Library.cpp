@@ -52,6 +52,14 @@ namespace IzEngine::Assets
 		Changes++;
 	}
 
+	// The same assets, not copies of them.
+	void Library::Share(const Library& other)
+	{
+		const std::scoped_lock lock(Guard, other.Guard);
+		Entries = other.Entries;
+		Changes++;
+	}
+
 	bool Library::Contains(const std::string& id) const
 	{
 		const std::scoped_lock lock(Guard);

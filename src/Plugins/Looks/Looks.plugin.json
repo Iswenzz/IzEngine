@@ -1,0 +1,11 @@
+{
+	"Name": "Looks",
+	"Label": "Looks",
+	"Version": "1.0",
+	"Description": "Two ways for a scene to look unlike any other: a drawn cartoon and an old console",
+	"Author": "Iswenzz",
+	"Interface": 3,
+	"Kind": "Runtime",
+	"Enabled": true,
+	"Dependencies": []
+}

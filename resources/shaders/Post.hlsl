@@ -10,6 +10,19 @@ TEXTURE2D(Fourth, 3);
 #define Option2 cb1[2]
 #define Option3 cb1[3]
 
+#ifdef PART_EFFECT
+TEXTURE2D(SceneDepth, 4);
+TEXTURE2D(SceneNormal, 5);
+
+// For effects: the picture as it is so far, how many metres away things are, and which way they face.
+float3 PictureAt(float2 uv) { return SAMPLE_LEVEL(Source, uv, 0).rgb; }
+float DepthAt(float2 uv) { return LinearDepth(SAMPLE_LEVEL(SceneDepth, uv, 0).r); }
+float3 NormalAt(float2 uv) { return SAMPLE_LEVEL(SceneNormal, uv, 0).xyz * 2.0 - 1.0; }
+#endif
+#if defined(PASS_COMPOSITE) || defined(PASS_EFFECT)
+	#include "TonePart.hlsli"
+#endif
+
 #ifdef PASS_COPY
 float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 {
@@ -166,14 +179,6 @@ float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 // Source the scene, Second bloom, Third the measured brightness.
 // Option0: bloom, exposure, vignette, tone curve. Option1: tint and whether to adapt.
 // Option2: brightness, contrast, saturation, hue. Option3: occlusion over everything, as the older look had it.
-float3 Filmic(float3 x)
-{
-	// Stephen Hill's fit of the ACES curve, both turns included.
-	x = float3(dot(x, float3(0.59719, 0.35458, 0.04823)), dot(x, float3(0.07600, 0.90834, 0.01566)), dot(x, float3(0.02840, 0.13383, 0.83777)));
-	x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081);
-	return saturate(float3(dot(x, float3(1.60475, -0.53108, -0.07367)), dot(x, float3(-0.10208, 1.10813, -0.00605)), dot(x, float3(-0.00327, -0.07276, 1.07602))));
-}
-
 float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 {
 	float3 c = SAMPLE_LEVEL(Source, input.UV, 0).rgb;
@@ -183,7 +188,7 @@ float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 	if (Option1.w > 0.5)
 		c *= clamp(0.18 / max(SAMPLE_LEVEL(Third, float2(0.5, 0.5), 0).r, 1e-3), 0.05, 16.0);
 	if (Option0.w > 0.5)
-		c = Filmic(c);
+		c = TONE_CURVE(c);
 
 	c *= lerp(1.0, Option1.rgb, 0.35);
 	if (abs(Option2.w) > 1e-4)
@@ -199,9 +204,27 @@ float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
 	float2 q = input.UV - 0.5;
 	c *= pow(saturate(1.0 - dot(q, q) * 0.35 * Option0.z), 0.9);
 	c = ToGamma(c);
+#ifdef EFFECTS_APPLIED
+	c = EFFECTS_APPLIED(c, input.UV);
+#endif
 
 	if (Option3.x > 0.5)
 		c += (Noise(PIXEL) - 0.5) / 255.0;
+	return float4(saturate(c), 1.0);
+}
+#endif
+
+#ifdef PASS_EFFECT
+#ifndef EFFECT_DRAW
+	#define EFFECT_DRAW(uv) SAMPLE_LEVEL(Source, uv, 0).rgb
+#endif
+
+float4 PS(PS_INPUT(ScreenVaryings)) : SV_Target0
+{
+	float3 c = EFFECT_DRAW(input.UV);
+#ifdef EFFECTS_APPLIED
+	c = EFFECTS_APPLIED(c, input.UV);
+#endif
 	return float4(saturate(c), 1.0);
 }
 #endif

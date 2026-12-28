@@ -72,6 +72,7 @@ namespace IzEngine::Render
 		std::span<const World::EntityId> Selected;
 		std::span<const DebugLine> Lines;
 		bool Capture = false;
+		std::function<void(RHI::Texture& picture)> Finish; // Draws over the picture, before it is shown or read.
 	};
 
 	struct RenderStats
@@ -103,6 +104,7 @@ namespace IzEngine::Render
 		Ref<RHI::Texture> Flat[2];
 		Ref<RHI::Texture> Mask, MaskDepth;
 		Ref<RHI::Texture> Farthest[5];
+		std::map<std::string, Ref<RHI::Texture>> Kept; // Those of passes from outside.
 		int HistoryAt = 0;
 		int AdaptedAt = 0;
 		bool HasHistory = false;
@@ -122,6 +124,8 @@ namespace IzEngine::Render
 		int OutputAt = 0;
 	};
 
+	class Frame;
+
 	class API SceneRenderer
 	{
 	public:
@@ -134,6 +138,7 @@ namespace IzEngine::Render
 
 		void Render(World::Scene& scene, ViewTargets& view, const ViewSetup& setup);
 		void Prepare(bool wait = false);
+		void Prepare(World::Scene& scene, bool wait = false);
 		bool IsReady() const;
 		void Finish();
 		void Forget();
@@ -150,7 +155,6 @@ namespace IzEngine::Render
 		const DrawScene& Layout() const;
 
 	private:
-		struct Impl;
-		Scope<Impl> Self;
+		Scope<Frame> Self;
 	};
 }

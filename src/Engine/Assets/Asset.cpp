@@ -1,5 +1,7 @@
 #include "Asset.hpp"
 
+#include "ShaderPart.hpp"
+
 namespace IzEngine::Assets
 {
 	bool BoundsMath::Valid(const Bounds& bounds)
@@ -128,6 +130,20 @@ namespace IzEngine::Assets
 				.Access = AccessMember<&Material::OcclusionStrength>,
 				.Max = 1.0f },
 			{ .Name = "AlphaCutoff", .Group = "Surface", .Access = AccessMember<&Material::AlphaCutoff>, .Max = 1.0f },
+			{ .Name = "Shader",
+				.Group = "Surface",
+				.Type = PropertyType::Pick,
+				.Access = AccessMember<&Material::Shader>,
+				.Help = "Of its own, in place of the engine's",
+				.Names = [] { return ShaderParts::Names(PartSlot::Surface); },
+				.Parameters = [](const std::string& name)
+				{ return ShaderParts::ParametersOf(PartSlot::Surface, name); } },
+			{ .Name = "Lighting",
+				.Group = "Surface",
+				.Type = PropertyType::String,
+				.Access = AccessMember<&Material::Lighting>,
+				.Help = "How light falls on it, where that is not how it falls on the rest of the scene",
+				.Names = [] { return ShaderParts::Names(PartSlot::Lighting); } },
 			{ .Name = "TwoSided",
 				.Group = "Drawing",
 				.Type = PropertyType::Bool,

@@ -42,7 +42,13 @@ float4 PS(PS_INPUT(Varyings)) : SV_Target0
 	float scene = SAMPLE_LEVEL(DepthTarget, PIXEL * Texel, 0).r;
 	float own = dot(ViewProjection[2], float4(input.World, 1.0)) / dot(ViewProjection[3], float4(input.World, 1.0));
 
-	color.a *= own + 1e-7 < scene * (1.0 - 1e-4) ? cb1[0].x : 1.0;
+	// The scene was drawn with a shake of up to half a pixel, so a floor right at the grid is not quite where it seems.
+#ifdef PASS_GRID
+	float shake = fwidth(own);
+#else
+	float shake = 0.0;
+#endif
+	color.a *= own + shake + 1e-7 < scene * (1.0 - 1e-4) ? cb1[0].x : 1.0;
 #ifdef PASS_POINT
 	float r = dot(input.Corner, input.Corner);
 	if (r > 1.0)
@@ -63,12 +69,12 @@ float4 PS(PS_INPUT(Varyings)) : SV_Target0
 	lines = max(lines, saturate(1.0 - min(wide.x, wide.y)) * saturate(1.0 - strength * 0.06));
 
 	float2 axis = abs(p) / width;
-	if (axis.x < 1.0)
+	if (axis.x < 1.5)
 		color.rgb = float3(0.25, 0.45, 0.95);
-	else if (axis.y < 1.0)
+	else if (axis.y < 1.5)
 		color.rgb = float3(0.95, 0.3, 0.3);
 
-	lines = max(lines, saturate(1.5 - min(axis.x, axis.y)));
+	lines = max(lines, saturate(1.5 - min(axis.x, axis.y)) * saturate(1.0 - strength * 0.02));
 	color.a *= lines * saturate(1.0 - length(p - Eye.xz) / 2000.0);
 #endif
 	return color;

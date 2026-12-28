@@ -39,6 +39,7 @@
 #define WaterLevel cb0[33].w
 #define Jitter cb0[34].xy
 #define NoiseShift cb0[34].z
+#define TimeBefore cb0[34].w
 #define ShadowTexel cb0[35].x
 #define CascadeCount cb0[35].y
 #define Clouds cb0[35].z

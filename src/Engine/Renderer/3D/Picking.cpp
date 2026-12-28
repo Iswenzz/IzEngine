@@ -1,4 +1,4 @@
-#include "SceneRendererImpl.hpp"
+#include "Frame.hpp"
 
 #include "Engine/Assets/Shapes.hpp"
 
@@ -10,44 +10,42 @@ namespace IzEngine::Render
 	std::vector<World::EntityId> SceneRenderer::Pick(World::Scene& scene, const ViewSetup& setup, const Rect& area,
 		bool alone)
 	{
-		Impl& self = *Self;
+		Frame& self = *Self;
 		ViewTargets view;
 
 		view.Width = std::max(setup.Width, 1u);
 		view.Height = std::max(setup.Height, 1u);
 
-		const Ref<RHI::Texture> color = self.Target("Pick", Format::RGBA8, view.Width, view.Height);
-		const Ref<RHI::Texture> depth =
-			self.Target("Pick", Format::Depth32F, view.Width, view.Height, 1, TextureUse_Sampled | TextureUse_Depth);
+		const Ref<RHI::Texture> color = self.CreateTarget("Pick", Format::RGBA8, view.Width, view.Height);
+		const Ref<RHI::Texture> depth = self.CreateTarget("Pick", Format::Depth32F, view.Width, view.Height, 1,
+			TextureUse_Sampled | TextureUse_Depth);
 
 		if (!color || !depth)
 			return {};
 		if (alone)
-			self.Card.BeginFrame();
+			self.Device.BeginFrame();
 
-		self.CurrentScene = &scene;
+		self.Scene = &scene;
 		self.Layout.Sync(scene);
 
 		ViewSetup steady = setup;
 		steady.Settings.Smooth = AntiAliasing::Off;
-		self.Fill(scene, view, steady);
-		self.SendFrame();
+		self.HasSent = false;
+		self.Fill(scene, view, steady, false);
+		self.ResolveLook(*self.PlanFor(steady).From);
 
 		const Frustum frustum = Frustum::FromMatrix(view.ViewProjection);
-		self.InstanceData.clear();
-		const std::vector<Range> ranges =
-			self.Collect([](const Batch& batch) { return !batch.Sky && !batch.Collision; },
-				[&](const Drawable& drawable) { return drawable.Shown && frustum.Holds(drawable.Box); });
-		self.SendInstances();
+		const MeshList list = self.Collect([](const Batch& batch) { return !batch.Sky && !batch.Collision; },
+			[&](const Drawable& drawable) { return drawable.Shown && frustum.Holds(drawable.Box); });
 		const TargetView target = { color.get() };
 		const auto draw = [&]
 		{
 			self.Missing = false;
-			self.Card.SetTargets({ &target, 1 }, { depth.get() });
-			self.Card.ClearColor(0, vec4(0.0f));
-			self.Card.ClearDepth(0.0f);
-			self.Card.SetScissor(area);
-			self.DrawRanges(ranges, Pass::Id, { .Scissor = true });
+			self.Device.SetTargets({ &target, 1 }, { depth.get() });
+			self.Device.ClearColor(0, vec4(0.0f));
+			self.Device.ClearDepth(0.0f);
+			self.Device.SetScissor(area);
+			self.DrawMeshes(list, MeshPass::Id, { .Scissor = true });
 		};
 		draw();
 		if (alone && self.Missing)
@@ -56,10 +54,10 @@ namespace IzEngine::Render
 			draw();
 		}
 		std::vector<uint8_t> pixels;
-		const Ref<Readback> back = self.Card.Read(*color);
+		const Ref<Readback> back = self.Device.Read(*color);
 
 		if (alone)
-			self.Card.EndFrame();
+			self.Device.EndFrame();
 		if (!back || !back->Read(pixels, true))
 			return {};
 
@@ -88,7 +86,7 @@ namespace IzEngine::Render
 	// RGBA8, or linear floats when the settings say Raw.
 	bool SceneRenderer::Shoot(World::Scene& scene, const ViewSetup& setup, std::vector<uint8_t>& pixels, Format& format)
 	{
-		Impl& self = *Self;
+		Frame& self = *Self;
 		ViewTargets view;
 		ViewSetup look = setup;
 
@@ -98,9 +96,9 @@ namespace IzEngine::Render
 
 		const auto frame = [&]
 		{
-			self.Card.BeginFrame();
+			self.Device.BeginFrame();
 			Render(scene, view, look);
-			self.Card.EndFrame();
+			self.Device.EndFrame();
 		};
 		for (int i = 0; i < 16; i++)
 		{
@@ -118,7 +116,7 @@ namespace IzEngine::Render
 			frame();
 
 		RHI::Texture* picture = look.Settings.Raw || look.Capture ? view.Scene.get() : view.Output();
-		const Ref<Readback> back = picture ? self.Card.Read(*picture) : nullptr;
+		const Ref<Readback> back = picture ? self.Device.Read(*picture) : nullptr;
 
 		format = back ? back->Format : Format::Unknown;
 		return back && back->Read(pixels, true);
@@ -163,6 +161,12 @@ namespace IzEngine::Render
 					 &look->LayerMaps[2], &look->LayerMaps[3] })
 			{
 				if (const Ref<Assets::Texture> texture = map->empty() ? nullptr : library.FindTexture(*map))
+					stage.Library.Add(texture);
+			}
+			for (const nlohmann::json& value : look->Shader.Values)
+			{
+				if (const Ref<Assets::Texture> texture =
+						value.is_string() ? library.FindTexture(value.get<std::string>()) : nullptr)
 					stage.Library.Add(texture);
 			}
 		}

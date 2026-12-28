@@ -40,9 +40,22 @@ struct Surface
 	float Occlusion;
 	float Foliage;
 	float Style;
+	float Custom; // Whatever the material's own shader has to say to its lighting; else 1.
+#ifdef LIGHT_MODELS
+	float Model;
+#endif
 	float3 Bake;
 	float3 Emission;
 	float2 Pixel;
+};
+
+struct Light
+{
+	float3 Direction; // Towards it.
+	float3 Color;
+	float Power; // What is left of it after its distance and its cone.
+	float Shadow; // 1 in the open, 0 behind something.
+	float Sun; // 1 for the sun, 0 for a lamp.
 };
 
 float D_GGX(float NoH, float roughness)
@@ -143,33 +156,6 @@ float SunShadow(float3 world, float3 normal, float3 plane, float2 pixel, float s
 	return result + left;
 }
 
-float3 Reflect(Surface surface, float3 V, float3 L, float wrap)
-{
-	float3 H = normalize(L + V);
-	float NoL = saturate((dot(surface.Normal, L) + wrap) / (1.0 + wrap));
-	float NoV = clamp(dot(surface.Normal, V), 1e-4, 1.0);
-	float NoH = saturate(dot(surface.Normal, H));
-	float HoV = saturate(dot(H, V));
-	float3 shell = F_Schlick(HoV, surface.Shell);
-	float3 metal = F_Schlick(HoV, surface.Metal);
-	float3 kept = 1.0 - shell;
-
-	if (surface.Style == STYLE_PHYSICAL)
-	{
-		// Diffuse light here leaves out its 1/pi, so the highlight takes it in.
-		float2 split = EnvironmentSplit(surface.Roughness, NoV);
-		float again = 1.0 / max(split.x + split.y, 0.05) - 1.0;
-
-		shell *= PI * (1.0 + surface.Shell * again);
-		metal *= PI * (1.0 + surface.Metal * again);
-	}
-	else
-		shell *= 1.0 - surface.Foliage * 0.7;
-
-	float3 highlight = lerp(shell, metal, surface.MetalPart) * (D_GGX(NoH, surface.Roughness) * V_Smith(NoV, NoL, surface.Roughness));
-	return (kept * surface.Albedo + highlight) * NoL;
-}
-
 float Falloff(float distance2, float range, float windowed)
 {
 	float r2 = max(range * range, 1e-6);
@@ -223,38 +209,6 @@ float LocalShadow(uint first, float3 world, float3 normal, float3 toLight, float
 	return sum / 8.0;
 }
 
-float3 LocalLight(Surface surface, float3 V, uint index)
-{
-	float4 place = Lights[index * 4];
-	float4 color = Lights[index * 4 + 1];
-	float4 cone = Lights[index * 4 + 2];
-	float4 more = Lights[index * 4 + 3];
-	float3 toLight = place.xyz - surface.World;
-	float distance2 = dot(toLight, toLight);
-	float strength;
-	float3 L;
-
-	if (more.z > 0.5)
-	{
-		L = -cone.xyz;
-		strength = 1.0;
-	}
-	else
-	{
-		L = toLight * rsqrt(max(distance2, 1e-8));
-		strength = Falloff(distance2, place.w, more.y) * Cone(L, cone.xyz, more.x, cone.w);
-	}
-	if (strength <= 0.0)
-		return 0.0;
-	if (more.w >= 0.0)
-		strength *= LocalShadow((uint)more.w, surface.World, surface.Normal, toLight, surface.Pixel);
-
-	// The older games' lamps are matt; a highlight would add light they never had.
-	if (surface.Style != STYLE_PHYSICAL)
-		return surface.Albedo * color.rgb * (saturate(dot(surface.Normal, L)) * strength);
-	return Reflect(surface, V, L, 0.0) * color.rgb * strength;
-}
-
 uint ClusterOf(float2 pixel, float viewDepth)
 {
 	uint3 count = (uint3)ClusterCount;
@@ -263,20 +217,6 @@ uint ClusterOf(float2 pixel, float viewDepth)
 	cell.xy = min((uint2)(pixel * Texel * ClusterCount.xy), count.xy - 1);
 	cell.z = (uint)clamp(log(max(viewDepth, 1e-3)) * ClusterScale + ClusterBias, 0.0, ClusterCount.z - 1.0);
 	return cell.x + cell.y * count.x + cell.z * count.x * count.y;
-}
-
-float3 LocalLights(Surface surface, float3 V, float viewDepth)
-{
-	float3 sum = 0.0;
-	if (LightCount < 0.5)
-		return sum;
-
-	uint cluster = ClusterOf(surface.Pixel, viewDepth) * (LIGHTS_PER_CLUSTER + 1);
-	uint count = min(ClusterLights[cluster], LIGHTS_PER_CLUSTER);
-
-	[loop] for (uint i = 0; i < count; i++)
-		sum += LocalLight(surface, V, ClusterLights[cluster + 1 + i]);
-	return sum;
 }
 
 void AmbientProbes(float3 world, float3 normal, float3 reflected, float roughness, out float3 irradiance, out float3 radiance)
@@ -315,63 +255,77 @@ void AmbientProbes(float3 world, float3 normal, float3 reflected, float roughnes
 }
 #endif
 
-float3 ManyBounces(float3 f0, float2 split)
-{
-	float missing = 1.0 - (split.x + split.y);
-	float3 average = f0 + (1.0 - f0) / 21.0;
-	return (f0 * split.x + split.y) * average / (1.0 - missing * average) * missing;
-}
+#include "LightingPart.hlsli"
 
-float3 AmbientLight(Surface surface, float3 V, float NoL)
+#ifndef SM3
+float3 LocalLight(Surface surface, float3 V, uint index)
 {
-	float3 N = surface.Normal;
-	float NoV = clamp(dot(N, V), 1e-4, 1.0);
+	float4 place = Lights[index * 4];
+	float4 color = Lights[index * 4 + 1];
+	float4 cone = Lights[index * 4 + 2];
+	float4 more = Lights[index * 4 + 3];
+	float3 toLight = place.xyz - surface.World;
+	float distance2 = dot(toLight, toLight);
+	float strength;
+	float3 L;
 
-	if (surface.Style == STYLE_TERRAIN)
-		return surface.Albedo * lerp(float3(0.22, 0.24, 0.28), float3(0.34, 0.40, 0.48), N.y * 0.5 + 0.5) * PlainAmbient.x * surface.Occlusion;
-	if (surface.Style == STYLE_CLASSIC)
+	if (more.z > 0.5)
 	{
-		float up = lerp(smoothstep(-1.0, 1.0, N.y), 0.8, surface.Foliage * 0.7);
-		float3 sky = lerp(AmbientGround, AmbientSky, up);
-		float3 sum = surface.Albedo * sky * (1.0 + surface.Foliage * 0.35);
-
-		sum += F_Schlick(NoV, surface.F0) * AmbientSky * ((1.0 - surface.Roughness) * 0.6);
-		sum += surface.Albedo * sky * (max(dot(N, -SunDirection), 0.0) * 0.15 / max(PlainAmbient.x, 1e-3));
-		return sum * surface.Occlusion;
+		L = -cone.xyz;
+		strength = 1.0;
 	}
-	float3 irradiance;
-	float3 radiance;
-	float3 reflected = reflect(-V, N);
+	else
+	{
+		L = toLight * rsqrt(max(distance2, 1e-8));
+		strength = Falloff(distance2, place.w, more.y) * Cone(L, cone.xyz, more.x, cone.w);
+	}
+	if (strength <= 0.0)
+		return 0.0;
 
-	AmbientProbes(surface.World, N, reflected, surface.Roughness, irradiance, radiance);
-	irradiance += lerp(AmbientGround, AmbientSky, N.y * 0.5 + 0.5);
-	radiance += lerp(AmbientGround, AmbientSky, reflected.y * 0.5 + 0.5);
-
-	// Fdez-Aguera 2019: light that bounces between the facets is not lost.
-	float2 split = EnvironmentSplit(surface.Roughness, NoV);
-	float3 single = surface.F0 * split.x + split.y;
-	float3 again = ManyBounces(surface.Shell, split);
-	float3 multiple = lerp(again, ManyBounces(surface.Metal, split), surface.MetalPart);
-	float3 diffuse = surface.Albedo * (1.0 - surface.Shell * split.x - split.y - again);
-	float3 occluded = irradiance * surface.Occlusion;
-	float hidden = saturate(pow(NoV + surface.Occlusion, exp2(-16.0 * surface.Roughness - 1.0)) - 1.0 + surface.Occlusion);
-	return single * radiance * hidden + (multiple + diffuse) * occluded;
+	Light light;
+	light.Direction = L;
+	light.Color = color.rgb;
+	light.Power = strength;
+	light.Shadow = more.w >= 0.0 ? LocalShadow((uint)more.w, surface.World, surface.Normal, toLight, surface.Pixel) : 1.0;
+	light.Sun = 0.0;
+	return LIGHT_DIRECT(surface, V, light);
 }
+
+float3 LocalLights(Surface surface, float3 V, float viewDepth)
+{
+	float3 sum = 0.0;
+	if (LightCount < 0.5)
+		return sum;
+
+	uint cluster = ClusterOf(surface.Pixel, viewDepth) * (LIGHTS_PER_CLUSTER + 1);
+	uint count = min(ClusterLights[cluster], LIGHTS_PER_CLUSTER);
+
+	[loop] for (uint i = 0; i < count; i++)
+		sum += LocalLight(surface, V, ClusterLights[cluster + 1 + i]);
+	return sum;
+}
+#endif
 
 float3 Shade(Surface surface, float viewDepth)
 {
 	float3 V = normalize(Eye - surface.World);
-	float wrap = surface.Foliage * 0.5;
-	float NoL = saturate((dot(surface.Normal, SunDirection) + wrap) / (1.0 + wrap));
-	float3 color = AmbientLight(surface, V, NoL);
+	float3 color = LIGHT_AMBIENT(surface, V);
 
-	if (SunIntensity > 0.0 && NoL > 0.0)
+	if (SunIntensity > 0.0 && LIGHT_REACH(surface, SunDirection) > 0.0)
 	{
-		float shadow = SunShadow(surface.World, surface.Normal, surface.Plane, surface.Pixel, surface.Foliage);
-		color += Reflect(surface, V, SunDirection, wrap) * SunColor * (SunIntensity * shadow);
+		Light light;
+		light.Direction = SunDirection;
+		light.Color = SunColor;
+		light.Power = SunIntensity;
+		light.Shadow = SunShadow(surface.World, surface.Normal, surface.Plane, surface.Pixel, surface.Foliage);
+		light.Sun = 1.0;
+		color += LIGHT_DIRECT(surface, V, light);
 	}
 #ifndef SM3
 	color += LocalLights(surface, V, viewDepth);
+#endif
+#ifdef LIGHT_FINISH
+	color = LIGHT_FINISH(surface, V, color);
 #endif
 	return color * surface.Bake + surface.Emission;
 }

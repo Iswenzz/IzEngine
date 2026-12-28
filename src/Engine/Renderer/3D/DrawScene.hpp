@@ -5,6 +5,8 @@
 
 namespace IzEngine::Render
 {
+	struct ShownPart;
+
 	struct Drawable
 	{
 		World::EntityId Id = 0;
@@ -37,6 +39,8 @@ namespace IzEngine::Render
 		bool Decal = false;
 		bool CastShadow = true;
 		int Sort = 0; // Of a decal, among those on the same wall.
+		Pick Look;
+		std::string Lighting;
 
 		bool operator==(const BatchTraits&) const = default;
 	};
@@ -50,9 +54,12 @@ namespace IzEngine::Render
 		bool Sky = false;
 		bool Collision = false;
 		uint32_t Order = 0;
-		uint32_t Look = 0;
+		uint32_t Kind = 0;
 		int Layer = 0;
 		std::vector<uint32_t> Drawables;
+		Ref<const ShownPart> Shader;	   // Of its own, or the scene's.
+		int Model = 0;					   // Which of the scene's lightings.
+		RHI::Program* Programs[7][2] = {}; // Found so far, for each pass, without a bake and with one.
 	};
 
 	struct Frustum
@@ -82,13 +89,14 @@ namespace IzEngine::Render
 		Assets::Bounds Box;
 		bool AnyLit = false;
 		uint32_t Revision = 0;
+		uint32_t Edition = 0; // Another number for every grouping there has been, in any of these.
 
 		void Sync(World::Scene& scene);
 		void Clear();
 		const Drawable* Find(World::EntityId id) const;
 
 	private:
-		const World::Scene* Source = nullptr;
+		uint64_t Source = 0;
 		uint32_t Structure = 0;
 		uint32_t Movement = 0;
 		uint32_t LibraryVersion = 0;

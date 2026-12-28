@@ -1,4 +1,5 @@
 // Every mesh in every pass. PASS_GBUFFER, PASS_FORWARD, PASS_DEPTH, PASS_ID, PASS_FLAT; TERRAIN and CUTOUT.
+// With PART_SURFACE a shader of the material's own has its say, see SurfacePart.hlsli.
 #ifdef PASS_FORWARD
 	#include "Lighting.hlsli"
 #else
@@ -33,6 +34,7 @@
 #define BlendKind cb1[9].w
 #define FlatColor cb1[10]
 #define FlatHides cb1[11].x
+#define LightModel cb1[11].y
 
 struct VertexInput
 {
@@ -67,48 +69,13 @@ struct Varyings
 #ifdef PASS_ID
 	nointerpolation float4 Id : TEXCOORD6;
 #endif
+#ifdef PART_SURFACE
+	float4 Custom : TEXCOORD7;
+#endif
 };
 
-#ifdef VERTEX
-Varyings VS(VertexInput input)
-{
-	Varyings output;
-	float4 local = float4(input.Position, 1.0);
-	float3 world = float3(dot(input.World0, local), dot(input.World1, local), dot(input.World2, local));
-
-	output.Position = mul(ViewProjection, float4(world, 1.0));
-#ifdef SKY
-	world += Eye;
-	output.Position = mul(ViewProjection, float4(world, 1.0));
-	output.Position.z = 0.0;
-#endif
-	output.World = world;
-
-	// The cofactors of the upper 3x3: right for uneven and mirrored scales alike.
-	float3 a = input.World0.xyz, b = input.World1.xyz, c = input.World2.xyz;
-	float3 normal = float3(dot(cross(b, c), input.Normal), dot(cross(c, a), input.Normal), dot(cross(a, b), input.Normal));
-
-	normal *= dot(a, cross(b, c)) < 0.0 ? -1.0 : 1.0;
-	output.Normal = dot(normal, normal) > 1e-24 ? normalize(normal) : float3(0.0, 1.0, 0.0);
-	output.UV = float4(input.UV * UVScale + UVOffset, input.UV2);
-	output.Color = input.Color;
-#ifdef BAKED_INSTANCE
-	output.Color.rgb = input.Bake.rgb;
-#endif
-#if defined(PASS_GBUFFER) && !defined(SM3)
-	float3 before = float3(dot(input.Before0, local), dot(input.Before1, local), dot(input.Before2, local));
-	output.Now = output.Position;
-	output.Before = mul(PreviousViewProjection, float4(before, 1.0));
-#endif
-#ifdef PASS_ID
-	output.Id = input.Extra;
-#endif
-	FINISH(output.Position);
-	return output;
-}
-#endif
-
-#ifdef PIXEL_STAGE
+// A material's own shader is one text for both stages, so what it may call has to be there in both.
+#if defined(PIXEL_STAGE) || defined(PART_SURFACE)
 
 #ifdef TERRAIN
 	TEXTURE2D(Layer0, 0);
@@ -138,6 +105,7 @@ struct Material
 	float3 Emission;
 	float Model;
 	float Style;
+	float Custom; // For the lighting, which finds it in Surface.Custom.
 };
 
 #ifdef TERRAIN
@@ -146,7 +114,7 @@ float3 Triplanar(float3 weights, float3 world, float3 x, float3 y, float3 z)
 	return ToLinear(x) * weights.x + ToLinear(y) * weights.y + ToLinear(z) * weights.z;
 }
 
-Material Read(Varyings input)
+Material Standard(Varyings input)
 {
 	Material m;
 	float3 normal = normalize(input.Normal);
@@ -175,6 +143,7 @@ Material Read(Varyings input)
 	m.Emission = 0.0;
 	m.Model = MODEL_STANDARD;
 	m.Style = STYLE_TERRAIN;
+	m.Custom = 1.0;
 	return m;
 }
 #else
@@ -212,7 +181,7 @@ float3 Bumped(float3 normal, float3 world, float2 uv)
 	return normalize(mapped + normal * bump.z);
 }
 
-Material Read(Varyings input)
+Material Standard(Varyings input)
 {
 	Material m;
 	float2 uv = input.UV.xy;
@@ -304,9 +273,89 @@ Material Read(Varyings input)
 		m.Model = MODEL_UNLIT;
 		m.Emission += base;
 	}
+	m.Custom = 1.0;
 	return m;
 }
 #endif
+
+#endif
+
+#ifdef PART_SURFACE
+	#include "SurfacePart.hlsli"
+#endif
+#ifndef SURFACE_READ
+	#define SURFACE_READ Standard
+#endif
+
+#ifdef VERTEX
+Varyings VS(VertexInput input)
+{
+	Varyings output;
+	float4 local = float4(input.Position, 1.0);
+	float3 world = float3(dot(input.World0, local), dot(input.World1, local), dot(input.World2, local));
+
+	output.Position = mul(ViewProjection, float4(world, 1.0));
+#ifdef SKY
+	world += Eye;
+	output.Position = mul(ViewProjection, float4(world, 1.0));
+	output.Position.z = 0.0;
+#endif
+	output.World = world;
+
+	// The cofactors of the upper 3x3: right for uneven and mirrored scales alike.
+	float3 a = input.World0.xyz, b = input.World1.xyz, c = input.World2.xyz;
+	float3 normal = float3(dot(cross(b, c), input.Normal), dot(cross(c, a), input.Normal), dot(cross(a, b), input.Normal));
+
+	normal *= dot(a, cross(b, c)) < 0.0 ? -1.0 : 1.0;
+	output.Normal = dot(normal, normal) > 1e-24 ? normalize(normal) : float3(0.0, 1.0, 0.0);
+#ifdef SURFACE_MOVE
+	SURFACE_MOVE(world, output.Normal, input, Time);
+	output.World = world;
+	output.Position = mul(ViewProjection, float4(world, 1.0));
+	#ifdef SKY
+		output.Position.z = 0.0;
+	#endif
+#endif
+	output.UV = float4(input.UV * UVScale + UVOffset, input.UV2);
+	output.Color = input.Color;
+#ifdef BAKED_INSTANCE
+	output.Color.rgb = input.Bake.rgb;
+#endif
+#if defined(PASS_GBUFFER) && !defined(SM3)
+	float3 before = float3(dot(input.Before0, local), dot(input.Before1, local), dot(input.Before2, local));
+	#ifdef SURFACE_MOVE
+		float3 turned = output.Normal;
+		SURFACE_MOVE(before, turned, input, TimeBefore);
+	#endif
+	output.Now = output.Position;
+	output.Before = mul(PreviousViewProjection, float4(before, 1.0));
+#endif
+#ifdef PASS_ID
+	output.Id = input.Extra;
+#endif
+#ifdef PART_SURFACE
+	output.Custom = 0.0;
+#endif
+#ifdef SURFACE_VERTEX
+	SURFACE_VERTEX(output, input);
+	#if defined(PASS_GBUFFER) && !defined(SM3)
+		output.Now = output.Position;
+	#endif
+#endif
+	FINISH(output.Position);
+	return output;
+}
+#endif
+
+#ifdef PIXEL_STAGE
+// What a hole is made of is decided before anything else is looked up.
+void CutAway(Varyings input)
+{
+#ifdef SURFACE_CUT
+	if (SURFACE_CUT(input))
+		discard;
+#endif
+}
 
 #ifdef PASS_GBUFFER
 struct Targets
@@ -322,13 +371,18 @@ struct Targets
 
 Targets PS(PS_INPUT(Varyings))
 {
-	Material m = Read(input);
+	CutAway(input);
+	Material m = SURFACE_READ(input);
 	Targets output;
 
+#ifdef LIGHT_MODELS
+	output.Color = float4(m.Color, (m.Style + LightModel * 4.0) / 255.0);
+#else
 	output.Color = float4(m.Color, m.Style / 3.0);
+#endif
 	output.Normal = float4(m.Normal * 0.5 + 0.5, m.Model / 3.0);
 	output.Surface = m.Style == STYLE_CLASSIC ? float4(ToGamma(m.F0), m.Rough) : float4(m.Metal, m.Rough, SpecularFactor, m.Occlusion);
-	output.Light = float4(m.Model == MODEL_BAKED || m.Style == STYLE_TERRAIN ? m.Bake : m.Emission, 1.0);
+	output.Light = float4(m.Model == MODEL_BAKED || m.Style == STYLE_TERRAIN ? m.Bake : m.Emission, m.Custom);
 #ifndef SM3
 	float2 now = input.Now.xy / input.Now.w - Jitter;
 	float2 before = input.Before.xy / max(input.Before.w, 1e-4);
@@ -342,7 +396,8 @@ Targets PS(PS_INPUT(Varyings))
 #ifdef PASS_FORWARD
 float4 PS(PS_INPUT(Varyings)) : SV_Target0
 {
-	Material m = Read(input);
+	CutAway(input);
+	Material m = SURFACE_READ(input);
 	float3 toPoint = input.World - Eye;
 
 	if (BlendKind == 3.0)
@@ -370,6 +425,10 @@ float4 PS(PS_INPUT(Varyings)) : SV_Target0
 		surface.Occlusion = m.Occlusion;
 		surface.Foliage = m.Model == MODEL_FOLIAGE ? 1.0 : 0.0;
 		surface.Style = m.Style;
+		surface.Custom = m.Custom;
+	#ifdef LIGHT_MODELS
+		surface.Model = LightModel;
+	#endif
 		surface.Bake = m.Style == STYLE_TERRAIN ? m.Bake : 1.0;
 		surface.Emission = m.Emission;
 		surface.Pixel = PIXEL;
@@ -388,6 +447,7 @@ float4 PS(PS_INPUT(Varyings)) : SV_Target0
 void PS(PS_INPUT(Varyings))
 #endif
 {
+	CutAway(input);
 #if defined(CUTOUT) && !defined(TERRAIN)
 	if (SAMPLE(ColorMap, input.UV.xy).a * Tint.a < Cutoff)
 		discard;
@@ -401,6 +461,7 @@ void PS(PS_INPUT(Varyings))
 #ifdef PASS_ID
 float4 PS(PS_INPUT(Varyings)) : SV_Target0
 {
+	CutAway(input);
 #if defined(CUTOUT) && !defined(TERRAIN)
 	if (SAMPLE(ColorMap, input.UV.xy).a * Tint.a < Cutoff)
 		discard;
@@ -414,6 +475,7 @@ TEXTURE2D(SceneDepth, 7);
 
 float4 PS(PS_INPUT(Varyings)) : SV_Target0
 {
+	CutAway(input);
 	float4 clip = mul(ViewProjection, float4(input.World, 1.0));
 	if (FlatHides > 0.5 && clip.z / clip.w < SAMPLE_LEVEL(SceneDepth, PIXEL * Texel, 0).r * (1.0 - 1e-5))
 		discard;

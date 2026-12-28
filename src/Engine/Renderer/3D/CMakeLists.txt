@@ -8,24 +8,42 @@ iz_embed_shaders(3D
 	Decal.hlsl
 	Deferred.hlsl
 	Lighting.hlsli
+	LightingPart.hlsli
 	Occlusion.hlsl
 	Overlay.hlsl
+	Physical.hlsli
 	Post.hlsl
 	Probe.hlsl
 	Sky.hlsl
 	Surface.hlsl
+	SurfacePart.hlsli
+	Filmic.hlsli
+	Grid.hlsli
+	Linear.hlsli
+	Neutral.hlsli
+	TonePart.hlsli
 	Water.hlsl)
 
 target_sources(IzEngine PRIVATE
 	Constants.hpp
 	DrawScene.hpp
 	DrawScene.cpp
+	Frame.hpp
+	Frame.cpp
+	FrameLook.cpp
 	Lighting.cpp
+	Look.hpp
+	Look.cpp
 	Meshes.cpp
-	Passes.cpp
+	Pass.hpp
+	Pass.cpp
+	Passes/Light.cpp
+	Passes/Overlays.cpp
+	Passes/Passes.hpp
+	Passes/Post.cpp
+	Passes/Surfaces.cpp
 	Picking.cpp
 	Resources.hpp
 	Resources.cpp
 	SceneRenderer.hpp
-	SceneRenderer.cpp
-	SceneRendererImpl.hpp)
+	SceneRenderer.cpp)

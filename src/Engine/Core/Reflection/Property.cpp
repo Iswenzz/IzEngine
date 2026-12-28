@@ -27,6 +27,33 @@ namespace IzEngine
 		return property.Access(const_cast<void*>(object));
 	}
 
+	static json FromPick(const Pick& pick)
+	{
+		json out = { { "Name", pick.Name } };
+		if (!pick.Values.empty())
+			out["Values"] = pick.Values;
+		return out;
+	}
+
+	// The name alone will do.
+	static bool ToPick(const json& value, Pick& pick)
+	{
+		if (value.is_string())
+		{
+			pick = { value.get<std::string>() };
+			return true;
+		}
+		if (!value.is_object() || !value.contains("Name") || !value["Name"].is_string())
+			return false;
+
+		pick = { value["Name"].get<std::string>(), value.value("Values", json::object()) };
+		if (!pick.Values.is_object())
+			return false;
+		if (pick.Values.empty())
+			pick.Values = nullptr;
+		return true;
+	}
+
 	json Properties::Read(const Property& property, const void* object)
 	{
 		const void* at = Pointer(property, object);
@@ -45,6 +72,15 @@ namespace IzEngine
 			return *static_cast<const std::string*>(at);
 		case PropertyType::Pairs:
 			return *static_cast<const Pairs*>(at);
+		case PropertyType::Pick:
+			return FromPick(*static_cast<const Pick*>(at));
+		case PropertyType::Picks:
+		{
+			json out = json::array();
+			for (const Pick& pick : *static_cast<const std::vector<Pick>*>(at))
+				out.push_back(FromPick(pick));
+			return out;
+		}
 		default:
 		{
 			json out = json::array();
@@ -141,6 +177,25 @@ namespace IzEngine
 			*static_cast<Pairs*>(at) = std::move(pairs);
 			return true;
 		}
+		case PropertyType::Pick:
+		{
+			Pick pick;
+			if (!ToPick(value, pick))
+				return false;
+
+			*static_cast<Pick*>(at) = std::move(pick);
+			return true;
+		}
+		case PropertyType::Picks:
+		{
+			std::vector<Pick> picks;
+			if (!value.is_array()
+				|| !std::ranges::all_of(value, [&](const json& entry) { return ToPick(entry, picks.emplace_back()); }))
+				return false;
+
+			*static_cast<std::vector<Pick>*>(at) = std::move(picks);
+			return true;
+		}
 		default:
 		{
 			const size_t count = Components(property.Type);
@@ -217,6 +272,8 @@ namespace IzEngine
 			case PropertyType::String:
 			case PropertyType::Asset:
 			case PropertyType::Pairs:
+			case PropertyType::Pick:
+			case PropertyType::Picks:
 				break;
 			default:
 				for (size_t i = 0; i < Components(property.Type); i++)
@@ -265,9 +322,90 @@ namespace IzEngine
 			return *static_cast<const std::string*>(left) == *static_cast<const std::string*>(right);
 		case PropertyType::Pairs:
 			return *static_cast<const Pairs*>(left) == *static_cast<const Pairs*>(right);
+		case PropertyType::Pick:
+			return *static_cast<const Pick*>(left) == *static_cast<const Pick*>(right);
+		case PropertyType::Picks:
+			return *static_cast<const std::vector<Pick>*>(left) == *static_cast<const std::vector<Pick>*>(right);
 		default:
 			return std::memcmp(left, right, Components(property.Type) * sizeof(float)) == 0;
 		}
+	}
+
+	void* (*Properties::LooseAccess(PropertyType type))(void*)
+	{
+		switch (type)
+		{
+		case PropertyType::Bool:
+			return AccessMember<&Loose::Flag>;
+		case PropertyType::Int:
+		case PropertyType::Choice:
+		case PropertyType::Flags:
+			return AccessMember<&Loose::Whole>;
+		case PropertyType::String:
+		case PropertyType::Asset:
+			return AccessMember<&Loose::Text>;
+		default:
+			return AccessMember<&Loose::Numbers>;
+		}
+	}
+
+	// Its value among those of a pick, or how it comes.
+	Loose Properties::Take(const Parameter& parameter, const json& values)
+	{
+		Loose loose;
+		const auto own = values.find(parameter.About.Name);
+		if (own == values.end() || !Write(parameter.About, &loose, *own))
+			Write(parameter.About, &loose, parameter.Default);
+		return loose;
+	}
+
+	static std::string PickRefusal(const Property& property, const json& value)
+	{
+		Pick pick;
+		if (!ToPick(value, pick))
+			return "it takes a name, or an object with Name and Values";
+		if (pick.Name.empty() || !property.Names)
+			return {};
+		if (const std::vector<std::string> names = property.Names(); !std::ranges::contains(names, pick.Name))
+		{
+			std::string all;
+			for (const std::string& name : names)
+				all += (all.empty() ? "" : ", ") + name;
+			return std::format("there is no {}, only {}", pick.Name, all);
+		}
+		const std::span<const Parameter> parameters =
+			property.Parameters ? property.Parameters(pick.Name) : std::span<const Parameter>();
+
+		for (const auto& [name, entry] : pick.Values.items())
+		{
+			const auto known = std::ranges::find_if(parameters,
+				[&](const Parameter& parameter) { return parameter.About.Name == name; });
+			Loose loose;
+
+			if (known == parameters.end())
+				return std::format("{} has no value {}", pick.Name, name);
+			if (!Properties::Write(known->About, &loose, entry))
+				return std::format("{} of {} does not take {}", name, pick.Name, entry.dump());
+		}
+		return {};
+	}
+
+	// Why a value written by hand would do nothing, or nothing. A file may name what is not there yet.
+	std::string Properties::Refusal(const Property& property, const json& value)
+	{
+		if (property.Type == PropertyType::Pick)
+			return PickRefusal(property, value);
+		if (property.Type == PropertyType::Picks && value.is_array())
+		{
+			for (const json& entry : value)
+			{
+				if (std::string refusal = PickRefusal(property, entry); !refusal.empty())
+					return refusal;
+			}
+		}
+		if (property.Type == PropertyType::String && property.Names && value.is_string())
+			return PickRefusal(property, value);
+		return {};
 	}
 
 	const Property* Properties::Find(std::span<const Property> properties, const std::string& name)
