@@ -15,5 +15,6 @@ namespace IzEngine
 		static std::filesystem::path Save(const std::string& title, const FileKinds& kinds = {},
 			const std::filesystem::path& start = {});
 		static std::filesystem::path Folder(const std::string& title, const std::filesystem::path& start = {});
+		static void Message(const std::string& title, const std::string& text);
 	};
 }

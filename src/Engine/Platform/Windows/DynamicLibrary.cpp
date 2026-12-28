@@ -2,6 +2,8 @@
 
 #include "Engine/Core/System/DynamicLibrary.hpp"
 
+#include <DbgHelp.h>
+
 namespace IzEngine
 {
 	const char* DynamicLibrary::Extension = ".dll";
@@ -43,5 +45,39 @@ namespace IzEngine
 	void DynamicLibrary::Free(void* library)
 	{
 		FreeLibrary(static_cast<HMODULE>(library));
+	}
+
+	// The libraries that a program or a library names, without running anything of it.
+	std::vector<std::string> DynamicLibrary::Needs(const std::filesystem::path& file)
+	{
+		std::vector<std::string> names;
+		const HMODULE mapped =
+			LoadLibraryExW(file.c_str(), nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE);
+		if (!mapped)
+			return names;
+
+		// The lowest bits say how it was mapped.
+		auto* base = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(mapped) & ~uintptr_t(3));
+		ULONG size = 0;
+		const auto add = [&]<typename T>(const T* entry, DWORD T::*name)
+		{
+			for (; entry && entry->*name; entry++)
+				names.emplace_back(reinterpret_cast<const char*>(base + entry->*name));
+		};
+		add(static_cast<const IMAGE_IMPORT_DESCRIPTOR*>(
+				ImageDirectoryEntryToData(base, TRUE, IMAGE_DIRECTORY_ENTRY_IMPORT, &size)),
+			&IMAGE_IMPORT_DESCRIPTOR::Name);
+		add(static_cast<const IMAGE_DELAYLOAD_DESCRIPTOR*>(
+				ImageDirectoryEntryToData(base, TRUE, IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT, &size)),
+			&IMAGE_DELAYLOAD_DESCRIPTOR::DllNameRVA);
+		FreeLibrary(mapped);
+		return names;
+	}
+
+	std::filesystem::path DynamicLibrary::SystemFolder()
+	{
+		wchar_t folder[MAX_PATH] = {};
+		GetSystemDirectoryW(folder, MAX_PATH);
+		return folder;
 	}
 }

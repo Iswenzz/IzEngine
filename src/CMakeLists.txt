@@ -8,5 +8,6 @@ endif()
 
 if(BUILD_EDITOR)
 	add_subdirectory(Editor)
+	add_subdirectory(Player)
 	add_subdirectory(Plugins)
 endif()

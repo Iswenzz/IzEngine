@@ -88,6 +88,26 @@ namespace IzEngine
 		return archive.close() == LIBZIPPP_OK;
 	}
 
+	// Of files that are in memory, a new one. Fast rather than small.
+	bool Zip::Write(const std::filesystem::path& zipPath, std::span<const File> files)
+	{
+		ZipArchive archive(StringUtils::ToUtf8(zipPath));
+		archive.setCompressionLevel(1);
+		archive.setCompressionMethod(CompressionMethod::DEFLATE);
+		if (!archive.open(ZipArchive::New))
+			return false;
+
+		for (const File& file : files)
+		{
+			if (!archive.addData(StringUtils::ToUtf8(file.Path), file.Data.data(), file.Data.size()))
+			{
+				archive.discard();
+				return false;
+			}
+		}
+		return archive.close() == LIBZIPPP_OK;
+	}
+
 	bool Zip::Add(const std::filesystem::path& zipPath, const File& file)
 	{
 		ZipArchive archive(StringUtils::ToUtf8(zipPath));

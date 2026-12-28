@@ -95,4 +95,12 @@ namespace IzEngine
 	{
 		return Ask(CLSID_FileOpenDialog, FOS_PICKFOLDERS, title, {}, start);
 	}
+
+	// Also before there is a window.
+	void Dialog::Message(const std::string& title, const std::string& text)
+	{
+		if (!Window::IsHidden)
+			MessageBoxW(static_cast<HWND>(Window::Handle), Unicode::Widen(text).c_str(), Unicode::Widen(title).c_str(),
+				MB_OK | MB_ICONINFORMATION);
+	}
 }

@@ -222,13 +222,15 @@ namespace IzEngine
 
 	void Window::BorderlessFullscreen()
 	{
-		RECT screen;
-		GetWindowRect(GetDesktopWindow(), &screen);
-		Size = vec2(screen.right, screen.bottom);
-
 		const HWND hwnd = reinterpret_cast<HWND>(Window::Handle);
-		SetWindowPos(hwnd, nullptr, Position.x, Position.y, Size.x, Size.y, SWP_NOMOVE | SWP_NOZORDER);
-		SetStyle(WS_POPUP);
+		MONITORINFO monitor = { sizeof(monitor) };
+		GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+		const RECT& screen = monitor.rcMonitor;
+		Size = vec2(screen.right - screen.left, screen.bottom - screen.top);
+
+		SetStyle(WS_POPUP | WS_VISIBLE);
+		SetWindowPos(hwnd, nullptr, screen.left, screen.top, static_cast<int>(Size.x), static_cast<int>(Size.y),
+			SWP_NOZORDER | SWP_FRAMECHANGED);
 	}
 
 	int Window::GetStyle()
