@@ -9,6 +9,7 @@ target_sources(IzEngine PRIVATE
 	DynamicLibrary.cpp
 	Environment.cpp
 	Fonts.cpp
+	Gamepad.cpp
 	Images.cpp
 	Input.cpp
 	Keyboard.cpp

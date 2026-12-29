@@ -81,7 +81,7 @@ namespace IzEngine::Editor
 		if (Work.Paused)
 			return;
 
-		game.Wanted = IsPlaying() ? Play::Controls::Read() : Play::Controls();
+		game.Wanted = IsPlaying() ? Play::Controls::Read(delta) : Play::Controls();
 		game.Update(delta);
 	}
 

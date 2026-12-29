@@ -133,6 +133,33 @@ namespace IzEngine
 		add(Key_F10, VK_F10, "F10");
 		add(Key_F11, VK_F11, "F11");
 		add(Key_F12, VK_F12, "F12");
+
+		// The system knows these by no key of its own: Gamepad says when they are down.
+		add(Key_GamepadStart, -1, "Gamepad Start");
+		add(Key_GamepadBack, -1, "Gamepad Back");
+		add(Key_GamepadFaceLeft, -1, "Gamepad X");
+		add(Key_GamepadFaceRight, -1, "Gamepad B");
+		add(Key_GamepadFaceUp, -1, "Gamepad Y");
+		add(Key_GamepadFaceDown, -1, "Gamepad A");
+		add(Key_GamepadDpadLeft, -1, "Gamepad Left");
+		add(Key_GamepadDpadRight, -1, "Gamepad Right");
+		add(Key_GamepadDpadUp, -1, "Gamepad Up");
+		add(Key_GamepadDpadDown, -1, "Gamepad Down");
+		add(Key_GamepadL1, -1, "Gamepad L1");
+		add(Key_GamepadR1, -1, "Gamepad R1");
+		add(Key_GamepadL2, -1, "Gamepad L2");
+		add(Key_GamepadR2, -1, "Gamepad R2");
+		add(Key_GamepadL3, -1, "Gamepad L3");
+		add(Key_GamepadR3, -1, "Gamepad R3");
+		add(Key_GamepadLStickLeft, -1, "Left Stick Left");
+		add(Key_GamepadLStickRight, -1, "Left Stick Right");
+		add(Key_GamepadLStickUp, -1, "Left Stick Up");
+		add(Key_GamepadLStickDown, -1, "Left Stick Down");
+		add(Key_GamepadRStickLeft, -1, "Right Stick Left");
+		add(Key_GamepadRStickRight, -1, "Right Stick Right");
+		add(Key_GamepadRStickUp, -1, "Right Stick Up");
+		add(Key_GamepadRStickDown, -1, "Right Stick Down");
+
 		add(Button_Left, RI_MOUSE_BUTTON_1_DOWN, "Left Click");
 		add(Button_Right, RI_MOUSE_BUTTON_2_DOWN, "Right Click");
 		add(Button_Middle, RI_MOUSE_BUTTON_3_DOWN, "Middle Click");
