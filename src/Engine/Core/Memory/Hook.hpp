@@ -1,7 +1,7 @@
 #pragma once
 #include "Engine/Core/Base.hpp"
-
-#include <polyhook2/Detour/NatDetour.hpp>
+#include "CodeWriter.hpp"
+#include "LiveDetour.hpp"
 
 #define VTABLE(instance, index) (*reinterpret_cast<uintptr_t**>(instance))[index]
 
@@ -17,9 +17,13 @@ namespace IzEngine
 	public:
 		uint64_t Address = 0;
 		uint64_t Callback = 0;
-		uint64_t Trampoline = 0;
-		T* Original = nullptr;
-		Scope<PLH::NatDetour> Detour = nullptr;
+		// The detour sets it before its jump goes in, so nobody comes to the callback without.
+		union
+		{
+			uint64_t Trampoline = 0;
+			T* Original;
+		};
+		Scope<LiveDetour> Detour = nullptr;
 		bool IsEnabled = false;
 		std::array<uint8_t, 8> Pristine = {};
 		std::array<uint8_t, 8> Patched = {};
@@ -42,9 +46,9 @@ namespace IzEngine
 			if (IsEnabled || !Address)
 				return;
 
-			std::memcpy(Pristine.data(), reinterpret_cast<const void*>(Address), Pristine.size());
+			CodeWriter::Look(Address, Pristine);
 
-			Detour = CreateScope<PLH::NatDetour>(Address, Callback, &Trampoline);
+			Detour = CreateScope<LiveDetour>(Address, Callback, &Trampoline);
 			if (!Detour->hook() || !Trampoline)
 			{
 				Log::WriteLine(Channel::Error, "Failed to hook address {:#x}.", Address);
@@ -53,18 +57,16 @@ namespace IzEngine
 				return;
 			}
 			IsEnabled = true;
-			Original = reinterpret_cast<T*>(Trampoline);
-			std::memcpy(Patched.data(), reinterpret_cast<const void*>(Address), Patched.size());
+			CodeWriter::Look(Address, Patched);
 		}
 
 		void Update(uintptr_t address)
 		{
 			if (IsEnabled && address == Address)
 			{
-				const auto current = reinterpret_cast<const uint8_t*>(Address);
-				const bool restored = Patched != Pristine && std::equal(Pristine.begin(), Pristine.end(), current);
-
-				if (!restored)
+				std::array<uint8_t, 8> current = {};
+				CodeWriter::Look(Address, current);
+				if (Patched == Pristine || current != Pristine)
 					return;
 			}
 			Remove();
@@ -82,14 +84,15 @@ namespace IzEngine
 		{
 			if (!IsEnabled)
 				return;
-
+			if (!Detour->unHook())
+			{
+				Log::WriteLine(Channel::Error, "Failed to unhook address {:#x}.", Address);
+				return;
+			}
 			IsEnabled = false;
 
-			Detour->unHook();
-			Detour.reset();
-
-			Trampoline = 0;
-			Original = nullptr;
+			// Kept with the way back, as a thread may still be in the callback.
+			static_cast<void>(Detour.release());
 		}
 
 		template <typename... Args>

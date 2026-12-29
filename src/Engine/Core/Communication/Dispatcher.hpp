@@ -8,6 +8,7 @@ namespace IzEngine
 	public:
 		void Add(const std::function<void()>& func);
 		void Submit();
+		bool Empty();
 
 	private:
 		std::queue<std::function<void()>> Queue;

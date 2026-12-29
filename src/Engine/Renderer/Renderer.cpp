@@ -220,6 +220,40 @@ namespace IzEngine
 		End();
 	}
 
+	// A frame's interface on its own, without touching the device, for a game that draws on another thread: Draw is what is
+	// left of the frame.
+	void Renderer::Build()
+	{
+		if (!Active || !Card)
+			return;
+		IZ_ASSERT(Wanted.Native, "Only on a game's device.");
+
+		Paint->BeginFrame();
+		Draw2D::Begin(Window::Size);
+		UI::Begin();
+		EventRendererRender event;
+		Application::Dispatch(event);
+		UI::End();
+	}
+
+	void Renderer::Draw()
+	{
+		if (!Active || !Card)
+			return;
+
+		Card->BeginFrame();
+		Canvas = Target();
+		if (Canvas)
+		{
+			const RHI::TargetView target = { Canvas.get() };
+			Card->SetTargets({ &target, 1 });
+		}
+		Draw2D::End();
+		Paint->Draw();
+		Card->EndFrame();
+		UI::DrawViewports();
+	}
+
 	void Renderer::BeforeReset()
 	{
 		if (!Active || !Card)

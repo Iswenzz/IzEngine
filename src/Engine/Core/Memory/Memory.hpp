@@ -15,6 +15,7 @@ namespace IzEngine
 		static uint64_t DifferentReads();
 		static void Write(uintptr_t address, const std::string& bytes);
 		static void Write(uintptr_t address, const std::vector<uint8_t>& bytes);
+		static void Value(uintptr_t address, const void* value, size_t size);
 
 		static void NOP(uintptr_t address, int size);
 		static void JMP(uintptr_t address, uintptr_t to, int size = 5);
@@ -22,7 +23,9 @@ namespace IzEngine
 		static void CALL(uintptr_t address, uintptr_t to, int size = 5);
 		static bool CALLPTR(uintptr_t address, uintptr_t to, int size = 6);
 
+		static bool KeepRoom(size_t size);
 		static void* Reserve(uintptr_t anchor, size_t size);
+		static void* ReserveAbove(uintptr_t anchor, size_t size);
 
 		static void** FindImport(uintptr_t base, const char* dllName, const char* funcName);
 		static void* PatchImport(uintptr_t base, const char* dllName, const char* funcName, void* detour);
@@ -36,7 +39,11 @@ namespace IzEngine
 		template <typename T>
 		static inline void Set(uintptr_t address, T value)
 		{
-			Write(address, std::string(reinterpret_cast<char*>(&value), sizeof(T)));
+			// Anything else may be several instructions.
+			if constexpr (std::is_arithmetic_v<T> || std::is_pointer_v<T>)
+				Value(address, &value, sizeof(T));
+			else
+				Write(address, std::string(reinterpret_cast<char*>(&value), sizeof(T)));
 		}
 
 		template <typename T>

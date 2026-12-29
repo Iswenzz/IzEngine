@@ -9,6 +9,12 @@ namespace IzEngine
 		Queue.push(func);
 	}
 
+	bool Dispatcher::Empty()
+	{
+		std::scoped_lock lock(Mutex);
+		return Queue.empty();
+	}
+
 	void Dispatcher::Submit()
 	{
 		std::queue<std::function<void()>> pending;
