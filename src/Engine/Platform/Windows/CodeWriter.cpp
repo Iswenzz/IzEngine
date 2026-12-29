@@ -105,23 +105,45 @@ namespace IzEngine
 			return false;
 		}
 
+#ifdef _WIN64
+		uintptr_t CodeAt(const CONTEXT& context)
+		{
+			return context.Rip;
+		}
+
+		uintptr_t StackAt(const CONTEXT& context)
+		{
+			return context.Rsp;
+		}
+#else
+		uintptr_t CodeAt(const CONTEXT& context)
+		{
+			return context.Eip;
+		}
+
+		uintptr_t StackAt(const CONTEXT& context)
+		{
+			return context.Esp;
+		}
+#endif
+
 		bool IsAway(HANDLE thread, std::span<const CodePlace> places, bool returns, CodeWriter::BusyFn busy)
 		{
 			CONTEXT context = {};
 			context.ContextFlags = CONTEXT_CONTROL;
 			if (!GetThreadContext(thread, &context))
 				return WaitForSingleObject(thread, 0) == WAIT_OBJECT_0;
-			if (IsInside(places, context.Rip) || (busy && busy(context.Rip)))
+			if (IsInside(places, CodeAt(context)) || (busy && busy(CodeAt(context))))
 				return false;
 			if (!returns)
 				return true;
 
 			// Read by the system, as the stack of a thread that is just ending can go meanwhile.
 			MEMORY_BASIC_INFORMATION stack = {};
-			if (!VirtualQuery(reinterpret_cast<const void*>(context.Rsp), &stack, sizeof(stack))
+			if (!VirtualQuery(reinterpret_cast<const void*>(StackAt(context)), &stack, sizeof(stack))
 				|| stack.State != MEM_COMMIT)
 				return false;
-			uintptr_t at = context.Rsp & ~uintptr_t(7);
+			uintptr_t at = StackAt(context) & ~(sizeof(uintptr_t) - 1);
 			const uintptr_t end = reinterpret_cast<uintptr_t>(stack.BaseAddress) + stack.RegionSize;
 			while (at < end)
 			{
@@ -362,11 +384,11 @@ namespace IzEngine
 		DWORD before = 0;
 		if (!VirtualProtect(place, bytes.size(), PAGE_EXECUTE_READWRITE, &before))
 			return false;
-		if (bytes.size() == sizeof(LONG64) && at % sizeof(LONG64) == 0)
+		if (bytes.size() == sizeof(void*) && at % sizeof(void*) == 0)
 		{
-			LONG64 value = 0;
+			void* value = nullptr;
 			std::memcpy(&value, bytes.data(), sizeof(value));
-			InterlockedExchange64(static_cast<LONG64*>(place), value);
+			InterlockedExchangePointer(static_cast<void**>(place), value);
 		}
 		else
 			std::memcpy(place, bytes.data(), bytes.size());

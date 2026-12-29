@@ -335,7 +335,8 @@ namespace IzEngine
 			at = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize)
 		{
 			const uintptr_t start = AlignUp(at, Granularity);
-			const uintptr_t end = std::min(reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize, KeptEnd);
+			const uintptr_t end =
+				std::min<uintptr_t>(reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize, KeptEnd);
 			if (info.State == MEM_FREE && end > start && end - start >= size + Granularity)
 				best = (end - size) & ~(Granularity - 1);
 		}
