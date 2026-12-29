@@ -64,7 +64,7 @@ when something does not work.
 | `IzEngine.dll` | The engine, shared by the Editor, the plugins and packaged games |
 | `Player.exe` | The program a packaged game starts with. The Editor copies it under the name of your game; it does nothing without one |
 | `Plugins/` | The plugins, a folder for each |
-| `Resources/` | Fonts |
+| `Resources/` | The fonts, packed in `fonts.zip` |
 | `SDK/` | Headers and libraries that the Editor compiles a game's code with |
 
 ## Choose your starting point

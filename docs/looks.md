@@ -74,9 +74,13 @@ one. All the lighting shaders of a scene share 56 registers: a vector takes one,
 
 ## Where shaders are read from
 
-- The `Shaders` folder of a plugin, beside its DLL. `iz_plugin` in its `CMakeLists.txt` copies it there.
+- `shaders.zip` beside the DLL of a plugin. `iz_plugin` in its `CMakeLists.txt` packs the `Shaders` folder of its sources
+  into it.
 - The `Shaders` folder beside an open scene, or in the project while the scene has no file.
 - Any other: `Assets::ShaderParts::Load("Mine", folder)`, or `Add` with the text itself.
+
+Each can be a folder or a zip file of its name in lowercase, so that `shaders.zip` does for `Shaders`. With both, a file
+in the folder goes before the one in the zip file. A packaged game has the shaders of its scene in a `shaders.zip`.
 
 The Editor looks once a second whether one of them changed, and shows it at once. Elsewhere call
 `Assets::ShaderParts::Refresh()`. A shader with a fault is left out, the rest of the scene is still drawn, and the log

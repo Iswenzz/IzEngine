@@ -1,6 +1,7 @@
 #include "Engine/Core/Tests/Base.hpp"
 
 #include "Engine/Assets/ShaderPart.hpp"
+#include "Engine/Core/IO/Zip.hpp"
 #include "Engine/Renderer/Device/Shaders.hpp"
 
 using namespace IzEngine;
@@ -138,6 +139,51 @@ TEST(ShaderPart, AFolderIsReadAgainWhenItChanges)
 	ShaderParts::Unload("Test");
 	EXPECT_TRUE(RHI::Shaders::Source("Shared.hlsli").empty());
 	std::filesystem::remove_all(folder);
+}
+
+TEST(ShaderPart, AnArchiveStandsInForItsFolder)
+{
+	const std::filesystem::path home = std::filesystem::temp_directory_path() / "IzEngine.Tests.Packed";
+	std::filesystem::remove_all(home);
+	std::filesystem::create_directories(home);
+
+	auto time = std::filesystem::file_time_type::clock::now();
+	const auto pack = [&](std::initializer_list<std::pair<const char*, std::string>> shaders)
+	{
+		std::vector<File> files;
+		for (const auto& [name, text] : shaders)
+			files.push_back({ .Path = name, .Data = { text.begin(), text.end() } });
+		ASSERT_TRUE(Zip::Write(home / "shaders.zip", files));
+		std::filesystem::last_write_time(home / "shaders.zip", time += std::chrono::seconds(2));
+	};
+	pack({ { "Shaders/Night.hlsli", "// Dark.\nfloat3 Curve(float3 color) { return color * 0.1; }\n" },
+		{ "Shaders/Shared.hlsli", "float Half(float x) { return x * 0.5; }\n" }, { "Shaders/Readme.txt", "None" } });
+	EXPECT_EQ(ShaderParts::Load("Test", home / "Shaders"), 2);
+	ASSERT_TRUE(ShaderParts::Find(PartSlot::Tone, "Night"));
+	EXPECT_EQ(ShaderParts::Find(PartSlot::Tone, "Night")->Help, "Dark.");
+	EXPECT_NE(RHI::Shaders::Source("Shared.hlsli").find("Half"), std::string::npos);
+	EXPECT_FALSE(ShaderParts::Refresh());
+
+	std::filesystem::create_directories(home / "Shaders");
+	std::ofstream(home / "Shaders" / "Night.hlsli") << "// Loose.\nfloat3 Curve(float3 color) { return color; }\n";
+	EXPECT_TRUE(ShaderParts::Refresh());
+	EXPECT_EQ(ShaderParts::Find(PartSlot::Tone, "Night")->Help, "Loose.");
+
+	std::filesystem::remove_all(home / "Shaders");
+	EXPECT_TRUE(ShaderParts::Refresh());
+	EXPECT_EQ(ShaderParts::Find(PartSlot::Tone, "Night")->Help, "Dark.");
+
+	pack({ { "Shaders/Shared.hlsli", "float Third(float x) { return x / 3.0; }\n" } });
+	EXPECT_TRUE(ShaderParts::Refresh());
+	EXPECT_FALSE(ShaderParts::Find(PartSlot::Tone, "Night"));
+	EXPECT_NE(RHI::Shaders::Source("Shared.hlsli").find("Third"), std::string::npos);
+
+	std::filesystem::remove(home / "shaders.zip");
+	EXPECT_TRUE(ShaderParts::Refresh());
+	EXPECT_TRUE(RHI::Shaders::Source("Shared.hlsli").empty());
+
+	ShaderParts::Unload("Test");
+	std::filesystem::remove_all(home);
 }
 
 TEST(ShaderPart, APluginsStandsInForTheEngines)

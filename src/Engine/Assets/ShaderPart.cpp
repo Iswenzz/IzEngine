@@ -1,6 +1,8 @@
 #include "ShaderPart.hpp"
 
 #include "Engine/Core/Base/Log.hpp"
+#include "Engine/Core/IO/Zip.hpp"
+#include "Engine/Core/Utils/StringUtils.hpp"
 #include "Engine/Plugins/Registry.hpp"
 #include "Engine/Renderer/Device/Shaders.hpp"
 
@@ -261,6 +263,8 @@ namespace IzEngine::Assets
 	{
 		std::string Plugin;
 		std::filesystem::path Path;
+		std::vector<File> Packed; // Those of the archive beside it, such as shaders.zip for Shaders.
+		std::filesystem::file_time_type PackedAt;
 	};
 
 	static std::vector<LoadedFolder> Folders;
@@ -290,11 +294,9 @@ namespace IzEngine::Assets
 		Broken().erase(name);
 	}
 
-	static void Read(const std::string& plugin, const std::filesystem::path& file)
+	static void Read(const std::string& plugin, const std::filesystem::path& file, const std::string& text)
 	{
 		const std::string name = file.filename().string();
-		std::ifstream stream(file, std::ios::binary);
-		const std::string text = { std::istreambuf_iterator<char>(stream), {} };
 		const bool hooks = std::ranges::any_of(Hooks,
 			[&](const auto& hook)
 			{
@@ -318,27 +320,58 @@ namespace IzEngine::Assets
 		Log::WriteLine(IzEngine::Channel::Error, "Shader {}: {}", name, error);
 	}
 
-	static bool Look(const LoadedFolder& folder)
+	static bool IsShader(const std::filesystem::path& file)
+	{
+		return file.extension() == ".hlsl" || file.extension() == ".hlsli";
+	}
+
+	static void LookInArchive(LoadedFolder& folder)
+	{
+		const std::string name = StringUtils::ToLower(StringUtils::ToUtf8(folder.Path.filename()));
+		const std::filesystem::path archive = folder.Path.parent_path() / StringUtils::FromUtf8(name + ".zip");
+
+		std::error_code error;
+		const auto time = std::filesystem::last_write_time(archive, error);
+		if (error)
+			folder.Packed.clear();
+		if (time == folder.PackedAt)
+			return;
+
+		// One that is still being written has nothing in it yet, and is looked at again.
+		std::vector<File> files = error ? std::vector<File>() : Zip::ReadAll(archive);
+		if (files.empty() && !error)
+			return;
+		folder.Packed = std::move(files);
+		folder.PackedAt = time;
+	}
+
+	// A file in the folder goes before the one of its name in the archive.
+	static bool Look(LoadedFolder& folder)
 	{
 		std::error_code error;
 		std::set<std::filesystem::path> seen;
 		bool changed = false;
 
-		for (const auto& entry : std::filesystem::directory_iterator(folder.Path, error))
+		const auto look = [&](const std::filesystem::path& file, std::filesystem::file_time_type time, const auto& text)
 		{
-			const std::filesystem::path extension = entry.path().extension();
-			if (extension != ".hlsl" && extension != ".hlsli")
-				continue;
-
-			seen.insert(entry.path());
-			const auto time = entry.last_write_time(error);
-			const auto [it, fresh] = Loaded.try_emplace(entry.path(), folder.Plugin, time);
+			if (!IsShader(file) || !seen.insert(file).second)
+				return;
+			const auto [it, fresh] = Loaded.try_emplace(file, folder.Plugin, time);
 			if (!fresh && it->second.Changed == time)
-				continue;
+				return;
 
 			it->second.Changed = time;
-			Read(folder.Plugin, entry.path());
+			Read(folder.Plugin, file, text());
 			changed = true;
+		};
+		for (const auto& entry : std::filesystem::directory_iterator(folder.Path, error))
+			look(entry.path(), entry.last_write_time(error), [&] { return File::ReadText(entry.path()); });
+
+		LookInArchive(folder);
+		for (const File& file : folder.Packed)
+		{
+			look(folder.Path / file.Path.filename(), folder.PackedAt,
+				[&] { return std::string(file.Data.begin(), file.Data.end()); });
 		}
 		for (auto it = Loaded.begin(); it != Loaded.end();)
 		{
@@ -354,7 +387,7 @@ namespace IzEngine::Assets
 		return changed;
 	}
 
-	// Every .hlsl and .hlsli of a folder, and how many there are.
+	// Every .hlsl and .hlsli of a folder or of the archive of its name, and how many there are.
 	int ShaderParts::Load(const std::string& plugin, const std::filesystem::path& folder)
 	{
 		Unload(plugin, folder);
@@ -379,11 +412,11 @@ namespace IzEngine::Assets
 			});
 	}
 
-	// Reads what was changed in the folders since, so a shader can be worked on while it is shown.
+	// Reads what was changed in them since, so a shader can be worked on while it is shown.
 	bool ShaderParts::Refresh()
 	{
 		bool changed = false;
-		for (const LoadedFolder& folder : Folders)
+		for (LoadedFolder& folder : Folders)
 			changed |= Look(folder);
 		return changed;
 	}

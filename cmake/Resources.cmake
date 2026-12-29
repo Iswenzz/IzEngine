@@ -3,15 +3,18 @@
 set(IZ_ENGINE_RESOURCES ${CMAKE_CURRENT_LIST_DIR}/../resources CACHE INTERNAL "")
 set(IZ_PACK_RESOURCES ${CMAKE_CURRENT_LIST_DIR}/PackResources.cmake CACHE INTERNAL "")
 
-# iz_resource_archives(TARGET <target> SOURCE <app resources dir> DESTINATION <install dir>
+# iz_resource_archives(TARGET <target> [SOURCE <app resources dir>] DESTINATION <install dir>
 #	NAMES <name>... [EXCLUDE <regex>...])
 function(iz_resource_archives)
 	cmake_parse_arguments(ARG "" "TARGET;SOURCE;DESTINATION" "NAMES;EXCLUDE" ${ARGN})
 
 	foreach(NAME ${ARG_NAMES})
-		set(DIRS ${IZ_ENGINE_RESOURCES}/${NAME} ${ARG_SOURCE}/${NAME})
-		if(NAME STREQUAL "shaders")
-			set(DIRS ${ARG_SOURCE}/${NAME})
+		set(DIRS)
+		if(NOT NAME STREQUAL "shaders")
+			list(APPEND DIRS ${IZ_ENGINE_RESOURCES}/${NAME})
+		endif()
+		if(ARG_SOURCE)
+			list(APPEND DIRS ${ARG_SOURCE}/${NAME})
 		endif()
 		set(FILES)
 		foreach(DIR ${DIRS})

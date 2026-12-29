@@ -27,6 +27,19 @@ namespace IzEngine
 		return true;
 	}
 
+	static File Unpack(const ZipEntry& entry)
+	{
+		File file;
+		if (void* data = entry.readAsBinary())
+		{
+			file.Path = StringUtils::FromUtf8(entry.getName());
+			file.Data =
+				std::vector<uint8_t>(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + entry.getSize());
+			delete[] static_cast<char*>(data); // libzippp allocates it with new[]
+		}
+		return file;
+	}
+
 	bool Zip::Extract(const std::filesystem::path& zipPath, const std::filesystem::path& destDir)
 	{
 		ZipArchive archive(StringUtils::ToUtf8(zipPath));
@@ -167,15 +180,27 @@ namespace IzEngine
 			archive.close();
 			return file;
 		}
-		void* data = entry.readAsBinary();
-		if (data)
-		{
-			file.Path = entryPath;
-			file.Data =
-				std::vector<uint8_t>(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + entry.getSize());
-			delete[] static_cast<char*>(data); // libzippp allocates it with new[]
-		}
+		file = Unpack(entry);
 		archive.close();
 		return file;
+	}
+
+	std::vector<File> Zip::ReadAll(const std::filesystem::path& zipPath)
+	{
+		std::vector<File> files;
+		ZipArchive archive(StringUtils::ToUtf8(zipPath));
+
+		if (!archive.open(ZipArchive::ReadOnly))
+			return files;
+
+		for (const ZipEntry& entry : archive.getEntries())
+		{
+			if (entry.isDirectory())
+				continue;
+			if (File file = Unpack(entry); !file.Path.empty())
+				files.push_back(std::move(file));
+		}
+		archive.close();
+		return files;
 	}
 }

@@ -305,7 +305,7 @@ The folder has:
 | `IzEngine.dll` | The engine with its libraries |
 | `msvcp140.dll` and others | Microsoft's C++ runtime, which not every computer has |
 | `Plugins/` | The game's code, and plugins that take part in a game. Importers stay behind |
-| `Resources/` | Fonts |
+| `Resources/` | The fonts, packed in `fonts.zip` |
 
 `Title.exe` is `Player.exe`, which lies beside the Editor for this. It opens the package that has its own name, so there is
 no need to start `Player.exe` itself, and it says so if it finds no package. The screen is black until everything of the

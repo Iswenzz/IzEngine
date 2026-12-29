@@ -128,7 +128,8 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 | `Command`, `MenuItem`, `ToolbarButton` | Something to do, and the ways to reach it |
 | `MCP::Tool` | Something an AI may ask for |
 
-Shaders need no line of code: those in the `Shaders` folder beside the DLL are there while the plugin is loaded.
+Shaders need no line of code: those in the `Shaders` folder of its sources are packed into `shaders.zip` beside the DLL, and
+are there while the plugin is loaded.
 
 What an exporter returns as `Options` is told to scripts and to an AI, and `Controls::Values` draws it in a panel.
 

@@ -4,6 +4,7 @@
 
 #include "Engine/Assets/ShaderPart.hpp"
 #include "Engine/Core/Base/Log.hpp"
+#include "Engine/Core/IO/Zip.hpp"
 #include "Engine/Core/System/DynamicLibrary.hpp"
 #include "Engine/Core/System/Environment.hpp"
 #include "Engine/Core/System/System.hpp"
@@ -280,7 +281,9 @@ namespace IzEngine::Editor
 		std::vector<std::filesystem::path> libraries = { Home() / Player };
 		Put(Home() / Player, files.Folder / (files.Title + ".exe"));
 		PutFolder(Home() / "Resources", files.Folder / "Resources");
-		PutFolder(files.Shaders, files.Folder / "Shaders");
+		std::error_code code;
+		if (std::filesystem::exists(files.Shaders, code) && !Zip::Compress(files.Shaders, files.Folder / "shaders.zip"))
+			throw std::runtime_error("its shaders could not be packed");
 		for (const auto& [name, folder] : files.Plugins)
 			PutFolder(folder, files.Folder / "Plugins" / name, &libraries);
 		PutLibraries(std::move(libraries), files.Folder);

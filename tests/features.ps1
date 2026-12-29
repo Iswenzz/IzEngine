@@ -10,10 +10,12 @@ $Out = (New-Item -ItemType Directory -Force $Out).FullName
 foreach ($old in 'Code', 'Game', 'Project', 'Packaging.json') { Remove-Item "$Out/$old" -Recurse -Force -ErrorAction Ignore }
 New-Item -ItemType Directory -Force "$Out/Code" | Out-Null
 Copy-Item "$PSScriptRoot/features/Checks.cpp" "$Out/Code"
+New-Item -ItemType Directory -Force "$Out/Shaders" | Out-Null
+Set-Content "$Out/Shaders/Dusk.hlsli" 'float3 Curve(float3 color) { return saturate(color * 0.5); }'
 $Wrong = [Collections.Generic.List[string]]::new()
 $Expected = 'every component', 'a solver', 'a player', 'systems', 'a prefab', 'pictures between steps', 'gravity',
 	'a velocity', 'a trace', 'sounds', 'a touch', 'a touch that ends', 'a place', 'what is destroyed', 'a way of moving',
-	'drawing', 'what is near', 'another scene', 'what is saved', 'the shapes'
+	'drawing', 'what is near', 'another scene', 'what is saved', 'the shapes', 'a shader of the scene'
 
 function Assert([string]$What, [bool]$Good, [string]$Detail) {
 	Write-Host "$(if ($Good) { 'pass' } else { 'FAIL' })  $What$(if (-not $Good) { ": $Detail" })"
@@ -134,6 +136,8 @@ Assert 'the packaged game' ($run.Code -eq 0 -and (Test-Path "$Out/game.png")) "c
 Test-Report 'packaged' $Expected
 $libraries = @(Get-ChildItem $game -Filter '*.dll' | Where-Object Name -NotMatch '^(msvcp|vcruntime|concrt)140').Name
 Assert 'every library is inside the engine' ("$libraries" -eq 'IzEngine.dll') "$libraries"
+$loose = @(Get-ChildItem $game -Recurse -File | Where-Object Extension -NotIn '.exe', '.dll', '.json', '.izpack', '.zip').Name
+Assert 'every asset is packed' (!$loose.Count -and (Test-Path "$game/Resources/fonts.zip") -and (Test-Path "$game/shaders.zip")) "$loose"
 
 Test-Refusal 'playing code of a stranger' 'never built on this computer' @(@{ do = 'play' })
 Test-Refusal 'packaging code of a stranger' 'never built on this computer' @(@{ do = 'package'; path = "$Out/Game" })

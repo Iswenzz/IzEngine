@@ -13,5 +13,6 @@ namespace IzEngine
 		static bool Remove(const std::filesystem::path& zipPath, const std::string& entryPath);
 		static bool Contains(const std::filesystem::path& zipPath, const std::string& entryPath);
 		static File Read(const std::filesystem::path& zipPath, const std::string& entryPath);
+		static std::vector<File> ReadAll(const std::filesystem::path& zipPath);
 	};
 }

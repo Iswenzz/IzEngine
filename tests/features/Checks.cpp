@@ -1,3 +1,4 @@
+#include "Engine/Assets/ShaderPart.hpp"
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Play/GameCode.hpp"
 #include "Engine/Play/Movement.hpp"
@@ -27,6 +28,7 @@ public:
 		Tell("a solver", game.Solver() && game.Space);
 		Tell("a player", game.Player() && game.Player()->Find("Character"));
 		Tell("the shapes", HasShapes(game));
+		Tell("a shader of the scene", Assets::ShaderParts::Find(Assets::PartSlot::Tone, "Dusk"));
 		Tell("systems", game.Find<Play::Behaviours>() && game.Find<Play::Sounds>());
 
 		const vec3 above = vec3(Owner->World()[3]) + vec3(0.0f, 5.0f, 0.0f);
