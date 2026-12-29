@@ -132,7 +132,7 @@ The `overrides` are those of the engine's own [vcpkg.json](../vcpkg.json). Take 
 without them vcpkg does not find `imgui` and `implot`.
 
 Use one of the toolchain files in `.vcpkg`, which are there for 32 and 64 bits, each with the packages as DLLs or, with
-`-static`, inside your program.
+`-static`, inside your program. `x64-windows-editor.cmake` is the one for `BUILD_EDITOR`.
 
 Set `APPLICATION_ID` before `add_subdirectory` too: it names your program in its folders and crash reports.
 

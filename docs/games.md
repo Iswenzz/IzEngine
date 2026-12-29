@@ -302,7 +302,8 @@ The folder has:
 | --- | --- |
 | `Title.exe` | The program to start. `Escape` stops the time and gives the mouse back, and a second `Escape` ends the game. `Start` on a gamepad stops the time, and goes on |
 | `Title.izpack` | The scene with those of its assets that it uses, and the levels and prefabs beside it |
-| `IzEngine.dll` and others | The engine and its libraries |
+| `IzEngine.dll` | The engine with its libraries |
+| `msvcp140.dll` and others | Microsoft's C++ runtime, which not every computer has |
 | `Plugins/` | The game's code, and plugins that take part in a game. Importers stay behind |
 | `Resources/` | Fonts |
 

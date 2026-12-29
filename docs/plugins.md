@@ -264,7 +264,8 @@ cmake --build build --config Release
 ```
 
 The DLL goes beside the Editor, into the engine's `build/bin/Release/Plugins/Dots`. Packages of its own come from its own
-`vcpkg.json`; those it shares with the engine come in the engine's versions.
+`vcpkg.json` and go into its DLL; those it shares with the engine come in the engine's versions. ImGui and ImPlot are in
+`IzEngine.dll`: call them as usual, without linking them.
 
 ## When a plugin does not load
 

@@ -21,7 +21,7 @@
 			"generator": "Visual Studio 18 2026",
 			"architecture": "x64",
 			"cacheVariables": {
-				"CMAKE_TOOLCHAIN_FILE": ".vcpkg/x64-windows.cmake",
+				"CMAKE_TOOLCHAIN_FILE": ".vcpkg/x64-windows-editor.cmake",
 				"PLATFORM_WINDOWS": true,
 				"GRAPHICS_API_DX9": true,
 				"GRAPHICS_API_DX11": true,

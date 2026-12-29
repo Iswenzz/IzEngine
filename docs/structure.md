@@ -68,7 +68,9 @@ Tests of a class are in a `__test__` folder beside it.
 | Implementations | `Platform`, `Backend` | The interface they fill in, and one library or system |
 
 In the Editor's build the engine is one DLL, `IzEngine.dll`, so that the Editor, the plugins and a packaged game share
-it. In a client or a tool it is a static library, and only what is used ends up in the program.
+it. ImGui and ImPlot are inside it, since there can be only one of each, and plugins call them there. Any other library
+is inside the DLL or program that uses it. In a client or a tool the engine is a static library, and only what is used
+ends up in the program.
 
 ## The renderer in layers
 

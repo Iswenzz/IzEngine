@@ -3,8 +3,18 @@ if(BUILD_EDITOR)
 	target_compile_definitions(IzEngine PRIVATE API=EXPORT INTERFACE API=IMPORT)
 	# What an exported class holds of the standard library: its users are built with the same one.
 	target_compile_options(IzEngine PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/wd4251 /wd4275>)
+	# All of ImGui is in here, also what only a plugin calls. Whoever uses the engine takes just its headers.
+	target_compile_definitions(IzEngine
+		PRIVATE IMGUI_API=__declspec\(dllexport\) IMPLOT_API=__declspec\(dllexport\)
+		INTERFACE IMGUI_API=__declspec\(dllimport\) IMPLOT_API=__declspec\(dllimport\))
+	target_link_libraries(IzEngine
+		PRIVATE imgui::imgui implot::implot libzippp::libzippp
+		INTERFACE $<COMPILE_ONLY:imgui::imgui> $<COMPILE_ONLY:implot::implot>)
+	set_target_properties(IzEngine PROPERTIES
+		LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,imgui::imgui,implot::implot")
 else()
 	add_library(IzEngine OBJECT)
+	target_link_libraries(IzEngine PUBLIC imgui::imgui implot::implot libzippp::libzippp)
 endif()
 
 add_subdirectory(Assets)
@@ -43,9 +53,6 @@ endif()
 
 target_link_libraries(IzEngine PUBLIC
     glm::glm
-    imgui::imgui
-    implot::implot
-    libzippp::libzippp
     nlohmann_json::nlohmann_json
     $<$<BOOL:${BUILD_HOOKS}>:asmjit::asmjit>
     $<$<BOOL:${BUILD_NETWORK}>:CURL::libcurl>

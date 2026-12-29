@@ -13,14 +13,6 @@ function(iz_sdk)
 	set(DEFINITIONS
 		"$<FILTER:$<TARGET_PROPERTY:IzEngine.Sdk,COMPILE_DEFINITIONS>,EXCLUDE,^(CMAKE_BINARY_DIR|SENTRY_DSN)=>")
 	set(OPTIONS "$<TARGET_PROPERTY:IzEngine.Sdk,COMPILE_OPTIONS>")
-	set(LIBRARIES IzEngine imgui::imgui implot::implot)
-
-	set(FILES "")
-	set(NAMES "")
-	foreach(LIBRARY IN LISTS LIBRARIES)
-		list(APPEND FILES "$<TARGET_LINKER_FILE:${LIBRARY}>")
-		list(APPEND NAMES "\${CMAKE_CURRENT_LIST_DIR}/lib/$<TARGET_LINKER_FILE_NAME:${LIBRARY}>")
-	endforeach()
 	set(COMMON "# Made with the engine. Include it, and call iz_game.
 set(IzEngine_CONFIG $<CONFIG>)
 set(IzEngine_GENERATOR \"${CMAKE_GENERATOR}\")
@@ -31,20 +23,20 @@ set(IzEngine_OPTIONS [==[${OPTIONS}]==])
 ")
 	file(GENERATE OUTPUT ${IzEngine_BIN}/$<CONFIG>/SDK/IzEngine.cmake CONTENT "${COMMON}
 set(IzEngine_INCLUDE [==[$<REMOVE_DUPLICATES:$<TARGET_PROPERTY:IzEngine.Sdk,INCLUDE_DIRECTORIES>>]==])
-set(IzEngine_LIBRARIES \"${FILES}\")
+set(IzEngine_LIBRARY \"$<TARGET_LINKER_FILE:IzEngine>\")
 set(IzEngine_MODULE \"${IzEngine_SOURCE_DIR}/src/Engine/Play/GameModule.cpp\")
 include(\"${IzEngine_CMAKE}/Game.cmake\")
 ")
 	file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/sdk/$<CONFIG>/IzEngine.cmake CONTENT "${COMMON}
 set(IzEngine_INCLUDE \"\${CMAKE_CURRENT_LIST_DIR}/include\")
-set(IzEngine_LIBRARIES \"${NAMES}\")
+set(IzEngine_LIBRARY \"\${CMAKE_CURRENT_LIST_DIR}/lib/$<TARGET_LINKER_FILE_NAME:IzEngine>\")
 set(IzEngine_MODULE \"\${CMAKE_CURRENT_LIST_DIR}/GameModule.cpp\")
 include(\"\${CMAKE_CURRENT_LIST_DIR}/Game.cmake\")
 ")
 	set(PACKAGES ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/include)
 	install(FILES ${CMAKE_BINARY_DIR}/sdk/$<CONFIG>/IzEngine.cmake ${IzEngine_CMAKE}/Game.cmake
 		${IzEngine_SOURCE_DIR}/src/Engine/Play/GameModule.cpp DESTINATION SDK)
-	install(FILES ${FILES} DESTINATION SDK/lib)
+	install(FILES $<TARGET_LINKER_FILE:IzEngine> DESTINATION SDK/lib)
 	install(DIRECTORY ${IzEngine_SOURCE_DIR}/src/Engine DESTINATION SDK/include
 		FILES_MATCHING PATTERN "*.hpp" PATTERN "__test__" EXCLUDE)
 	install(DIRECTORY ${PACKAGES}/glm ${PACKAGES}/nlohmann DESTINATION SDK/include)

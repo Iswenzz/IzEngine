@@ -3,7 +3,6 @@ include(CMakeFindDependencyMacro)
 find_dependency(glm CONFIG)
 find_dependency(imgui CONFIG)
 find_dependency(implot CONFIG)
-find_dependency(libzippp CONFIG)
 find_dependency(nlohmann_json CONFIG)
 
 set(IzEngine_BIN "@IzEngine_BIN@")

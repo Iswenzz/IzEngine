@@ -132,6 +132,8 @@ $game = "$Out/Game/Features"
 $run = Invoke-Program "$game/Features.exe" 'game' '--picture', "$Out/game.png", '--seconds', '4'
 Assert 'the packaged game' ($run.Code -eq 0 -and (Test-Path "$Out/game.png")) "code $($run.Code), $($run.Errors)"
 Test-Report 'packaged' $Expected
+$libraries = @(Get-ChildItem $game -Filter '*.dll' | Where-Object Name -NotMatch '^(msvcp|vcruntime|concrt)140').Name
+Assert 'every library is inside the engine' ("$libraries" -eq 'IzEngine.dll') "$libraries"
 
 Test-Refusal 'playing code of a stranger' 'never built on this computer' @(@{ do = 'play' })
 Test-Refusal 'packaging code of a stranger' 'never built on this computer' @(@{ do = 'package'; path = "$Out/Game" })

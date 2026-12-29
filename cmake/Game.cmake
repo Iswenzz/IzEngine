@@ -7,7 +7,7 @@ function(iz_game TARGET)
 	target_include_directories(${TARGET} SYSTEM PRIVATE ${IzEngine_INCLUDE})
 	target_compile_definitions(${TARGET} PRIVATE ${IzEngine_DEFINITIONS})
 	target_compile_options(${TARGET} PRIVATE ${IzEngine_OPTIONS})
-	target_link_libraries(${TARGET} PRIVATE ${IzEngine_LIBRARIES})
+	target_link_libraries(${TARGET} PRIVATE ${IzEngine_LIBRARY})
 	target_precompile_headers(${TARGET} PRIVATE <Engine/Play/GameCode.hpp>)
 	set_target_properties(${TARGET} PROPERTIES
 		CXX_SCAN_FOR_MODULES OFF
