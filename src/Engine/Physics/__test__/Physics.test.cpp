@@ -289,3 +289,71 @@ TEST(Solvers, TakeTheNewestOfAll)
 	Registry::RemovePlugin("Test");
 	EXPECT_EQ(Solvers::Find()->Name, name);
 }
+
+// Two triangles in the plane of zero, their seam from corner to corner, seen from above.
+static ShapeDesc Sheet(std::span<const vec3> corners)
+{
+	static constexpr uint32_t order[] = { 0, 1, 2, 0, 2, 3 };
+	return { .Kind = ShapeKind::Mesh, .Points = corners, .Indices = order };
+}
+
+constexpr vec3 Corners[] = { { -5.0f, 0.0f, -5.0f }, { -5.0f, 0.0f, 5.0f }, { 5.0f, 0.0f, 5.0f },
+	{ 5.0f, 0.0f, -5.0f } };
+
+TEST_F(PhysicsTest, TellsWhatABallReachesInto)
+{
+	const BodyDesc sheet = { .Shape = Make(Sheet(Corners)), .Owner = 7 };
+	World->Add({ &sheet, 1 });
+	const BodyId wall = Box(vec3(5.0f, 1.0f, 0.0f), vec3(1.0f, 4.0f, 10.0f), Motion::Kinematic, 8);
+	const BodyDesc gate = { .Shape = Make({}), .Scale = vec3(4.0f), .Trigger = true, .Owner = 9 };
+	World->Add({ &gate, 1 });
+	const Ref<Shape> ball = Make({ .Kind = ShapeKind::Sphere, .Size = vec3(1.0f) });
+
+	// On the seam it is one floor, and what only notices is none.
+	for (const vec3& at : { vec3(0.0f, 0.4f, 0.0f), vec3(2.0f, 0.4f, 1.99f), vec3(-3.0f, 0.4f, 1.0f) })
+	{
+		const std::vector<Overlap> floor = World->Overlaps(*ball, { at });
+		ASSERT_EQ(floor.size(), 1u);
+		EXPECT_EQ(floor.front().Owner, 7u);
+		EXPECT_NEAR(floor.front().Normal.y, 1.0f, 1e-3f);
+		EXPECT_NEAR(floor.front().Depth, 0.1f, 1e-3f);
+		EXPECT_LT(glm::distance(floor.front().Position, vec3(at.x, 0.0f, at.z)), 1e-2f);
+	}
+	EXPECT_TRUE(World->Overlaps(*ball, { vec3(0.0f, 0.6f, 0.0f) }).empty());
+	EXPECT_TRUE(World->Overlaps(*ball, { vec3(0.0f, -0.3f, 0.0f) }).empty()) << "from behind there is nothing";
+	EXPECT_TRUE(World->Overlaps(*ball, { vec3(0.0f, 0.4f, 0.0f) }, 7).empty());
+	EXPECT_TRUE(World->Overlaps(*ball, { vec3(NAN) }).empty());
+
+	// The deepest comes first, with the speed of what moves.
+	World->Carry(wall, { vec3(5.0f - 2.0f * StepTime, 1.0f, 0.0f) }, StepTime);
+	const std::vector<Overlap> corner = World->Overlaps(*ball, { vec3(4.2f, 0.45f, -1.0f) });
+	ASSERT_GE(corner.size(), 2u);
+	EXPECT_EQ(corner.front().Owner, 8u);
+	EXPECT_NEAR(corner.front().Normal.x, -1.0f, 1e-3f);
+	EXPECT_NEAR(corner.front().Depth, 0.2f, 1e-2f);
+	EXPECT_NEAR(corner.front().Velocity.x, -2.0f, 1e-2f);
+	EXPECT_EQ(corner.back().Owner, 7u);
+	EXPECT_EQ(corner.back().Velocity, vec3(0.0f));
+}
+
+TEST_F(PhysicsTest, CarriesWhatIsMadeOfTriangles)
+{
+	const BodyDesc lift = { .Shape = Make(Sheet(Corners)), .Motion = Motion::Kinematic, .Owner = 1 };
+	const BodyId floor = World->Add({ &lift, 1 }).front();
+	ASSERT_NE(floor, NoBody);
+	const BodyId crate = Box(vec3(0.0f, 0.5f, 0.0f), vec3(1.0f), Motion::Dynamic, 2);
+	for (int i = 1; i <= 120; i++)
+	{
+		World->Carry(floor, { vec3(0.0f, static_cast<float>(i) / 120.0f, 0.0f) }, StepTime);
+		World->Step(StepTime);
+	}
+	EXPECT_NEAR(World->Where(floor).Position.y, 1.0f, 1e-3f);
+	EXPECT_NEAR(World->Where(crate).Position.y, 1.5f, 0.05f);
+
+	const BodyDesc falling = { .Shape = Make(Sheet(Corners)),
+		.At = { vec3(0.0f, 9.0f, 0.0f) },
+		.Motion = Motion::Dynamic };
+	const BodyId stays = World->Add({ &falling, 1 }).front();
+	Run(1.0f);
+	EXPECT_EQ(World->Where(stays).Position.y, 9.0f) << "triangles have no weight to fall with";
+}

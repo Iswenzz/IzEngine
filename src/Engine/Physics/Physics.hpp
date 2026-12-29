@@ -70,6 +70,17 @@ namespace IzEngine::Physics
 		uint64_t Owner = 0;
 	};
 
+	// Something solid that a shape reaches into.
+	struct Overlap
+	{
+		BodyId Body = NoBody;
+		uint64_t Owner = 0;
+		vec3 Position = vec3(0.0f); // On the solid thing.
+		vec3 Normal = vec3(0.0f);	// The way out of it.
+		float Depth = 0.0f;
+		vec3 Velocity = vec3(0.0f); // Of that place, if it moves.
+	};
+
 	// Two owners that met, or that parted again.
 	struct Touch
 	{
@@ -128,6 +139,7 @@ namespace IzEngine::Physics
 		virtual void Step(float delta) = 0;
 		virtual std::vector<Touch> Touches() = 0; // Since the last time it was asked.
 		virtual std::optional<RayHit> Trace(const vec3& from, const vec3& to, uint64_t ignored = 0) const = 0;
+		virtual std::vector<Overlap> Overlaps(const Shape& shape, const BodyState& at, uint64_t ignored = 0) const = 0;
 		virtual bool HasRoom(const WalkerDesc& desc, const vec3& position) const = 0; // To stand there.
 		virtual Scope<Physics::Walker> Walk(const WalkerDesc& desc, const vec3& position) = 0;
 	};

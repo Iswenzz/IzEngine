@@ -87,6 +87,7 @@ namespace IzEngine::Physics
 		void Step(float delta) override;
 		std::vector<Touch> Touches() override;
 		std::optional<RayHit> Trace(const vec3& from, const vec3& to, uint64_t ignored) const override;
+		std::vector<Overlap> Overlaps(const Shape& shape, const BodyState& at, uint64_t ignored) const override;
 		bool HasRoom(const WalkerDesc& desc, const vec3& position) const override;
 		Scope<Physics::Walker> Walk(const WalkerDesc& desc, const vec3& position) override;
 

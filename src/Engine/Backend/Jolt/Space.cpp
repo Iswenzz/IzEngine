@@ -138,6 +138,12 @@ namespace IzEngine::Physics
 				settings.mMassPropertiesOverride.mMass =
 					desc.Mass > 0.0f ? desc.Mass : std::max(shape->GetVolume() * Density, 0.1f);
 			}
+			// Triangles have no weight of their own, and what is carried needs none.
+			else if (motion == Motion::Kinematic && shape->MustBeStatic())
+			{
+				settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+				settings.mMassPropertiesOverride.SetMassAndInertiaOfSolidBox(JPH::Vec3::sOne(), Density);
+			}
 			const JPH::Body* body = all.CreateBody(settings);
 			if (!body)
 			{
@@ -349,6 +355,55 @@ namespace IzEngine::Physics
 			hit.Owner = lock.GetBody().GetUserData();
 		}
 		return hit;
+	}
+
+	// The deepest first. Triangles are met from their front alone, and the seams between them are not felt.
+	std::vector<Overlap> JoltSpace::Overlaps(const Shape& shape, const BodyState& at, uint64_t ignored) const
+	{
+		const auto* made = dynamic_cast<const JoltShape*>(&shape);
+		if (!made || !IsFinite(at))
+			return {};
+
+		JPH::CollideShapeSettings settings;
+		settings.mActiveEdgeMode = JPH::EActiveEdgeMode::CollideWithAll;
+		settings.mCollectFacesMode = JPH::ECollectFacesMode::CollectFaces;
+
+		const JPH::RVec3 base(ToJolt(at.Position));
+		JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> found;
+		System.GetNarrowPhaseQuery().CollideShapeWithInternalEdgeRemoval(made->Made, JPH::Vec3::sReplicate(1.0f),
+			JPH::RMat44::sRotationTranslation(ToJolt(at.Rotation), base).PreTranslated(made->Made->GetCenterOfMass()),
+			settings, base, found, {}, {}, SolidOthers(ignored));
+		found.Sort();
+
+		std::vector<Overlap> overlaps;
+		for (const JPH::CollideShapeResult& hit : found.mHits)
+		{
+			const JPH::RVec3 position = base + hit.mContactPointOn2;
+			Overlap overlap;
+			overlap.Body = hit.mBodyID2.GetIndexAndSequenceNumber();
+			overlap.Position = FromJolt(JPH::Vec3(position));
+			overlap.Normal = FromJolt(-hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sAxisY()));
+			overlap.Depth = hit.mPenetrationDepth;
+
+			// Triangles that lie in one plane are one surface.
+			const bool known = std::ranges::any_of(overlaps,
+				[&](const Overlap& other)
+				{
+					return other.Body == overlap.Body && glm::dot(other.Normal, overlap.Normal) > 0.9999f
+						&& glm::distance(other.Position, overlap.Position) < 1e-3f;
+				});
+			if (known)
+				continue;
+
+			const JPH::BodyLockRead lock(System.GetBodyLockInterface(), hit.mBodyID2);
+			if (!lock.Succeeded())
+				continue;
+
+			overlap.Owner = lock.GetBody().GetUserData();
+			overlap.Velocity = FromJolt(lock.GetBody().GetPointVelocity(position));
+			overlaps.push_back(overlap);
+		}
+		return overlaps;
 	}
 
 	bool JoltSpace::HasRoom(const WalkerDesc& desc, const vec3& position) const
