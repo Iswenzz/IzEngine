@@ -4,6 +4,7 @@ target_precompile_headers(IzEngine PRIVATE
 target_sources(IzEngine PRIVATE
 	Base.hpp
 	Channel.cpp
+	CodeWriter.cpp
 	Console.cpp
 	Dialog.cpp
 	DynamicLibrary.cpp

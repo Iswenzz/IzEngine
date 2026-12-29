@@ -1,5 +1,6 @@
 #include "Base.hpp"
 
+#include "Engine/Core/Memory/CodeWriter.hpp"
 #include "Engine/Core/Memory/Memory.hpp"
 
 namespace IzEngine
@@ -9,6 +10,7 @@ namespace IzEngine
 		constexpr uintptr_t PageShift = 12;
 		constexpr uintptr_t UserEnd = 0x7FFFFFFF0000;
 		constexpr size_t CopyLimit = 64;
+		constexpr char Nop = '\x90';
 		constexpr DWORD Unreadable = PAGE_NOACCESS | PAGE_GUARD;
 
 		// What a query found of a page, with the second it was asked in; the top bit marks a plain one.
@@ -23,6 +25,72 @@ namespace IzEngine
 		std::atomic<uint64_t> SystemCount = 0;
 		std::atomic<uint64_t> CheckCount = 0;
 		std::atomic<uint64_t> DifferCount = 0;
+
+		constexpr uintptr_t Granularity = 0x10000;
+		constexpr size_t PageSize = size_t(1) << PageShift;
+		constexpr uintptr_t SearchReach = 0x7FFF0000;
+		constexpr uintptr_t KeptReach = 0x7C000000;
+		// Where the system's own shared page lies.
+		constexpr uintptr_t KeptEnd = 0x7FFE0000;
+
+		uintptr_t AlignUp(uintptr_t value, uintptr_t to)
+		{
+			return (value + to - 1) & ~(to - 1);
+		}
+
+		// A block that is handed out piece by piece.
+		struct Region
+		{
+			uintptr_t Base = 0;
+			size_t Used = 0;
+			size_t Size = 0;
+
+			uintptr_t Next(size_t size) const
+			{
+				return AlignUp(Base + Used, size >= PageSize ? PageSize : sizeof(uintptr_t));
+			}
+
+			bool Fits(size_t size) const
+			{
+				return Size && Next(size) + size <= Base + Size;
+			}
+
+			void* Take(size_t size)
+			{
+				const uintptr_t at = Next(size);
+				Used = at + size - Base;
+				return reinterpret_cast<void*>(at);
+			}
+		};
+
+		std::mutex RegionLock;
+		std::vector<Region> Regions;
+		Region Kept;
+
+		void* TakeKept(size_t size)
+		{
+			void* const at = reinterpret_cast<void*>(Kept.Next(size));
+			return VirtualAlloc(at, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE) ? Kept.Take(size) : nullptr;
+		}
+
+		// The first free piece that starts and ends in there. The rest of it is for later ones.
+		void* Search(uintptr_t first, uintptr_t last, size_t size)
+		{
+			const size_t room = AlignUp(size, Granularity);
+			MEMORY_BASIC_INFORMATION info = {};
+			for (uintptr_t at = first; at + room <= last && VirtualQuery(reinterpret_cast<LPCVOID>(at), &info, sizeof(info));)
+			{
+				const uintptr_t end = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
+				if (info.State == MEM_FREE && end - at >= room
+					&& VirtualAlloc(reinterpret_cast<void*>(at), room, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE))
+				{
+					Regions.push_back({ at, 0, room });
+					return Regions.back().Take(size);
+				}
+				at = AlignUp(end, Granularity);
+			}
+			return nullptr;
+		}
 
 		void Count(std::atomic<uint64_t>& counter)
 		{
@@ -159,38 +227,25 @@ namespace IzEngine
 	void Memory::Write(uintptr_t address, const std::string& bytes)
 	{
 		IZ_ASSERT(address, "Address nullptr.");
-
-		DWORD oldProtect;
-		LPVOID lpAddress = reinterpret_cast<LPVOID>(address);
-		size_t size = bytes.size();
-
-		if (!VirtualProtect(lpAddress, size, PAGE_EXECUTE_READWRITE, &oldProtect))
-			return;
-
-		memcpy(lpAddress, bytes.data(), size);
-		VirtualProtect(lpAddress, size, oldProtect, &oldProtect);
-		FlushInstructionCache(GetCurrentProcess(), lpAddress, size);
+		CodeWriter::Write(address, { reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size() }, true);
 	}
 
 	void Memory::Write(uintptr_t address, const std::vector<uint8_t>& bytes)
 	{
 		IZ_ASSERT(address, "Address nullptr.");
+		CodeWriter::Write(address, { reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size() }, true);
+	}
 
-		DWORD oldProtect;
-		LPVOID lpAddress = reinterpret_cast<LPVOID>(address);
-		size_t size = bytes.size();
-
-		if (!VirtualProtect(lpAddress, size, PAGE_EXECUTE_READWRITE, &oldProtect))
-			return;
-
-		memcpy(lpAddress, bytes.data(), size);
-		VirtualProtect(lpAddress, size, oldProtect, &oldProtect);
-		FlushInstructionCache(GetCurrentProcess(), lpAddress, size);
+	// One value, which is data or a number inside an instruction, but never several instructions.
+	void Memory::Value(uintptr_t address, const void* value, size_t size)
+	{
+		IZ_ASSERT(address, "Address nullptr.");
+		CodeWriter::Value(address, { static_cast<const uint8_t*>(value), size });
 	}
 
 	void Memory::NOP(uintptr_t address, int size)
 	{
-		Write(address, std::string(size, '\x90'));
+		Write(address, std::string(size, Nop));
 	}
 
 	void Memory::JMP(uintptr_t address, uintptr_t to, int size)
@@ -205,7 +260,7 @@ namespace IzEngine
 
 		bytes.append(reinterpret_cast<const char*>(&rel), sizeof(rel));
 
-		NOP(address, size);
+		bytes.resize(size, Nop);
 		Write(address, bytes);
 	}
 
@@ -217,7 +272,7 @@ namespace IzEngine
 		std::string bytes("\xFF\x25\x00\x00\x00\x00", 6);
 		bytes.append(reinterpret_cast<const char*>(&to), sizeof(to));
 
-		NOP(address, size);
+		bytes.resize(size, Nop);
 		Write(address, bytes);
 #else
 		JMP(address, to, size);
@@ -236,7 +291,7 @@ namespace IzEngine
 
 		bytes.append(reinterpret_cast<const char*>(&rel), sizeof(rel));
 
-		NOP(address, size);
+		bytes.resize(size, Nop);
 		Write(address, bytes);
 	}
 
@@ -261,61 +316,75 @@ namespace IzEngine
 
 		bytes.append(reinterpret_cast<const char*>(&rel), sizeof(rel));
 
-		NOP(address, size);
+		bytes.resize(size, Nop);
 		Write(address, bytes);
 		return true;
 	}
 
-	// Within a rel32's reach of the anchor. VirtualAlloc reserves 64 KB at a time, so one region is carved up.
-	// Never freed: it backs patched code that lives as long as the process.
+	// From before the client's first module on, as its heap takes all that is free below 4 GB. Right under 2 GB: above
+	// every module, which lie further down, and within reach of the lowest.
+	bool Memory::KeepRoom(size_t size)
+	{
+		const std::scoped_lock lock(RegionLock);
+		if (Kept.Size)
+			return true;
+
+		uintptr_t best = 0;
+		MEMORY_BASIC_INFORMATION info = {};
+		for (uintptr_t at = Granularity; at < KeptEnd && VirtualQuery(reinterpret_cast<LPCVOID>(at), &info, sizeof(info));
+			at = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize)
+		{
+			const uintptr_t start = AlignUp(at, Granularity);
+			const uintptr_t end = std::min(reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize, KeptEnd);
+			if (info.State == MEM_FREE && end > start && end - start >= size + Granularity)
+				best = (end - size) & ~(Granularity - 1);
+		}
+		if (!best || !VirtualAlloc(reinterpret_cast<void*>(best), size, MEM_RESERVE, PAGE_NOACCESS))
+		{
+			Log::WriteLine(Channel::Error, "Memory: no {} KB under 2 GB to keep for code beside the client's.", size >> 10);
+			return false;
+		}
+		Kept = { best, 0, size };
+		Log::WriteLine("Memory: {} KB at {:#x} are kept for code beside the client's.", size >> 10, best);
+		return true;
+	}
+
+	// Memory within a rel32 operand's reach of the anchor, which may be executed; whole pages from a page's start on, as
+	// their owners protect them. Permanent, as it backs patched code that lives as long as the process.
 	void* Memory::Reserve(uintptr_t anchor, size_t size)
 	{
-		struct Region
-		{
-			uintptr_t Base;
-			size_t Used;
-			size_t Size;
-		};
-		static std::vector<Region> regions;
+		const std::scoped_lock lock(RegionLock);
 
-		size = (size + sizeof(uintptr_t) - 1) & ~(sizeof(uintptr_t) - 1);
+		// The anchor's module may go on for some way behind it.
+		if (const uintptr_t at = Kept.Next(size); Kept.Fits(size) && at + size < anchor + KeptReach && anchor < at + KeptReach)
+			if (void* const place = TakeKept(size))
+				return place;
 
 		// Half the range on each side, so a slot handed out now still reaches an anchor patched later.
-		const auto reaches = [anchor](uintptr_t at)
+		for (Region& region : Regions)
 		{
-			const intptr_t delta = static_cast<intptr_t>(at) - static_cast<intptr_t>(anchor);
-			return delta >= INT32_MIN / 2 && delta <= INT32_MAX / 2;
-		};
-
-		for (Region& region : regions)
-		{
-			if (region.Size - region.Used < size || !reaches(region.Base + region.Used))
-				continue;
-
-			void* slot = reinterpret_cast<void*>(region.Base + region.Used);
-			region.Used += size;
-			return slot;
+			const auto delta = static_cast<intptr_t>(region.Next(size)) - static_cast<intptr_t>(anchor);
+			if (region.Fits(size) && delta >= INT32_MIN / 2 && delta <= INT32_MAX / 2)
+				return region.Take(size);
 		}
-		SYSTEM_INFO info = {};
-		GetSystemInfo(&info);
 
-		const uintptr_t granularity = info.dwAllocationGranularity;
-		const uintptr_t window = 0x7FFF0000;
-		uintptr_t at = anchor > window ? anchor - window : granularity;
+		const uintptr_t first = anchor > SearchReach ? (anchor - SearchReach) & ~(Granularity - 1) : Granularity;
+		if (void* const place = Search(first, anchor + SearchReach, size))
+			return place;
+		Log::WriteLine(Channel::Error, "Memory: no room for {} bytes within reach of {:#x}.", size, anchor);
+		return nullptr;
+	}
 
-		// VirtualAlloc answers at or above the address asked for, so the search walks up from the bottom.
-		// The space below Game.dll, near 256 MB, can be full: then the window above is searched.
-		const uintptr_t top = anchor + window;
-		for (at -= at % granularity; at < top; at += granularity)
-		{
-			void* page
-				= VirtualAlloc(reinterpret_cast<void*>(at), granularity, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-			if (!page)
-				continue;
-
-			regions.push_back({ reinterpret_cast<uintptr_t>(page), size, granularity });
-			return page;
-		}
+	// The same for what has to lie behind the anchor.
+	void* Memory::ReserveAbove(uintptr_t anchor, size_t size)
+	{
+		const std::scoped_lock lock(RegionLock);
+		if (const uintptr_t at = Kept.Next(size); Kept.Fits(size) && at > anchor && at + size < anchor + KeptReach)
+			if (void* const place = TakeKept(size))
+				return place;
+		if (void* const place = Search(AlignUp(anchor + 1, Granularity), anchor + KeptReach, size))
+			return place;
+		Log::WriteLine(Channel::Error, "Memory: no room for {} bytes above {:#x}.", size, anchor);
 		return nullptr;
 	}
 
