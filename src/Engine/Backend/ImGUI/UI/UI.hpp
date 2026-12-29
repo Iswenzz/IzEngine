@@ -54,6 +54,7 @@ namespace IzEngine
 		static bool Process(void* handle, int msg, uintptr_t arg1, uintptr_t arg2);
 
 		static std::string Text(const std::string& key, const std::string& english);
+		static ImGuiKey KeyAt(InputEnum place);
 
 		static void HUDMenu();
 		static bool IsMenuKey(InputEnum key);

@@ -41,12 +41,26 @@ namespace IzEngine::Play
 		return names;
 	}
 
+	// The key to press for one that a game names. That is its letter, as it stands in the game's own help, except where
+	// walking takes this letter or left it: those are at the place where a US keyboard has them.
+	static InputEnum Own(InputEnum key)
+	{
+		const auto walks = [key](InputEnum place) { return key == place || key == Input::AtPlace(place); };
+		return std::ranges::any_of(std::array{ Key_W, Key_A, Key_S, Key_D }, walks) ? Input::AtPlace(key) : key;
+	}
+
 	// Of the keyboard, the held mouse and a gamepad.
 	Controls Controls::Read(float delta)
 	{
 		Gamepad::Read();
-		const auto any = [](std::span<const InputEnum> keys) {
-			return std::ranges::any_of(keys, [](InputEnum key) { return Input::IsDown(key) || Input::IsPressed(key); });
+		const auto any = [](std::span<const InputEnum> keys)
+		{
+			return std::ranges::any_of(keys,
+				[](InputEnum named)
+				{
+					const InputEnum key = Own(named);
+					return Input::IsDown(key) || Input::IsPressed(key);
+				});
 		};
 		const auto axis = [&](std::array<InputEnum, 2> more, std::array<InputEnum, 2> less)
 		{ return static_cast<float>(any(more)) - static_cast<float>(any(less)); };

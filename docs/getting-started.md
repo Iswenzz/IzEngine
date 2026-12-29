@@ -51,8 +51,9 @@ The other presets, and the switches behind them, are in [Modules](modules.md).
 
 Start `IzEngine.exe`. A new scene has a small level with a floor, walls, stairs, a sun and a player.
 
-1. **Look around.** Hold the right mouse button and use `W` `A` `S` `D`. `E` and `Q` go up and down, `Shift` is faster,
-   and the wheel changes the speed.
+1. **Look around.** Hold the right mouse button and use `W` `A` `S` `D`, or the keys in their place on your keyboard:
+   `Z` `Q` `S` `D` on a French one. `E` and `Q` go up and down, `Shift` is faster, and the wheel changes the speed.
+   `Help > Controls` names the keys as your keyboard has them.
 2. **Add something.** Pick `Create > Sphere`. It appears in front of the camera, selected.
 3. **Move it.** `W` shows the handles for moving, `E` for turning and `R` for scaling. `End` sets it down on the floor.
 4. **Let it fall.** In **Details**, add the component `Body`.

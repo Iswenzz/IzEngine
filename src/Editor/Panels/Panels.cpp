@@ -653,19 +653,21 @@ namespace IzEngine::Editor
 
 	void ControlsPanel::Draw(IEditor&)
 	{
-		static constexpr std::pair<const char*, const char*> mouse[] = {
-			{ "Left click", "Select; Ctrl adds or removes, Shift adds" },
+		const std::string flying = std::format("Right button + {}", Input::NamesAt({ Key_W, Key_A, Key_S, Key_D }));
+		const std::string rising = std::format("Fly; {} and {} go up and down, Shift is faster",
+			Input::NamesAt({ Key_E }), Input::NamesAt({ Key_Q }));
+		const std::pair<const char*, const char*> mouse[] = { { "Left click",
+																  "Select; Ctrl adds or removes, Shift adds" },
 			{ "Left drag", "Select everything in a rectangle" }, { "Right drag", "Look around" },
-			{ "Right button + W A S D", "Fly; E and Q go up and down, Shift is faster" },
-			{ "Right button + wheel", "Camera speed" }, { "Wheel", "Forward and back" }, { "Middle drag", "Slide" },
+			{ flying.c_str(), rising.c_str() }, { "Right button + wheel", "Camera speed" },
+			{ "Wheel", "Forward and back" }, { "Middle drag", "Slide" },
 			{ "Alt + left drag", "Orbit around the selection" },
 			{ "Drag a handle", "Move, turn or scale; Ctrl turns snapping round" },
 			{ "Shift + G, R or S", "Move, turn or scale with the mouse alone; click or Enter to end" },
 			{ "X, Y or Z while dragging", "Keep to one axis" },
 			{ "Alt + drag a handle", "Leave the original and move a copy" },
 			{ "Escape or right click while dragging", "Put it back" },
-			{ "Drag from the Content Browser", "Add a mesh, or give a material to what is under the mouse" }
-		};
+			{ "Drag from the Content Browser", "Add a mesh, or give a material to what is under the mouse" } };
 		if (!ImGui::BeginTable("##controls", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg))
 			return;
 

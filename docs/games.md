@@ -23,6 +23,14 @@ Any scene can be played in the Editor, whichever file it came from. Code in C++ 
 | `Escape` | | Stops, and the scene is as it was before |
 | `Shift+F1` | | Gives the mouse back while the game goes on. A click on the picture returns it |
 
+`W` `A` `S` `D` stand for a place, not for letters: with a French keyboard they are `Z` `Q` `S` `D`, without any setting.
+The keys of an action are the letters that its code names, except where walking has them. `Input::NamesAt` says what to
+show to whoever plays:
+
+```cpp
+const std::string help = Input::NamesAt({ Key_W, Key_A, Key_S, Key_D }) + " walks";
+```
+
 What happens in the game does not change the scene: a copy of it is played.
 
 What can be seen is solid, and falls or moves only with a component that says so:

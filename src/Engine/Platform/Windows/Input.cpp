@@ -3,6 +3,7 @@
 #include "Engine/Core/Input/Input.hpp"
 #include "Engine/Core/Input/Keyboard.hpp"
 #include "Engine/Core/Input/Mouse.hpp"
+#include "Engine/Core/System/Window.hpp"
 
 namespace IzEngine
 {
@@ -175,6 +176,49 @@ namespace IzEngine
 			else if (input.OS >= 0 && input.OS < static_cast<int>(KeyboardOSToID.size()) && !KeyboardOSToID[input.OS])
 				KeyboardOSToID[input.OS] = input.ID;
 		}
+	}
+
+	using KeyCodes = std::array<UINT, Input_Count>;
+
+	// What a layout has where a US keyboard has each key. None for those that lie in the same place on every keyboard.
+	static KeyCodes ReadPlaces(HKL layout)
+	{
+		static constexpr InputEnum digits[] = { Key_1, Key_2, Key_3, Key_4, Key_5, Key_6, Key_7, Key_8, Key_9, Key_0,
+			Key_Minus, Key_Equal };
+		static constexpr InputEnum upper[] = { Key_Q, Key_W, Key_E, Key_R, Key_T, Key_Y, Key_U, Key_I, Key_O, Key_P,
+			Key_LeftBracket, Key_RightBracket };
+		static constexpr InputEnum middle[] = { Key_A, Key_S, Key_D, Key_F, Key_G, Key_H, Key_J, Key_K, Key_L,
+			Key_Semicolon, Key_Apostrophe, Key_GraveAccent };
+		static constexpr InputEnum lower[] = { Key_Backslash, Key_Z, Key_X, Key_C, Key_V, Key_B, Key_N, Key_M,
+			Key_Comma, Key_Period, Key_Slash };
+		static constexpr std::pair<UINT, std::span<const InputEnum>> rows[] = { { 0x02, digits }, { 0x10, upper },
+			{ 0x1E, middle }, { 0x2B, lower } };
+
+		KeyCodes codes = {};
+		for (const auto& [first, row] : rows)
+		{
+			UINT scancode = first;
+			for (const InputEnum key : row)
+				codes[key] = MapVirtualKeyExW(scancode++, MAPVK_VSC_TO_VK, layout);
+		}
+		return codes;
+	}
+
+	// The key of the keyboard in use that lies where a US one has `place`: Z for W on a French one. Keys are told apart by
+	// their letter otherwise, and W, A, S and D are only side by side on some keyboards.
+	InputEnum Input::AtPlace(InputEnum place)
+	{
+		if (place <= Input_None || place >= Input_Count)
+			return place;
+
+		thread_local HKL known = nullptr;
+		thread_local KeyCodes codes = {};
+		const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(static_cast<HWND>(Window::Handle), nullptr));
+		if (layout != std::exchange(known, layout))
+			codes = ReadPlaces(layout);
+
+		const InputEnum key = MapKey(static_cast<int>(codes[place]));
+		return key != Input_None ? key : place;
 	}
 
 	// With a single read of the WM_INPUT. A mouse or keyboard report always fits, a larger one fails the read.

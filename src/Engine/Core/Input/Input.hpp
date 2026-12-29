@@ -196,6 +196,8 @@ namespace IzEngine
 		static InputEnum MapKey(int input);
 		static InputEnum MapMouse(int input);
 		static const char* GetName(InputEnum input);
+		static InputEnum AtPlace(InputEnum place);
+		static std::string NamesAt(std::initializer_list<InputEnum> places);
 
 	private:
 		static const InputInfo* Find(InputEnum input);

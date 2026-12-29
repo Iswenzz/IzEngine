@@ -1,4 +1,4 @@
-target_sources(IzEngine.Tests PRIVATE Movement.test.cpp)
+target_sources(IzEngine.Tests PRIVATE Controls.test.cpp Movement.test.cpp)
 if(BUILD_MINIAUDIO)
 	target_sources(IzEngine.Tests PRIVATE Sounds.test.cpp)
 endif()

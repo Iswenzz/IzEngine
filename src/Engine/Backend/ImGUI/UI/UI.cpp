@@ -244,6 +244,19 @@ namespace IzEngine
 		return Translator ? Translator(key, english) : english;
 	}
 
+	// Input::AtPlace for the keys of ImGui, which has no name for everything that a keyboard may have there.
+	ImGuiKey UI::KeyAt(InputEnum place)
+	{
+		const InputEnum key = Input::AtPlace(place);
+		if (key >= Key_A && key <= Key_Z)
+			return static_cast<ImGuiKey>(ImGuiKey_A + (key - Key_A));
+		if (key == Key_Comma)
+			return ImGuiKey_Comma;
+		if (key == Key_Period)
+			return ImGuiKey_Period;
+		return place >= Key_A && place <= Key_Z ? static_cast<ImGuiKey>(ImGuiKey_A + (place - Key_A)) : ImGuiKey_None;
+	}
+
 	void UI::OpenWindow(const std::string& name)
 	{
 		if (Frame* frame = GetWindow(name))

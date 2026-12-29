@@ -49,12 +49,13 @@ namespace IzEngine
 		camera.Position += Velocity * step;
 	}
 
-	// Right button to look, W, A, S, D, Q and E to move, and the wheel to zoom a camera without perspective.
+	// Right button to look, the keys in the places of W, A, S, D, Q and E to move, and the wheel to zoom a camera without
+	// perspective.
 	void CameraController::Update(Camera& camera, float delta)
 	{
 		const vec2 motion = Mouse::Position - LastMouse;
 		LastMouse = Mouse::Position;
-		const auto key = [](InputEnum id) { return Input::IsDown(id) ? 1.0f : 0.0f; };
+		const auto key = [](InputEnum id) { return Input::IsDown(Input::AtPlace(id)) ? 1.0f : 0.0f; };
 		const float across = key(Key_D) - key(Key_A);
 		const float ahead = key(Key_W) - key(Key_S);
 

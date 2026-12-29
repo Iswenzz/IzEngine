@@ -86,4 +86,13 @@ namespace IzEngine
 		const auto info = Find(input);
 		return info ? info->Name.c_str() : "None";
 	}
+
+	// What to call them on the screen: "W A S D", or "Z Q S D" with a French keyboard.
+	std::string Input::NamesAt(std::initializer_list<InputEnum> places)
+	{
+		std::string names;
+		for (const InputEnum place : places)
+			names += std::format("{}{}", names.empty() ? "" : " ", GetName(AtPlace(place)));
+		return names;
+	}
 }

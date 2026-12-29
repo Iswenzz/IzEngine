@@ -64,9 +64,9 @@ static void Register(ImGuiTestEngine* engine)
 		IM_CHECK_GT(glm::dot(Work().View.Forward(), before.Right()), 0.05f);
 		IM_CHECK(Work().View.Position == before.Position);
 		before = Work().View;
-		ctx->KeyDown(ImGuiKey_W);
+		ctx->KeyDown(UI::KeyAt(Key_W));
 		Wait(ctx, 0.2);
-		ctx->KeyUp(ImGuiKey_W);
+		ctx->KeyUp(UI::KeyAt(Key_W));
 		IM_CHECK_GT(glm::dot(Work().View.Position - before.Position, before.Forward()), 0.01f);
 		IM_CHECK(Work().Handles.Tool == GizmoTool::Move);
 
@@ -77,7 +77,7 @@ static void Register(ImGuiTestEngine* engine)
 
 		const auto fly = [&]
 		{
-			ctx->KeyDown(ImGuiKey_W);
+			ctx->KeyDown(UI::KeyAt(Key_W));
 			Wait(ctx, 0.5);
 
 			const vec3 from = Work().View.Position;
@@ -87,7 +87,7 @@ static void Register(ImGuiTestEngine* engine)
 			const float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
 			const float way = glm::distance(Work().View.Position, from);
 
-			ctx->KeyUp(ImGuiKey_W);
+			ctx->KeyUp(UI::KeyAt(Key_W));
 			Wait(ctx, 0.5);
 			return way / seconds;
 		};
@@ -115,9 +115,9 @@ static void Register(ImGuiTestEngine* engine)
 		Work().Select({ Work().Scene().FindByName("Ball")->Id });
 		ctx->MouseMoveToPos(middle);
 		ctx->MouseDown(ImGuiMouseButton_Right);
-		ctx->KeyDown(ImGuiKey_W);
+		ctx->KeyDown(UI::KeyAt(Key_W));
 		ctx->Yield(10);
-		ctx->KeyUp(ImGuiKey_W);
+		ctx->KeyUp(UI::KeyAt(Key_W));
 		ctx->MouseUp(ImGuiMouseButton_Right);
 		ctx->KeyDown(ImGuiMod_Alt);
 		ctx->MouseDown(ImGuiMouseButton_Left);

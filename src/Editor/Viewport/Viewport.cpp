@@ -4,6 +4,7 @@
 
 #include "Engine/Backend/ImGUI/Components/Controls.hpp"
 #include "Engine/Backend/ImGUI/UI/Theme.hpp"
+#include "Engine/Backend/ImGUI/UI/UI.hpp"
 #include "Engine/Core/Input/Mouse.hpp"
 #include "Engine/Core/System/Window.hpp"
 #include "Engine/Renderer/3D/Pass.hpp"
@@ -456,17 +457,16 @@ namespace IzEngine::Editor
 					active ? vec3(active->World()[3]) : camera.Position + camera.Forward() * std::max(distance, 0.5f);
 			}
 		}
-		// Seldom moved without the mouse held: only then are W, A, S and D not the tools' keys.
+		// Seldom moved without the mouse held: only then are these letters not the keys of tools.
 		vec3 wanted(0.0f);
 		if (Dragging == ViewportDrag::Look)
 		{
 			Controller.Look(camera, motion);
 			const auto key = [](ImGuiKey k) { return ImGui::IsKeyDown(k) ? 1.0f : 0.0f; };
-			wanted =
-				camera.Forward() * (key(ImGuiKey_W) + key(ImGuiKey_UpArrow) - key(ImGuiKey_S) - key(ImGuiKey_DownArrow))
-				+ camera.Right()
-					* (key(ImGuiKey_D) + key(ImGuiKey_RightArrow) - key(ImGuiKey_A) - key(ImGuiKey_LeftArrow))
-				+ vec3(0, 1, 0) * (key(ImGuiKey_E) - key(ImGuiKey_Q));
+			const auto at = [&](InputEnum place) { return key(UI::KeyAt(place)); };
+			wanted = camera.Forward() * (at(Key_W) + key(ImGuiKey_UpArrow) - at(Key_S) - key(ImGuiKey_DownArrow))
+				+ camera.Right() * (at(Key_D) + key(ImGuiKey_RightArrow) - at(Key_A) - key(ImGuiKey_LeftArrow))
+				+ vec3(0, 1, 0) * (at(Key_E) - at(Key_Q));
 			wanted *= reach * 0.35f * Work.Speed * (io.KeyShift ? 4.0f : 1.0f);
 
 			if (io.MouseWheel != 0.0f)

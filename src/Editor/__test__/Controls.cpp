@@ -215,11 +215,12 @@ static void RegisterViewport(ImGuiTestEngine* engine)
 		const vec3 up(0, 1, 0);
 
 		ctx->MouseDown(ImGuiMouseButton_Right);
-		for (const auto& [key, way] : { std::pair(ImGuiKey_W, start.Forward()), std::pair(ImGuiKey_S, -start.Forward()),
-				 std::pair(ImGuiKey_D, start.Right()), std::pair(ImGuiKey_A, -start.Right()), std::pair(ImGuiKey_E, up),
-				 std::pair(ImGuiKey_Q, -up), std::pair(ImGuiKey_UpArrow, start.Forward()),
-				 std::pair(ImGuiKey_DownArrow, -start.Forward()), std::pair(ImGuiKey_RightArrow, start.Right()),
-				 std::pair(ImGuiKey_LeftArrow, -start.Right()) })
+		for (const auto& [key, way] :
+			{ std::pair(UI::KeyAt(Key_W), start.Forward()), std::pair(UI::KeyAt(Key_S), -start.Forward()),
+				std::pair(UI::KeyAt(Key_D), start.Right()), std::pair(UI::KeyAt(Key_A), -start.Right()),
+				std::pair(UI::KeyAt(Key_E), up), std::pair(UI::KeyAt(Key_Q), -up),
+				std::pair(ImGuiKey_UpArrow, start.Forward()), std::pair(ImGuiKey_DownArrow, -start.Forward()),
+				std::pair(ImGuiKey_RightArrow, start.Right()), std::pair(ImGuiKey_LeftArrow, -start.Right()) })
 		{
 			const vec3 from = Work().View.Position;
 			ctx->KeyDown(key);
