@@ -12,6 +12,7 @@ This works for DirectX 9 games, 32-bit and 64-bit. For DirectX 11 the engine onl
 - [The game's own textures](#the-games-own-textures)
 - [Network](#network)
 - [One DLL and its plugins](#one-dll-and-its-plugins)
+- [Files of older versions](#files-of-older-versions)
 - [What else there is](#what-else-there-is)
 
 ## Start
@@ -200,6 +201,18 @@ target_link_libraries(Client.API INTERFACE Client)
 target_compile_definitions(Client.API INTERFACE API=IMPORT)
 iz_share_imgui(Client Client.API)
 ```
+
+## Files of older versions
+
+An update usually copies the new files over the old ones, so a file that your client no longer has stays with the
+players. Name such files before `add_subdirectory(engine)`:
+
+```cmake
+set(APPLICATION_RETIRED imgui.dll implot.dll libcurl.dll)
+```
+
+The client takes them out of its `Bin` folder when it starts, those names and nothing else. A file that is still in use
+goes the next time. `iz_install_retired(<folder>)` does the same where you install, or your next release has them again.
 
 ## What else there is
 

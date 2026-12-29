@@ -17,6 +17,7 @@ namespace IzEngine
 		for (const auto& [_, path] : Directories)
 			std::filesystem::create_directories(path, ec);
 
+		Retire(Directories[Directory::Bin], APPLICATION_RETIRED);
 		VFS::Index({ Directories[Directory::Resources], ".zip" });
 
 		Initialized = true;
@@ -26,6 +27,19 @@ namespace IzEngine
 	{
 		Directories.insert({ Directory::Base, base });
 		Initialize();
+	}
+
+	// Takes away files that older versions had: an update only copies over them. The names are divided by |, and a file
+	// that is still in use goes the next time.
+	void Environment::Retire(const std::filesystem::path& folder, std::string_view names)
+	{
+		for (const auto part : std::views::split(names, '|'))
+		{
+			const std::filesystem::path name(std::string_view(part.begin(), part.end()));
+			std::error_code ec;
+			if (name == name.filename() && std::filesystem::is_regular_file(folder / name, ec))
+				std::filesystem::remove(folder / name, ec);
+		}
 	}
 
 	void Environment::Load(nlohmann::json& json, const std::string& filename)

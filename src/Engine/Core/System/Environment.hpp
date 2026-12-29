@@ -22,6 +22,7 @@ namespace IzEngine
 		static void Binary();
 		static void Local();
 		static void Root(const std::filesystem::path& base);
+		static void Retire(const std::filesystem::path& folder, std::string_view names);
 		static std::filesystem::path Executable();
 		static std::filesystem::path Data();
 		static std::filesystem::path Fonts();

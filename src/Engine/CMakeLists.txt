@@ -54,6 +54,10 @@ target_compile_definitions(IzEngine PUBLIC
 if(APPLICATION_NAME)
 	target_compile_definitions(IzEngine PUBLIC APPLICATION_NAME="${APPLICATION_NAME}")
 endif()
+if(APPLICATION_RETIRED)
+	string(JOIN "|" RETIRED ${APPLICATION_RETIRED})
+	target_compile_definitions(IzEngine PRIVATE APPLICATION_RETIRED="${RETIRED}")
+endif()
 
 target_link_libraries(IzEngine PUBLIC
     glm::glm

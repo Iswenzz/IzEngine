@@ -9,3 +9,12 @@ function(iz_share_imgui CLIENT API)
 			IMGUI_API=__declspec\(dllimport\) IMPLOT_API=__declspec\(dllimport\))
 	endif()
 endfunction()
+
+# iz_install_retired(<folder>): installing takes away what APPLICATION_RETIRED names, or the next release has it again.
+function(iz_install_retired FOLDER)
+	if(APPLICATION_RETIRED)
+		list(TRANSFORM APPLICATION_RETIRED PREPEND "${FOLDER}/" OUTPUT_VARIABLE FILES)
+		string(JOIN "\" \"" FILES ${FILES})
+		install(CODE "file(REMOVE \"${FILES}\")")
+	endif()
+endfunction()

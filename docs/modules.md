@@ -140,13 +140,19 @@ Use one of the toolchain files in `.vcpkg`. All but the last are there for 32 an
 | `x86-windows-client` | Into the DLL of a [game client](game-clients.md#one-dll-and-its-plugins) that has plugins |
 | `x64-windows-editor` | Into `IzEngine.dll`, for `BUILD_EDITOR` |
 
-Set `APPLICATION_ID` before `add_subdirectory` too: it names your program in its folders and crash reports.
+Set these before `add_subdirectory` too:
+
+| Variable | What it does |
+| --- | --- |
+| `APPLICATION_ID` | Names your program in its folders and crash reports |
+| `APPLICATION_RETIRED` | [Files of older versions](game-clients.md#files-of-older-versions) that the program takes away |
 
 | Function | What it does |
 | --- | --- |
 | `iz_plugin(target)` | Makes a library a [plugin](plugins.md): its description, its shaders and its folder |
 | `iz_icon(target)` | Gives a program the icon of the engine |
 | `iz_share_imgui(client api)` | Lets a client's plugins use the ImGui [inside it](game-clients.md#one-dll-and-its-plugins) |
+| `iz_install_retired(folder)` | Takes `APPLICATION_RETIRED` out of that folder when you install |
 | `iz_no_console(target)` | A program with a plain `main` and no console window |
 
 ## Installing
