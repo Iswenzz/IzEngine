@@ -1,5 +1,7 @@
 #include "Session.hpp"
 
+#include "Engine/Assets/Shapes.hpp"
+
 namespace IzEngine::Editor
 {
 	using nlohmann::json;
@@ -27,7 +29,7 @@ namespace IzEngine::Editor
 	{
 		BeginEdit(std::format("Add {}", shape), {});
 		Entity& entity = Create(shape, World::MeshComponent::TypeName);
-		entity.Get<World::MeshComponent>()->Mesh = ShapePrefix + shape;
+		entity.Get<World::MeshComponent>()->Mesh = Assets::Shapes::Prefix + shape;
 		Current.Changed(*entity.Find(World::MeshComponent::TypeName));
 		EndEdit();
 		return entity;

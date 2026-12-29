@@ -1,5 +1,6 @@
 #include "StartLevel.hpp"
 
+#include "Engine/Assets/Shapes.hpp"
 #include "Engine/Renderer/Camera/Camera.hpp"
 
 namespace IzEngine::Editor
@@ -64,7 +65,7 @@ namespace IzEngine::Editor
 
 	static void Add(World::Scene& scene, const LevelPiece& piece)
 	{
-		const std::string prefix = "engine/";
+		const std::string prefix = Assets::Shapes::Prefix;
 		Entity& entity = scene.Create(piece.Name, GroupOf(scene, piece.Group));
 		World::MeshComponent& mesh = *entity.Add<World::MeshComponent>();
 		mesh.Mesh = prefix + piece.Shape;

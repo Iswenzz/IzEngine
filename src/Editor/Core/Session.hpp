@@ -153,6 +153,7 @@ namespace IzEngine::Editor
 		std::vector<World::EntityId> WithChildren(const std::vector<World::EntityId>& entities) const;
 		Assets::Bounds Extent(World::EntityId id) const;
 
+		std::string SceneName() const;
 		void StartGame(const std::optional<Camera>& from = {});
 		void BuildAndStart(const std::optional<Camera>& from = {});
 		void StopGame();
@@ -190,8 +191,6 @@ namespace IzEngine::Editor
 		std::filesystem::path ShaderFolder() const;
 
 	private:
-		static constexpr const char* ShapePrefix = "engine/";
-
 		void OpenMixer();
 
 		Scope<Render::SceneRenderer> Painter;
@@ -237,6 +236,5 @@ namespace IzEngine::Editor
 		void MakeRoom(World::Scene& scene) const;
 		void KeepSources();
 		void DropAutosave() const;
-		static void AddShapes(World::Scene& scene);
 	};
 }

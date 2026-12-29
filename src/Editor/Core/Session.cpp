@@ -1,7 +1,7 @@
 #include "Session.hpp"
 
 #include "Engine/Assets/ShaderPart.hpp"
-
+#include "Engine/Assets/Shapes.hpp"
 #include "Engine/Backend/ImGUI/Common.hpp"
 #include "Engine/Core/Base/Log.hpp"
 #include "Engine/Core/System/Jobs.hpp"
@@ -14,7 +14,7 @@ namespace IzEngine::Editor
 
 	Session::Session(Scope<Render::SceneRenderer> renderer) : Code(*this), Painter(std::move(renderer))
 	{
-		AddShapes(Current);
+		Assets::Shapes::AddTo(Current.Library);
 		Steps.Clear();
 		SavedMark = Steps.Mark();
 	}

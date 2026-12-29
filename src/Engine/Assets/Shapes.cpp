@@ -174,4 +174,36 @@ namespace IzEngine::Assets
 		mesh->Indices = { 0, 1, 2, 0, 2, 3 };
 		return Finish(std::move(mesh), id, "Plane", material);
 	}
+
+	// What every scene has without a file: the shapes, and materials for a first level. Those that are there stay.
+	void Shapes::AddTo(Library& library)
+	{
+		const std::string prefix = Prefix;
+		const auto add = [&](const std::string& name, const vec3& color, Pick shader)
+		{
+			const Ref<Material> made = Material::Create();
+			made->Id = prefix + name;
+			made->Name = name;
+			made->Color = vec4(color, 1.0f);
+			made->Shader = std::move(shader);
+			if (!library.Contains(made->Id))
+				library.Add(made);
+		};
+		const auto put = [&](const Ref<Mesh>& mesh)
+		{
+			if (!library.Contains(mesh->Id))
+				library.Add(mesh);
+		};
+		add("Default", vec3(0.72f), {});
+		add("Grid", vec3(0.3f, 0.3f, 0.31f), { "Grid" });
+		add("Grid Light", vec3(0.52f, 0.53f, 0.55f), { "Grid", { { "Squares", 0.06f }, { "Lines", 0.5f } } });
+		add("Cyan", vec3(0.08f, 0.62f, 0.75f), {});
+
+		const std::string material = prefix + "Default";
+		put(Cube(prefix + "Cube", 1.0f, material));
+		put(Sphere(prefix + "Sphere", 0.5f, 32, material));
+		put(Cylinder(prefix + "Cylinder", 1.0f, 48, material));
+		put(Ramp(prefix + "Ramp", 1.0f, material));
+		put(Plane(prefix + "Plane", 1.0f, material));
+	}
 }

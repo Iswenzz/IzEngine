@@ -40,41 +40,6 @@ namespace IzEngine::Editor
 		}
 	}
 
-	void Session::AddShapes(World::Scene& scene)
-	{
-		using Assets::Shapes;
-		const std::string prefix = ShapePrefix;
-
-		if (scene.Library.Contains(prefix + "Cube"))
-			return;
-
-		const std::string material = prefix + "Default";
-		const Ref<Assets::Material> plain = Assets::Material::Create();
-
-		plain->Id = material;
-		plain->Name = "Default";
-		plain->Color = vec4(0.72f, 0.72f, 0.72f, 1.0f);
-		scene.Library.Add(plain);
-
-		const auto add = [&](const std::string& name, const vec3& color, Pick shader)
-		{
-			const Ref<Assets::Material> made = Assets::Material::Create();
-			made->Id = prefix + name;
-			made->Name = name;
-			made->Color = vec4(color, 1.0f);
-			made->Shader = std::move(shader);
-			scene.Library.Add(made);
-		};
-		add("Grid", vec3(0.3f, 0.3f, 0.31f), { "Grid" });
-		add("Grid Light", vec3(0.52f, 0.53f, 0.55f), { "Grid", { { "Squares", 0.06f }, { "Lines", 0.5f } } });
-		add("Cyan", vec3(0.08f, 0.62f, 0.75f), {});
-		scene.Library.Add(Shapes::Cube(prefix + "Cube", 1.0f, material));
-		scene.Library.Add(Shapes::Sphere(prefix + "Sphere", 0.5f, 32, material));
-		scene.Library.Add(Shapes::Cylinder(prefix + "Cylinder", 1.0f, 48, material));
-		scene.Library.Add(Shapes::Ramp(prefix + "Ramp", 1.0f, material));
-		scene.Library.Add(Shapes::Plane(prefix + "Plane", 1.0f, material));
-	}
-
 	void Session::Replace(World::Scene& fresh)
 	{
 		StopGame();
@@ -87,7 +52,7 @@ namespace IzEngine::Editor
 		Current.Name = fresh.Name;
 		Current.Absorb(fresh);
 		Brought = Current.Sources;
-		AddShapes(Current);
+		Assets::Shapes::AddTo(Current.Library);
 		Current.ApplyMaterialEdits();
 		ClearPast();
 

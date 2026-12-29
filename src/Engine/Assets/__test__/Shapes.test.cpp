@@ -78,3 +78,15 @@ TEST(Shapes, BoxesTransformAsTheirCornersDo)
 		EXPECT_NEAR(moved.Max[i], corners.Max[i], 1e-4f);
 	}
 }
+
+TEST(Shapes, AddsOnlyWhatALibraryLacks)
+{
+	Library library;
+	const Ref<Mesh> own = Shapes::Cube("engine/Cube", 3.0f);
+	library.Add(own);
+
+	Shapes::AddTo(library);
+	EXPECT_EQ(library.FindMesh("engine/Cube"), own);
+	for (const std::string name : { "Sphere", "Cylinder", "Ramp", "Plane", "Default", "Grid" })
+		EXPECT_TRUE(library.Contains(Shapes::Prefix + name)) << name;
+}
