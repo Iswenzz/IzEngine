@@ -71,7 +71,7 @@ Entities are named by their number or their name. Positions are metres and angle
 | `do` | Takes | What it does |
 | --- | --- | --- |
 | `create` | `name`, `component` or `shape`, `position`, `angles`, `scale`, `set` | Makes an entity. A `shape` is `Cube`, `Sphere`, `Cylinder`, `Ramp` or `Plane`, and `set` has fields of the component |
-| `set` | `entity`, `component`, `property`, `value` | Changes one field |
+| `set` | `entity`, `component`, `property`, `value` | Changes one field. `Enabled` switches the component on and off |
 | `place` | `entity`, `position`, `angles`, `scale` | Moves it. What is not given stays |
 | `material` | `id`, `property`, `value` | Changes a material |
 | `select` | `entities` | Selects, for commands that work on the selection |

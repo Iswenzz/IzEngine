@@ -394,6 +394,19 @@ namespace IzEngine::Editor
 			throw std::runtime_error(error);
 	}
 
+	// Enabled is no property of its own: every component can be switched off.
+	static bool SetField(World::Component& component, const std::string& name, const json& value)
+	{
+		if (name == "Enabled" && value.is_boolean())
+		{
+			component.Enabled = value.get<bool>();
+			return true;
+		}
+		const World::ComponentType* type = World::ComponentTypes::Find(component.Type());
+		const Property* property = type ? Properties::Find(type->Properties, name) : nullptr;
+		return property && Properties::Write(*property, component.Object(), value);
+	}
+
 	json Batch::Step(const json& step)
 	{
 		const std::string what = step.at("do").get<std::string>();
@@ -527,20 +540,17 @@ namespace IzEngine::Editor
 		{
 			Entity& entity = find("entity");
 			World::Component* component = entity.Find(step.at("component").get<std::string>());
-			const World::ComponentType* type = component ? World::ComponentTypes::Find(component->Type()) : nullptr;
-			const Property* property =
-				type ? Properties::Find(type->Properties, step.at("property").get<std::string>()) : nullptr;
+			const std::string name = step.at("property").get<std::string>();
+			if (!component)
+				throw std::runtime_error("there is no such component");
 
-			if (!property)
-				throw std::runtime_error("there is no such property");
-
-			Work.BeginEdit(std::format("Edit {}", property->Name), { entity.Id });
-			const bool good = Properties::Write(*property, component->Object(), step.at("value"));
+			Work.BeginEdit(std::format("Edit {}", name), { entity.Id });
+			const bool good = SetField(*component, name, step.at("value"));
 			Work.Scene().Changed(*component);
 			Work.EndEdit();
 
 			if (!good)
-				throw std::runtime_error("the value was refused");
+				throw std::runtime_error(std::format("{} was refused", name));
 			return {};
 		}
 		if (what == "create")
@@ -562,10 +572,7 @@ namespace IzEngine::Editor
 				component = entity.Add(World::ComponentTypes::Create(wanted));
 			for (const auto& [name, value] : step.value("set", json::object()).items())
 			{
-				const World::ComponentType* type = component ? World::ComponentTypes::Find(component->Type()) : nullptr;
-				const Property* property = type ? Properties::Find(type->Properties, name) : nullptr;
-
-				if (!property || !Properties::Write(*property, component->Object(), value))
+				if (!component || !SetField(*component, name, value))
 					throw std::runtime_error(std::format("{} was refused", name));
 
 				Work.Scene().Changed(*component);
@@ -737,10 +744,10 @@ namespace IzEngine::Editor
 			options.Editor = bare.get();
 			options.Leaving = [&](const std::string& plugin)
 			{
-				bare->Scene().Shelve(plugin);
+				bare->Shelve(plugin);
 				bare->Renderer().Forget();
 			};
-			options.Arrived = [&](const std::string&) { bare->Scene().Unshelve(); };
+			options.Arrived = [&](const std::string&) { bare->Unshelve(); };
 			PluginManager::Start(std::move(options));
 
 			if (text.value("load", true))
