@@ -1,24 +1,6 @@
-<div align="center">
-
-<img src="resources/icons/IzEngine.svg" width="112" alt="">
-
 # IzEngine
 
 **A modular C++23 engine for game clients, renderers, tools and games, with an Editor on top.**
-
-[![Build](https://github.com/Iswenzz/IzEngine/actions/workflows/build.yaml/badge.svg)](https://github.com/Iswenzz/IzEngine/actions/workflows/build.yaml)
-![C++23](https://img.shields.io/badge/C%2B%2B-23-00599C)
-![DirectX 9 and 11](https://img.shields.io/badge/DirectX-9%20%7C%2011-107C10)
-![Windows](https://img.shields.io/badge/platform-Windows-0078D4)
-[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
-
-[Getting started](docs/getting-started.md) ·
-[Documentation](docs/README.md) ·
-[Example](src/Examples/Example.cpp) ·
-[Releases](https://github.com/Iswenzz/IzEngine/releases)
-
-</div>
-
 ![The Editor with the level that a new scene starts with](docs/images/preview.webp)
 
 ## Overview
@@ -44,12 +26,10 @@ HUD over it, render a 3D scene to a picture without a window, or be the whole fo
 | **2D and HUD** | Batched shapes, pictures and text, and a layout system with anchors, rows, columns and grids that scales to every resolution |
 | **Interface** | Themed ImGui windows that lie over a game or dock like an IDE, with collapsible panels, notifications and property editors |
 | **Scenes** | Entities and components, animation, terrain, baked light, prefabs, undo, a readable text format, and packages for release |
-| **Games** | Play any scene in the Editor, write behaviours in C++ that reload while it is open, and export a program of its own. Physics by Jolt, sound by miniaudio |
+| **Games** | Play any scene in the Editor, write behaviours in C++ that reload while it is open, and package a program of its own. Physics by Jolt, sound by miniaudio |
 | **Game clients** | Hooks, signatures, a run-time assembler, memory tools, HTTP, WebSocket, crash reports, web pages as textures and OpenXR headsets |
 | **Plugins** | Importers, exporters, components, panels, commands, looks and tools for an AI, loaded and unloaded while the program runs |
 | **Editor** | Viewport with handles and snapping, outliner, details, content browser, history, statistics, a command search and shortcuts you can change |
-
-![The same scene with the engine's own look, as a cartoon and as an old console](docs/images/looks.png)
 
 ## Quick start
 
@@ -80,8 +60,8 @@ when something does not work.
 | File | What it is |
 | --- | --- |
 | `IzEngine.exe` | The Editor. Also runs scripts with `--batch` and serves an AI with `--mcp` |
-| `IzEngine.dll` | The engine, shared by the Editor, the plugins and exported games |
-| `Player.exe` | The program an exported game starts with. The Editor copies it under the name of your game; it does nothing without one |
+| `IzEngine.dll` | The engine, shared by the Editor, the plugins and packaged games |
+| `Player.exe` | The program a packaged game starts with. The Editor copies it under the name of your game; it does nothing without one |
 | `Plugins/` | The plugins, a folder for each |
 | `Resources/` | Fonts |
 | `SDK/` | Headers and libraries that the Editor compiles a game's code with |
@@ -139,38 +119,6 @@ public:
 IZ_BEHAVIOUR(Spinner, "rotate", "Turns around");
 ```
 
-## Architecture
-
-```mermaid
-flowchart TD
-	Programs["Programs<br/>Editor · Player · your client or tool"]
-	Plugins["Plugins<br/>GLTF · Looks · Media · yours"]
-	Play["Play<br/>characters · behaviours · prefabs"]
-	Scene["Scene and Assets<br/>entities · components · library"]
-	R3D["Renderer 3D<br/>passes · pipelines · looks"]
-	R2D["Renderer 2D and interface<br/>shapes · text · HUD · ImGui"]
-	Device["Device<br/>one interface for the graphics card"]
-	Core["Core<br/>window · input · files · jobs · memory · network"]
-	Backends["Platform and backends<br/>Windows · DX9 · DX11 · Jolt · miniaudio · CEF · OpenXR"]
-
-	Programs --> Play
-	Programs --> R3D
-	Programs --> R2D
-	Plugins --> Programs
-	Play --> Scene
-	R3D --> Scene
-	R3D --> Device
-	R2D --> Device
-	Scene --> Core
-	Device --> Core
-	Backends -. implement .-> Device
-	Backends -. implement .-> Core
-	Backends -. implement .-> Play
-```
-
-Only the platform and the backends call Windows, a graphics API or a library. Everything above them is written against
-the engine's own interfaces. [Structure](docs/structure.md) has the folders, the layers and the rules.
-
 ## Documentation
 
 | Page | What is in it |
@@ -182,7 +130,7 @@ the engine's own interfaces. [Structure](docs/structure.md) has the folders, the
 | [Scenes](docs/scenes.md) | Entities, components, assets, the scene file and packages |
 | [Looks](docs/looks.md) | Lighting, materials, effects, passes and pipelines of your own |
 | [Interface](docs/interface.md) | Windows, docking, controls, themes and notifications |
-| [Games](docs/games.md) | Playing a scene, code in C++, prefabs, sound and exporting |
+| [Games](docs/games.md) | Playing a scene, code in C++, prefabs, sound and packaging |
 | [Editor](docs/editor.md) | Panels, mouse and keys, files and settings |
 | [Automation](docs/automation.md) | Scripts, and the server that lets an AI use the Editor |
 | [Plugins](docs/plugins.md) | Writing, building and loading a plugin |
@@ -198,8 +146,7 @@ the engine's own interfaces. [Structure](docs/structure.md) has the folders, the
 | DirectX 9 | 2D, interface and 3D, [with a few things left out](docs/rendering.md#what-directx-9-leaves-out) |
 | Other systems and graphics APIs | Not yet. They are kept apart so that they can be added: see [Structure](docs/structure.md#adding-a-graphics-api) |
 
-Not part of the engine so far: particle effects, which are kept and exported but not simulated, input from gamepads, and
-networked play.
+Not part of the engine so far: particle effects, which are kept and exported but not simulated, and networked play.
 
 ## Testing
 
@@ -207,7 +154,7 @@ networked play.
 ctest --test-dir build -C Release
 ```
 
-runs the unit tests, scripts that drive the Editor and an exported game, and comparisons of the renderer with a reference.
+runs the unit tests, scripts that drive the Editor and a packaged game, and comparisons of the renderer with a reference.
 [tests/README.md](tests/README.md) describes each of them.
 
 ## Contributing
@@ -218,12 +165,3 @@ tests and commits. It is written for AI assistants and is just as good for peopl
 ## License
 
 IzEngine is released under the [GNU General Public License v3.0](LICENSE).
-
-It builds on [GLM](https://github.com/g-truc/glm), [Dear ImGui](https://github.com/ocornut/imgui),
-[ImPlot](https://github.com/epezent/implot), [JSON for Modern C++](https://github.com/nlohmann/json),
-[libzippp](https://github.com/ctabin/libzippp) and [stb](https://github.com/nothings/stb), and, where they are switched
-on, on [Jolt Physics](https://github.com/jrouwe/JoltPhysics), [miniaudio](https://miniaud.io),
-[PolyHook 2](https://github.com/stevemk14ebr/PolyHook_2_0), [AsmJit](https://github.com/asmjit/asmjit),
-[curl](https://curl.se), [Sentry](https://github.com/getsentry/sentry-native),
-[CEF](https://bitbucket.org/chromiumembedded/cef) and [OpenXR](https://www.khronos.org/openxr/). The tests use
-[GoogleTest](https://github.com/google/googletest) and NVIDIA's [FLIP](https://github.com/NVlabs/flip).
