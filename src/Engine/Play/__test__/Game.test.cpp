@@ -357,3 +357,93 @@ TEST_F(GameTest, FliesWithoutPhysics)
 	Run(game, 1.0f);
 	EXPECT_GT(Player(game).Position.y, 5.0f);
 }
+
+TEST_F(GameTest, TakesInAComponentThatComesLater)
+{
+	Entity& crate = Put("Crate", "Cube", vec3(5.0f, 3.0f, 0.0f));
+	Entity& group = Level.Create("Group");
+	Entity& ghost = Put("Ghost", "Cube", vec3(-5.0f, 0.5f, 0.0f));
+	Level.Reparent(ghost, &group);
+	Game game(Level);
+	const auto top = [&](float x) { return game.Space->Trace(vec3(x, 9.0f, 0.0f), vec3(x, -9.0f, 0.0f))->Position.y; };
+	Run(game, 0.5f);
+	EXPECT_NEAR(top(5.0f), 3.5f, 1e-3f) << "it is part of the level";
+	EXPECT_NEAR(top(-5.0f), 1.0f, 1e-3f);
+
+	crate.Add<World::BodyComponent>();
+	group.Add<World::BodyComponent>()->Motion = static_cast<int>(World::BodyMotion::None);
+	Run(game, 2.0f);
+	EXPECT_NEAR(crate.World()[3].y, 0.5f, 0.02f) << "it falls now";
+	EXPECT_NEAR(top(-5.0f), 0.0f, 1e-3f) << "and what is below this one is only seen";
+}
+
+TEST_F(GameTest, FeelsWhatIsNear)
+{
+	Entity& hill = Put("Hill", "Ramp", vec3(8.0f, 0.5f, 0.0f), vec3(4.0f, 1.0f, 4.0f), true);
+	auto& body = *hill.Get<World::BodyComponent>();
+	body.Motion = static_cast<int>(World::BodyMotion::Kinematic);
+	body.Shape = static_cast<int>(World::BodyShape::Mesh);
+	PutPlayer(vec3(0.0f));
+	Game game(Level);
+
+	const std::vector<Surface> floor = game.Around(vec3(3.0f, 0.4f, 3.0f), 0.5f);
+	ASSERT_EQ(floor.size(), 1u);
+	EXPECT_EQ(floor.front().Entity, Level.FindByName("Floor"));
+	EXPECT_NEAR(floor.front().Normal.y, 1.0f, 1e-3f);
+	EXPECT_NEAR(floor.front().Depth, 0.1f, 1e-3f);
+	EXPECT_TRUE(game.Around(vec3(3.0f, 0.6f, 3.0f), 0.5f).empty());
+	EXPECT_TRUE(game.Around(vec3(3.0f, 0.4f, 3.0f), 0.5f, floor.front().Entity).empty());
+	EXPECT_TRUE(game.Around(vec3(0.0f), 0.0f).empty());
+
+	// The slope of the ramp is felt where it is, also after it was moved.
+	const auto slope = [&](const vec3& at)
+	{
+		const std::vector<Surface> surfaces = game.Around(at, 0.5f);
+		return std::ranges::any_of(surfaces, [&](const Surface& surface)
+			{ return surface.Entity == &hill && surface.Normal.y > 0.9f && surface.Normal.y < 0.99f; });
+	};
+	EXPECT_TRUE(slope(vec3(8.0f, 0.9f, 0.0f)));
+	hill.SetLocal({ .Position = vec3(8.0f, 0.5f, 10.0f), .Scale = vec3(4.0f, 1.0f, 4.0f) });
+	Run(game, 0.1f);
+	EXPECT_FALSE(slope(vec3(8.0f, 0.9f, 0.0f)));
+	EXPECT_TRUE(slope(vec3(8.0f, 0.9f, 10.0f)));
+}
+
+TEST_F(GameTest, LeavesTheViewToCodeWithoutAPlayer)
+{
+	PutPlayer(vec3(3.0f, 0.0f, 0.0f)).Components().front()->Enabled = false;
+	const size_t before = Level.Count();
+	Game game(Level);
+	EXPECT_FALSE(game.Player());
+	EXPECT_EQ(Level.Count(), before);
+
+	game.View.Position = vec3(1.0f, 2.0f, 3.0f);
+	game.Wanted.Move = vec2(0.0f, 1.0f);
+	Run(game, 0.5f);
+	EXPECT_EQ(game.View.Position, vec3(1.0f, 2.0f, 3.0f));
+}
+
+TEST_F(GameTest, KeepsWhatItSaves)
+{
+	const std::filesystem::path folder = std::filesystem::temp_directory_path() / "IzEngine.Saves";
+	std::filesystem::remove(folder / "Records.json");
+	{
+		Game game(Level, { .Saves = folder });
+		EXPECT_TRUE(game.Load("Records").is_null());
+		game.Save("Records", { { "Best", 12.5f } });
+		game.Save("Records", { { "Best", 11.5f } });
+	}
+	const Game game(Level, { .Saves = folder });
+	EXPECT_EQ(game.Load("Records")["Best"], 11.5f);
+	EXPECT_THROW(game.Save("../Records", {}), std::runtime_error);
+	EXPECT_THROW(game.Load(""), std::runtime_error);
+
+	std::ofstream(folder / "Records.json") << "{ broken";
+	EXPECT_TRUE(game.Load("Records").is_null());
+	std::filesystem::remove(folder / "Records.json");
+
+	const Game forgetful(Level);
+	forgetful.Save("Records", 1);
+	EXPECT_TRUE(forgetful.Load("Records").is_null());
+	EXPECT_FALSE(std::filesystem::exists("Records.json"));
+}

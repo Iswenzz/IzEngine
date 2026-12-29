@@ -244,3 +244,82 @@ TEST_F(BehaviourTest, ShootsAndPushes)
 	EXPECT_NEAR(game.Player()->Local().Position.x, -10.0f, 0.05f);
 	EXPECT_EQ(game.Velocity(*game.Player()), vec3(0.0f));
 }
+
+TEST_F(BehaviourTest, GoesFromSceneToScene)
+{
+	const std::filesystem::path folder = std::filesystem::temp_directory_path() / "IzEngine.Levels";
+	std::filesystem::create_directories(folder);
+	{
+		World::Scene second;
+		second.Create("Environment").Add<World::EnvironmentComponent>()->Fog = true;
+		second.EditMaterial("scene/Gold", { { "Roughness", 0.25f } });
+		Entity& door = second.Create("Door");
+		door.Add<World::MeshComponent>()->Material = "scene/Gold";
+		door.Get<World::MeshComponent>()->Mesh = "engine/Cube";
+		door.SetLocal({ .Position = vec3(0.0f, -0.5f, 0.0f), .Scale = vec3(20.0f, 1.0f, 20.0f) });
+		door.Add<Probe>();
+		std::string error;
+		ASSERT_TRUE(World::SceneFile::SaveTo(second, folder / "Second.iz", error)) << error;
+	}
+	Put("Lift", vec3(20.0f, 0.5f, 0.0f)).Add<Probe>();
+	const Ref<PrefabStore> prefabs = CreateRef<PrefabStore>();
+	prefabs->Folder = folder;
+	prefabs->Give("First", Ref<World::Scene>(Level.Copy()));
+	const Ref<World::Scene> thing = CreateRef<World::Scene>();
+	thing->Library.Add(Assets::Shapes::Cube("Thing"));
+	thing->Create("Thing").Add<World::MeshComponent>()->Mesh = "Thing";
+	prefabs->Give("Thing", thing);
+
+	std::string next = "Second";
+	float left = 0.0f;
+	Probe::OnStep = [&](Game& game, Entity& self)
+	{
+		if (game.Time() < 0.5f)
+			return;
+
+		left = game.Time();
+		game.Enter(next);
+		EXPECT_TRUE(game.Scene().Find(self.Id)) << "this step still ends here";
+	};
+	Game game(Level, { .Prefabs = prefabs });
+	const World::EntityId lift = Level.FindByName("Lift")->Id;
+	game.Spawn("Thing", {});
+	EXPECT_TRUE(Level.Library.Contains("Thing"));
+	Run(game, 0.75f);
+
+	EXPECT_NEAR(left, 0.5f, 0.02f);
+	EXPECT_LT(game.Time(), 0.3f) << "it begins anew";
+	EXPECT_EQ(Count("Lift begins"), 1);
+	EXPECT_EQ(Count("Door begins"), 1);
+	EXPECT_FALSE(Level.FindByName("Lift"));
+	EXPECT_FALSE(Level.Library.Contains("Cube"));
+	EXPECT_FALSE(Level.Library.Contains("Thing"));
+	game.Spawn("Thing", {});
+	EXPECT_TRUE(Level.Library.Contains("Thing")) << "a prefab brings its assets into each scene";
+	EXPECT_NEAR(game.Space->Trace(vec3(3.0f, 5.0f, 0.0f), vec3(3.0f, -5.0f, 0.0f))->Position.y, 0.0f, 1e-3f)
+		<< "the shapes of the engine are in every scene";
+	const std::vector<World::Component*>& skies = Level.Of(World::EnvironmentComponent::TypeName);
+	ASSERT_EQ(skies.size(), 1u);
+	EXPECT_TRUE(static_cast<const World::EnvironmentComponent*>(skies.front()->Object())->Fog);
+	const Ref<Assets::Material> gold =
+		Level.Library.FindMaterial(Level.FindByName("Door")->Get<World::MeshComponent>()->Material);
+	ASSERT_TRUE(gold);
+	EXPECT_FLOAT_EQ(gold->Roughness, 0.25f);
+
+	// Back again, twice, and it is as it was.
+	next = "First";
+	Run(game, 0.5f);
+	ASSERT_TRUE(Level.FindByName("Lift"));
+	EXPECT_EQ(Level.FindByName("Lift")->Id, lift);
+	EXPECT_NEAR(game.Player()->Local().Position.y, 0.0f, 0.05f) << "the floor is solid again";
+	EXPECT_EQ(Count("Lift begins"), 2);
+	Run(game, 0.6f);
+	EXPECT_EQ(Count("Lift begins"), 3);
+
+	// What is not there stops who asked for it, and nothing else.
+	next = "Nowhere";
+	Run(game, 1.0f);
+	EXPECT_FALSE(Level.FindByName("Lift")->Find("Probe")->Enabled);
+	EXPECT_GT(game.Time(), 1.0f);
+	std::filesystem::remove(folder / "Second.iz");
+}

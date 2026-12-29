@@ -1,3 +1,4 @@
+#include "Engine/Assets/Shapes.hpp"
 #include "Engine/Play/GameCode.hpp"
 #include "Engine/Play/Movement.hpp"
 #include "Engine/Play/Sounds.hpp"
@@ -25,6 +26,7 @@ public:
 		Tell("every component", missing.empty(), missing);
 		Tell("a solver", game.Solver() && game.Space);
 		Tell("a player", game.Player() && game.Player()->Find("Character"));
+		Tell("the shapes", HasShapes(game));
 		Tell("systems", game.Find<Play::Behaviours>() && game.Find<Play::Sounds>());
 
 		const vec3 above = vec3(Owner->World()[3]) + vec3(0.0f, 5.0f, 0.0f);
@@ -58,7 +60,12 @@ public:
 			const std::optional<Play::Sight> sight = game.Trace(here + vec3(0.0f, 2.0f, 0.0f), here, ball);
 			Tell("a trace", sight && sight->Entity == Owner && sight->Normal.y > 0.9f);
 
+			const std::vector<Play::Surface> below = game.Around(here + vec3(0.0f, 0.3f, 0.0f), 0.3f);
+			Tell("what is near", !below.empty() && below.front().Entity == Owner && below.front().Normal.y > 0.9f);
+
 			const Play::Sounds* sounds = game.Find<Play::Sounds>();
+			game.Save("Features", { { "Here", here.x } });
+			Tell("what is saved", game.Load("Features")["Here"] == here.x && game.Load("Nothing").is_null());
 			Tell("sounds", !game.Options().Mixer || !sounds->Heard().empty());
 		}
 		if (Stage == 1 && Landed)
@@ -80,6 +87,11 @@ public:
 
 			const World::Entity* walker = game.Scene().FindByName("Walker");
 			Tell("a way of moving", walker && glm::distance(vec3(walker->World()[3]), From) > 0.5f);
+		}
+		else if (Stage == 4 && game.Time() > 2.5f)
+		{
+			Stage++;
+			game.Enter("Next");
 		}
 	}
 
@@ -112,6 +124,13 @@ public:
 	}
 
 private:
+	static bool HasShapes(const Play::Game& game)
+	{
+		const std::vector<std::string> names = { "Cube", "Sphere", "Cylinder", "Ramp", "Plane" };
+		return std::ranges::all_of(names,
+			[&](const std::string& name) { return game.Scene().Library.Contains(Assets::Shapes::Prefix + name); });
+	}
+
 	World::EntityId Ball = 0;
 	vec3 From = vec3(0.0f);
 	std::set<std::string> Told;
@@ -127,6 +146,27 @@ private:
 };
 
 IZ_BEHAVIOUR(Checks, "list-check", "Tries everything that code of a game can use");
+
+// Waits in the scene that this one goes to.
+class Arrival : public Play::BehaviourOf<Arrival>
+{
+public:
+	static constexpr const char* TypeName = "Arrival";
+	std::string Report;
+
+	static std::vector<Property> Describe()
+	{
+		return { { .Name = "Report", .Type = PropertyType::String, .Access = AccessMember<&Arrival::Report> } };
+	}
+
+	void Begin(Play::Game& game) override
+	{
+		const bool whole = !game.Scene().Of("Environment").empty() && !game.Scene().FindByName("Checks");
+		std::ofstream(Report, std::ios::app) << (whole ? "good" : "BAD") << " another scene \n";
+	}
+};
+
+IZ_BEHAVIOUR(Arrival, "door-open", "Says that the game came here");
 
 // A way of moving for characters, and a key.
 static const bool Parts = Play::GameParts::Add(

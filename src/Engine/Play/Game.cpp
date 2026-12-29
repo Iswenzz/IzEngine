@@ -5,6 +5,7 @@
 #include "Characters.hpp"
 #include "Sounds.hpp"
 
+#include "Engine/Core/Base/Log.hpp"
 #include "Engine/Plugins/Registry.hpp"
 #include "Engine/Renderer/2D/Draw2D.hpp"
 #include "Engine/Renderer/3D/DrawScene.hpp"
@@ -70,20 +71,31 @@ namespace IzEngine::Play
 			Chosen.Prefabs = CreateRef<PrefabStore>();
 
 		Library = Physics::Solvers::Find(Chosen.Solver);
-		if (Library)
-			Space = Library->Create({ .MostBodies = static_cast<uint32_t>(scene.Count()) + SpareBodies });
-
-		for (const SystemType* type : InOrder())
-			Systems.push_back(type->Create());
-		for (const Scope<System>& system : Systems)
-			system->Begin(*this);
+		Start();
 		Update(0.0f);
 	}
 
 	Game::~Game()
 	{
+		Stop();
+	}
+
+	void Game::Start()
+	{
+		if (Library)
+			Space = Library->Create({ .MostBodies = static_cast<uint32_t>(Played.Count()) + SpareBodies });
+
+		for (const SystemType* type : InOrder())
+			Systems.push_back(type->Create());
+		for (const Scope<System>& system : Systems)
+			system->Begin(*this);
+	}
+
+	void Game::Stop()
+	{
 		while (!Systems.empty())
 			Systems.pop_back();
+		Space.reset();
 	}
 
 	// After a stall the game goes on from where it was, instead of catching up.
@@ -129,6 +141,18 @@ namespace IzEngine::Play
 			if (Played.Find(id))
 				Played.Destroy(id);
 		}
+		if (!Next)
+			return;
+
+		const Scope<World::Scene> next = std::move(Next);
+		Stop();
+		Played.Clear();
+		Played.Name = next->Name;
+		Played.Absorb(*next);
+		Chosen.Prefabs->Recall();
+		Chosen.Here = false;
+		Steps = 0;
+		Start();
 	}
 
 	World::Scene& Game::Scene() const
@@ -201,6 +225,13 @@ namespace IzEngine::Play
 		Leaving.push_back(entity.Id);
 	}
 
+	// Goes on in another scene beside this one, at the end of the step. Everything begins anew there: what is to be kept,
+	// such as points, belongs into a static field.
+	void Game::Enter(const std::string& scene)
+	{
+		Next = Chosen.Prefabs->Open(scene);
+	}
+
 	std::optional<Sight> Game::Trace(const vec3& from, const vec3& to, const World::Entity* ignored) const
 	{
 		if (!Space)
@@ -210,6 +241,26 @@ namespace IzEngine::Play
 		if (!hit)
 			return {};
 		return Sight{ Played.Find(hit->Owner), hit->Distance, hit->Position, hit->Normal };
+	}
+
+	// What is solid and closer than that, the nearest first.
+	std::vector<Surface> Game::Around(const vec3& center, float radius, const World::Entity* ignored)
+	{
+		if (!Space || !(radius > 0.0f))
+			return {};
+
+		Ref<Physics::Shape>& ball = Balls[radius];
+		std::string error;
+		if (!ball)
+			ball = Library->Build({ .Kind = Physics::ShapeKind::Sphere, .Size = vec3(radius * 2.0f) }, error);
+		if (!ball)
+			return {};
+
+		std::vector<Surface> surfaces;
+		for (const Physics::Overlap& overlap : Space->Overlaps(*ball, { center }, ignored ? ignored->Id : 0))
+			surfaces.push_back(
+				{ Played.Find(overlap.Owner), overlap.Position, overlap.Normal, overlap.Depth, overlap.Velocity });
+		return surfaces;
 	}
 
 	void Game::Place(World::Entity& entity, const vec3& position, const glm::quat& rotation)
@@ -287,5 +338,46 @@ namespace IzEngine::Play
 			|| sound->Kind == static_cast<int>(World::SoundKind::Ambience);
 		MakeSound(sound->Sound, everywhere ? std::nullopt : std::optional(vec3(entity.World()[3])), sound->Volume,
 			sound->Radius);
+	}
+
+	std::filesystem::path Game::SaveFile(const std::string& name) const
+	{
+		if (name.empty() || name.find_first_of("<>:\"/\\|?*.") != std::string::npos)
+			throw std::runtime_error(std::format("\"{}\" is no name for something to save", name));
+		return Chosen.Saves / (name + ".json");
+	}
+
+	// What was saved by that name, in this game or an earlier one. Null if nothing was.
+	nlohmann::json Game::Load(const std::string& name) const
+	{
+		std::ifstream file(SaveFile(name), std::ios::binary);
+		nlohmann::json value = file ? nlohmann::json::parse(file, nullptr, false) : nlohmann::json();
+		if (value.is_discarded())
+		{
+			Log::WriteLine(Channel::Warning, "What was saved as {} cannot be read", name);
+			return {};
+		}
+		return value;
+	}
+
+	// Written aside first, so that a crash halfway leaves what was there.
+	void Game::Save(const std::string& name, const nlohmann::json& value) const
+	{
+		const std::filesystem::path path = SaveFile(name);
+		if (Chosen.Saves.empty())
+			return;
+
+		std::error_code code;
+		std::filesystem::create_directories(Chosen.Saves, code);
+		std::filesystem::path pending = path;
+		pending += ".tmp";
+		std::ofstream file(pending, std::ios::binary);
+		file << value.dump(1, '\t', false, nlohmann::json::error_handler_t::replace);
+		file.close();
+
+		if (file)
+			std::filesystem::rename(pending, path, code);
+		if (!file || code)
+			Log::WriteLine(Channel::Error, "{} could not be saved", name);
 	}
 }

@@ -44,7 +44,8 @@ namespace IzEngine::Play
 		bool Here = false;		// or in any.
 		Ref<ShapeStore> Shapes; // Of the last game, to begin the next one sooner.
 		Ref<PrefabStore> Prefabs;
-		Ref<Audio::Mixer> Mixer; // Nothing is heard without one.
+		Ref<Audio::Mixer> Mixer;	 // Nothing is heard without one.
+		std::filesystem::path Saves; // A folder. Nothing is kept without one.
 	};
 
 	struct Sight
@@ -53,6 +54,16 @@ namespace IzEngine::Play
 		float Distance = 0.0f;
 		vec3 Position = vec3(0.0f);
 		vec3 Normal = vec3(0.0f);
+	};
+
+	// A place on something solid that is within reach.
+	struct Surface
+	{
+		World::Entity* Entity = nullptr;
+		vec3 Position = vec3(0.0f);
+		vec3 Normal = vec3(0.0f); // Away from it.
+		float Depth = 0.0f;		  // How far it reaches into the ball that was asked for.
+		vec3 Velocity = vec3(0.0f);
 	};
 
 	// Runs a scene and changes it. Whoever wants it back as it was plays a copy.
@@ -84,7 +95,9 @@ namespace IzEngine::Play
 
 		World::Entity& Spawn(const std::string& prefab, const World::Transform& at, World::Entity* parent = nullptr);
 		void Destroy(const World::Entity& entity);
+		void Enter(const std::string& scene);
 		std::optional<Sight> Trace(const vec3& from, const vec3& to, const World::Entity* ignored = nullptr) const;
+		std::vector<Surface> Around(const vec3& center, float radius, const World::Entity* ignored = nullptr);
 		void Place(World::Entity& entity, const vec3& position, const glm::quat& rotation);
 		vec3 Velocity(const World::Entity& entity) const;
 		void SetVelocity(const World::Entity& entity, const vec3& velocity);
@@ -92,6 +105,8 @@ namespace IzEngine::Play
 		void MakeSound(const std::string& sound, const std::optional<vec3>& at = {}, float volume = 1.0f,
 			float radius = 0.0f);
 		void MakeSound(const World::Entity& entity);
+		nlohmann::json Load(const std::string& name) const;
+		void Save(const std::string& name, const nlohmann::json& value) const;
 
 		template <typename T>
 		T* Find() const
@@ -114,7 +129,12 @@ namespace IzEngine::Play
 		std::set<std::string, std::less<>> Fresh; // Pressed since the last step.
 		uint64_t Steps = 0;
 		float Behind = 0.0f; // Time that is not a whole step yet.
+		Scope<World::Scene> Next;
+		std::map<float, Ref<Physics::Shape>> Balls; // By their radius.
 
+		std::filesystem::path SaveFile(const std::string& name) const;
+		void Start();
+		void Stop();
 		void Clean();
 	};
 }

@@ -92,6 +92,24 @@ namespace IzEngine::Editor
 		return plugins;
 	}
 
+	// What belongs to a plugin that stays behind would be unknown to the game.
+	void GameExporter::LeaveOut(World::Scene& scene, const std::map<std::string, std::filesystem::path>& plugins)
+	{
+		std::vector<World::Component*> unknown;
+		scene.Each(
+			[&](const World::Entity& entity)
+			{
+				for (const World::ComponentPtr& component : entity.Components())
+				{
+					const World::ComponentType* type = World::ComponentTypes::Find(component->Type());
+					if (!type || (!type->Plugin.empty() && !plugins.contains(type->Plugin)))
+						unknown.push_back(component.get());
+				}
+			});
+		for (World::Component* component : unknown)
+			component->Owner->Remove(component);
+	}
+
 	// Which ones code spawns is not to be known, so every scene below this one's folder goes along.
 	void GameExporter::AddPrefabs(World::PackageDesc& package) const
 	{
@@ -141,22 +159,11 @@ namespace IzEngine::Editor
 		files.Plugins = Plugins();
 
 		const Ref<World::Scene> level(scene.Copy());
-		std::vector<World::Component*> unknown;
-		level->Each(
-			[&](const World::Entity& entity)
-			{
-				for (const World::ComponentPtr& component : entity.Components())
-				{
-					const World::ComponentType* type = World::ComponentTypes::Find(component->Type());
-					if (!type || (!type->Plugin.empty() && !files.Plugins.contains(type->Plugin)))
-						unknown.push_back(component.get());
-				}
-			});
-		for (World::Component* component : unknown)
-			component->Owner->Remove(component);
-
-		files.Package.Scenes[""] = level;
+		const std::string start = Work.SceneName();
+		files.Package.Scenes[start] = level;
 		AddPrefabs(files.Package);
+		for (const auto& [name, one] : files.Package.Scenes)
+			LeaveOut(*one, files.Plugins);
 		if (Work.Code.Exists())
 			files.Package.Kinds = { "Sound" }; // Code plays them by name.
 
@@ -168,7 +175,7 @@ namespace IzEngine::Editor
 
 		files.Package.Info = std::move(options);
 		files.Package.Info["Title"] = files.Title;
-		files.Package.Info["Start"] = "";
+		files.Package.Info["Start"] = start;
 		files.Package.Info["From"] = { at.x, at.y, at.z };
 		files.Package.Info["Facing"] = { to.x, to.y, to.z };
 		files.Package.Info["Look"] = Properties::ReadAll(Render::RenderSettings::Describe(), &look);

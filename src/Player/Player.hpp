@@ -20,7 +20,7 @@ namespace IzEngine
 	public:
 		static int Run(PlayerOptions options);
 
-		Player(const World::Package& package, bool heard);
+		Player(const World::Package& package, std::filesystem::path saves, bool heard);
 		~Player();
 
 		void Render();
@@ -37,10 +37,11 @@ namespace IzEngine
 		Ref<Job> Loading;
 		Scope<Play::Game> Game;
 		std::string Wrong;
+		std::filesystem::path Saves;
 		Camera From;
 		bool Paused = false;
 
-		void Begin();
+		void Begin(const std::string& scene);
 		void Steer();
 		void DrawText(const std::string& line, const std::string& below = {});
 	};

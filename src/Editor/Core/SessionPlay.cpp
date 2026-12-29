@@ -14,13 +14,22 @@ namespace IzEngine::Editor
 		OpenMixer();
 		Copied = Current.Copy();
 		Prefabs->Folder = File.empty() ? Project : File.parent_path();
+		if (Code.Exists() && !File.empty())
+			Prefabs->Give(SceneName(), Current.Copy()); // It may go back to this one, saved or not.
 		Running = CreateScope<Play::Game>(*Copied,
 			Play::GameOptions{ .From = from.value_or(View),
 				.Here = from.has_value(),
 				.Shapes = Shapes,
 				.Prefabs = Prefabs,
-				.Mixer = Mixer });
+				.Mixer = Mixer,
+				.Saves = Code.Exists() ? Code.Folder() / "build" / "Saves" : std::filesystem::path() });
 		Shapes->Trim();
+	}
+
+	// By which the code of a game knows the open one.
+	std::string Session::SceneName() const
+	{
+		return File.stem().string();
 	}
 
 	// With the code as it is now. What does not compile is not played.
@@ -43,6 +52,7 @@ namespace IzEngine::Editor
 	{
 		Running.reset();
 		Copied.reset();
+		Prefabs->TakeBack();
 		Paused = false;
 	}
 

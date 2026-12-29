@@ -13,7 +13,7 @@ Copy-Item "$PSScriptRoot/features/Checks.cpp" "$Out/Code"
 $Wrong = [Collections.Generic.List[string]]::new()
 $Expected = 'every component', 'a solver', 'a player', 'systems', 'a prefab', 'pictures between steps', 'gravity',
 	'a velocity', 'a trace', 'sounds', 'a touch', 'a touch that ends', 'a place', 'what is destroyed', 'a way of moving',
-	'drawing'
+	'drawing', 'what is near', 'another scene', 'what is saved', 'the shapes'
 
 function Assert([string]$What, [bool]$Good, [string]$Detail) {
 	Write-Host "$(if ($Good) { 'pass' } else { 'FAIL' })  $What$(if (-not $Good) { ": $Detail" })"
@@ -69,6 +69,12 @@ $made = Invoke-Batch 'make' @(
 	@{ do = 'new'; level = $true }
 	@{ do = 'save'; path = "$Out/Features.iz" }
 	@{ do = 'code' }
+	@{ do = 'new'; level = $true }
+	@{ do = 'save'; path = "$Out/Next.iz" }
+	@{ do = 'code' }
+	@{ do = 'create'; shape = 'Cube'; component = 'Arrival'; name = 'Arrival'; position = 0, 1, -4; set = @{ Report = "$Out/Report.txt" } }
+	@{ do = 'save'; path = "$Out/Next.iz" }
+	@{ do = 'open'; path = "$Out/Features.iz" }
 	@{ do = 'open'; path = "$Out/noon.hdr"; add = $true }
 	@{ do = 'open'; path = "$Out/tone.wav"; add = $true }
 	@{ do = 'create'; shape = 'Cube'; component = 'Checks'; name = 'Checks'; position = $at.checks; scale = 3, 0.2, 3; set = @{ Report = "$Out/Report.txt" } }
@@ -91,8 +97,10 @@ $view = @{ position = 8, 3, 19; target = 8, 1, 12 }
 	@{ do = 'code' }
 	@{ do = 'play'; camera = $view }
 	@{ do = 'act'; seconds = 0.2; actions = @('Fire', 'Wave') }
-	@{ do = 'act'; seconds = 3 }
+	@{ do = 'act'; seconds = 2 }
 	@{ do = 'shot'; out = "$Out/editor.png"; width = 960; height = 540; camera = $view }
+	@{ do = 'act'; seconds = 1 }
+	@{ do = 'shot'; out = "$Out/next.png"; width = 960; height = 540 }
 	@{ do = 'stop' }
 	@{ do = 'export'; exporter = 'game'; path = "$Out/Game"; options = @{ Title = 'Features'; Fullscreen = $false } }
 ))

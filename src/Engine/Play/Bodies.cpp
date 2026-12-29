@@ -46,7 +46,11 @@ namespace IzEngine::Play
 		wish.Shape.Mesh = scene.Library.FindMesh(mesh);
 		wish.Shape.Material = material;
 		wish.Shape.Scale = World::Transform::FromMatrix(entity.World()).Scale;
-		wish.Shape.Falls = wish.Moves != Motion::Static || (body && body->Trigger); // What is hollow has no inside.
+
+		// What is hollow has no inside to fall with or to be in. What is carried may be made of triangles.
+		const bool triangles = body && body->Shape == static_cast<int>(World::BodyShape::Mesh);
+		wish.Shape.Falls =
+			wish.Moves == Motion::Dynamic || (body && body->Trigger) || (wish.Moves == Motion::Kinematic && !triangles);
 
 		if (body)
 		{
@@ -57,8 +61,27 @@ namespace IzEngine::Play
 			wishes.push_back(std::move(wish));
 	}
 
+	// Another number once the entity is solid in another way.
+	static size_t MakeOf(const Entity& entity)
+	{
+		size_t make = IsCarried(entity) ? 1 : 0;
+		const auto add = [&](size_t value) { make = make * 1000003 + value; };
+		for (const World::ComponentPtr& component : entity.Components())
+		{
+			const std::string type = component->Type();
+			if (type != World::MeshComponent::TypeName && type != World::TerrainComponent::TypeName
+				&& type != World::CollisionComponent::TypeName && type != World::BodyComponent::TypeName)
+				continue;
+
+			add(std::hash<const void*>()(component.get()));
+			add(component->Version);
+			add(component->Enabled ? 1 : 2);
+		}
+		return make;
+	}
+
 	static std::vector<BodyWish> WishesOf(const World::Scene& scene,
-		const std::unordered_map<EntityId, std::vector<Physics::BodyId>>& known)
+		const std::unordered_map<EntityId, KnownBody>& known)
 	{
 		std::vector<BodyWish> wishes;
 		const auto each = [&]<typename T>(const std::function<void(const World::Component&, const T&)>& visit)
@@ -97,7 +120,8 @@ namespace IzEngine::Play
 		Take(game);
 	}
 
-	// What came into the scene gets a body, and that of what has gone is taken away.
+	// What came into the scene gets a body, and that of what has gone is taken away. What got another component begins
+	// again with it.
 	void Bodies::Take(Game& game)
 	{
 		const World::Scene& scene = game.Scene();
@@ -108,9 +132,10 @@ namespace IzEngine::Play
 		std::erase_if(Known,
 			[&](const auto& entry)
 			{
-				if (scene.Find(entry.first))
+				const Entity* entity = scene.Find(entry.first);
+				if (entity && MakeOf(*entity) == entry.second.Make)
 					return false;
-				for (const Physics::BodyId body : entry.second)
+				for (const Physics::BodyId body : entry.second.Bodies)
 					game.Space->Remove(body);
 				return true;
 			});
@@ -153,7 +178,9 @@ namespace IzEngine::Play
 			if (made[i] == Physics::NoBody)
 				continue;
 
-			Known[descs[i].Owner].push_back(made[i]);
+			KnownBody& known = Known[descs[i].Owner];
+			known.Bodies.push_back(made[i]);
+			known.Make = MakeOf(*of[i]->Owner);
 			if (descs[i].Motion != Motion::Static)
 				Moving.push_back(
 					{ descs[i].Owner, made[i], descs[i].Motion, of[i]->Shape.Scale, descs[i].At, descs[i].At });
@@ -209,7 +236,7 @@ namespace IzEngine::Play
 	Physics::BodyId Bodies::Find(EntityId entity) const
 	{
 		const auto it = Known.find(entity);
-		return it != Known.end() ? it->second.front() : Physics::NoBody;
+		return it != Known.end() ? it->second.Bodies.front() : Physics::NoBody;
 	}
 
 	void Bodies::Place(Game& game, EntityId entity, const Physics::BodyState& at)
@@ -218,7 +245,7 @@ namespace IzEngine::Play
 		if (it == Known.end())
 			return;
 
-		for (const Physics::BodyId body : it->second)
+		for (const Physics::BodyId body : it->second.Bodies)
 			game.Space->Place(body, at);
 		for (MovingBody& body : Moving)
 		{

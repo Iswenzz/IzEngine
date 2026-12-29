@@ -29,6 +29,7 @@ namespace IzEngine::Editor
 		Session& Work;
 
 		std::map<std::string, std::filesystem::path> Plugins() const;
+		static void LeaveOut(World::Scene& scene, const std::map<std::string, std::filesystem::path>& plugins);
 		void AddPrefabs(World::PackageDesc& package) const;
 		static void Write(const GameFiles& files, JobContext& job);
 	};

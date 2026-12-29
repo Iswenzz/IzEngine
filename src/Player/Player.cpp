@@ -2,6 +2,7 @@
 
 #include "Engine/Assets/Images.hpp"
 #include "Engine/Assets/ShaderPart.hpp"
+#include "Engine/Assets/Shapes.hpp"
 #include "Engine/Plugins/Manager.hpp"
 #include "Engine/Renderer/Device/Shaders.hpp"
 
@@ -13,7 +14,7 @@ namespace IzEngine
 		return numbers.size() == 3 ? vec3(numbers[0], numbers[1], numbers[2]) : fallback;
 	}
 
-	Player::Player(const World::Package& package, bool heard)
+	Player::Player(const World::Package& package, std::filesystem::path saves, bool heard) : Saves(std::move(saves))
 	{
 		const nlohmann::json& info = package.Info();
 		Properties::WriteAll(Render::RenderSettings::Describe(), &Look, info.value("Look", nlohmann::json::object()));
@@ -31,7 +32,11 @@ namespace IzEngine
 				[read, package](JobContext& job)
 			{
 				for (const std::string& name : package.Names())
-					(*read)[name] = package.Read(name, job);
+				{
+					const Ref<World::Scene> scene = package.Read(name, job);
+					Assets::Shapes::AddTo(scene->Library); // Code may ask for those that no scene uses.
+					(*read)[name] = scene;
+				}
 			},
 			.Done =
 				[this, read, start = info.value("Start", std::string())](JobState state, const std::string& error)
@@ -42,14 +47,9 @@ namespace IzEngine
 					return;
 
 				for (const auto& [name, scene] : *read)
-				{
-					if (name == start)
-						Scene = scene;
-					else
-						Prefabs->Give(name, scene);
-				}
-				if (Scene)
-					Begin();
+					Prefabs->Give(name, scene);
+				if (read->contains(start))
+					Begin(start);
 				else
 					Wrong = "the package does not say where it starts";
 			},
@@ -63,9 +63,11 @@ namespace IzEngine
 		Painter.Forget();
 	}
 
-	void Player::Begin()
+	void Player::Begin(const std::string& scene)
 	{
-		Game = CreateScope<Play::Game>(*Scene, Play::GameOptions{ .From = From, .Prefabs = Prefabs, .Mixer = Mixer });
+		Scene = Prefabs->Open(scene);
+		Game = CreateScope<Play::Game>(*Scene,
+			Play::GameOptions{ .From = From, .Prefabs = Prefabs, .Mixer = Mixer, .Saves = Saves });
 		Mouse::Take(Window::Position + Window::Size * 0.5f);
 	}
 
@@ -79,19 +81,21 @@ namespace IzEngine
 		return Wrong;
 	}
 
-	// Escape gives the mouse back and stops the time, and a second one ends the game.
+	// Escape gives the mouse back and stops the time, and a second one ends the game. Start does it on a gamepad, and goes
+	// on again.
 	void Player::Steer()
 	{
 		const bool escape = Input::IsPressed(Key_Escape);
+		const bool start = Input::IsPressed(Key_GamepadStart);
 		const bool lost = !Window::IsHidden && !Mouse::IsHeld();
-		if (!Paused && (escape || lost))
+		if (!Paused && (escape || start || lost))
 		{
 			Paused = true;
 			Mouse::Hold(false);
 		}
 		else if (Paused && escape)
 			Window::Close();
-		else if (Paused && Input::IsPressed(Button_Left))
+		else if (Paused && (start || Input::IsPressed(Button_Left)))
 		{
 			Paused = false;
 			Mouse::Take(Window::Position + Window::Size * 0.5f);
@@ -124,10 +128,11 @@ namespace IzEngine
 			return;
 		}
 		const float delta = std::min(UI::DeltaTime(), 0.1f);
+		const Play::Controls wanted = Play::Controls::Read(delta);
 		Steer();
 		if (!Paused)
 		{
-			Game->Wanted = Play::Controls::Read();
+			Game->Wanted = wanted;
 			Game->Update(delta);
 		}
 		Painter.Render(*Scene, Targets,
@@ -180,7 +185,7 @@ namespace IzEngine
 		PluginManager::LoadAll();
 		Assets::ShaderParts::Load("Scene", home / "Shaders");
 
-		auto player = CreateScope<Player>(package, !tested);
+		auto player = CreateScope<Player>(package, data / "Saves", !tested);
 		Application::Listen(
 			[&](Event& event)
 			{

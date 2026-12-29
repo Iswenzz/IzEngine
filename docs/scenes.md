@@ -88,8 +88,8 @@ These come with the engine. Fields with a default that is not zero or empty have
 | Component | Fields |
 | --- | --- |
 | `Camera` | `FieldOfView` (60), `Near` (0.1), `Far` (50000), `Start` for the one that is used first |
-| `Character` | `Player` (on), `Movement` (`Walk`), `Speed` (5), `SprintSpeed` (8), `CrouchSpeed` (2.5), `JumpHeight` (1.1), `Gravity` (20), `Radius` (0.35), `Height` (1.8), `StepHeight` (0.4), `MaxSlope` (50) |
-| `Body` | `Motion`: `Static`, `Dynamic` (the default), `Kinematic` or `None`. `Shape`: `Auto`, `Box`, `Sphere`, `Capsule`, `Cylinder`, `Hull` or `Mesh`. `Size` and `Mass`, zero to go by the mesh. `Friction` (0.5), `Bounce`, `Trigger` |
+| `Character` | `Player` (on; [switched off](games.md#a-player-of-your-own), nobody walks), `Movement` (`Walk`), `Speed` (5), `SprintSpeed` (8), `CrouchSpeed` (2.5), `JumpHeight` (1.1), `Gravity` (20), `Radius` (0.35), `Height` (1.8), `StepHeight` (0.4), `MaxSlope` (50) |
+| `Body` | `Motion`: `Static`, `Dynamic` (the default), `Kinematic` or `None`. `Shape`: `Auto`, `Box`, `Sphere`, `Capsule`, `Cylinder`, `Hull` or `Mesh`, which keeps the triangles of what does not fall. `Size` and `Mass`, zero to go by the mesh. `Friction` (0.5), `Bounce`, `Trigger` |
 | `Collision` | `Mesh`, `Material`, `Contents` |
 | `Sound` | `Sound`, `Kind`: `Point`, `Music`, `Ambience` or `Cue`. `Volume` (1), `Radius`, `Interval` |
 
@@ -165,8 +165,8 @@ To let a component do something in a game, make it a [behaviour](games.md#code) 
 | `Bake` | Light baked into the vertices of one placement |
 | `Attachment` | Any other data, such as the heights of a terrain |
 
-`Cube`, `Sphere`, `Cylinder`, `Ramp` and `Plane` are always there in the Editor, as `engine/Cube` and so on.
-`Assets::Shapes` makes the same ones, in any size, for a program of your own.
+`Cube`, `Sphere`, `Cylinder`, `Ramp` and `Plane` are always there in the Editor and in an exported game, as
+`engine/Cube` and so on. `Assets::Shapes` makes the same ones, in any size, for a program of your own.
 
 Assets are made with `Assets::Mesh::Create()` and the like, and shared by `Ref`. The renderer sends them to the graphics
 card when they are first seen.

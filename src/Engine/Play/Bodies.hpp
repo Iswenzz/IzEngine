@@ -15,6 +15,12 @@ namespace IzEngine::Play
 	};
 
 	// Makes what can be seen solid, together with what was made to stop a player, and lets the bodies among it fall.
+	struct KnownBody
+	{
+		std::vector<Physics::BodyId> Bodies;
+		size_t Make = 0;
+	};
+
 	class API Bodies : public System
 	{
 	public:
@@ -27,7 +33,7 @@ namespace IzEngine::Play
 		size_t Count() const;
 
 	private:
-		std::unordered_map<World::EntityId, std::vector<Physics::BodyId>> Known;
+		std::unordered_map<World::EntityId, KnownBody> Known;
 		std::vector<MovingBody> Moving;
 		uint32_t Structure = 0;
 

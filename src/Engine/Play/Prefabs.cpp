@@ -1,5 +1,6 @@
 #include "Prefabs.hpp"
 
+#include "Engine/Assets/Shapes.hpp"
 #include "Engine/Core/Base/Log.hpp"
 #include "Engine/Plugins/Scene.hpp"
 
@@ -23,21 +24,27 @@ namespace IzEngine::Play
 		JobContext job;
 		reader.Read(job);
 		reader.Give(*scene);
+		Assets::Shapes::AddTo(scene->Library);
 		scene->ApplyMaterialEdits();
 
 		problems.insert(problems.end(), reader.Missing.begin(), reader.Missing.end());
 		for (const std::string& problem : problems)
 			Log::WriteLine(Channel::Warning, "{}: {}", name, problem);
+		return scene;
+	}
 
-		// The sky of the scene that it comes into stays.
-		for (World::Component* component : std::vector(scene->Of(World::EnvironmentComponent::TypeName)))
+	// The sky of the scene that it comes into stays.
+	static Ref<World::Scene> WithoutSky(const World::Scene& scene)
+	{
+		Ref<World::Scene> part = scene.Copy();
+		for (World::Component* component : std::vector(part->Of(World::EnvironmentComponent::TypeName)))
 		{
 			World::Entity& owner = *component->Owner;
 			owner.Remove(component);
 			if (owner.Components().empty() && owner.Children().empty())
-				scene->Destroy(owner.Id);
+				part->Destroy(owner.Id);
 		}
-		return scene;
+		return part;
 	}
 
 	void PrefabStore::Give(const std::string& name, Ref<World::Scene> scene)
@@ -45,34 +52,62 @@ namespace IzEngine::Play
 		Stored[name] = { .Scene = std::move(scene), .Given = true };
 	}
 
+	// All that was given. The files count again.
+	void PrefabStore::TakeBack()
+	{
+		std::erase_if(Stored, [](const auto& stored) { return stored.second.Given; });
+	}
+
+	// As its file is now.
+	StoredPrefab& PrefabStore::Find(const std::string& name)
+	{
+		if (const auto known = Stored.find(name); known != Stored.end() && known->second.Given)
+			return known->second;
+
+		std::filesystem::path path = Folder / name;
+		if (!path.has_extension())
+			path += ".iz";
+
+		std::error_code code;
+		const std::filesystem::file_time_type written = std::filesystem::last_write_time(path, code);
+		if (code)
+			throw std::runtime_error(std::format("there is no scene {}", path.string()));
+
+		StoredPrefab& stored = Stored[name];
+		if (!stored.Scene || stored.Written != written)
+			stored = { .Scene = Read(name, path), .Written = written };
+		return stored;
+	}
+
 	const World::Scene& PrefabStore::Take(const std::string& name, World::Scene& into)
 	{
-		StoredPrefab& stored = Stored[name];
-		if (stored.Scene && stored.LentTo == into.Serial)
-			return *stored.Scene;
+		if (const auto known = Stored.find(name);
+			known != Stored.end() && known->second.Part && known->second.LentTo == into.Serial)
+			return *known->second.Part;
 
-		if (!stored.Given)
-		{
-			std::filesystem::path path = Folder / name;
-			if (!path.has_extension())
-				path += ".iz";
-
-			std::error_code code;
-			const std::filesystem::file_time_type written = std::filesystem::last_write_time(path, code);
-			if (code)
-				throw std::runtime_error(std::format("there is no prefab {}", path.string()));
-
-			if (!stored.Scene || stored.Written != written)
-				stored = { Read(name, path), written };
-		}
-
-		for (const std::string& id : stored.Scene->Library.Ids())
+		StoredPrefab& stored = Find(name);
+		if (!stored.Part)
+			stored.Part = WithoutSky(*stored.Scene);
+		for (const std::string& id : stored.Part->Library.Ids())
 		{
 			if (!into.Library.Contains(id))
-				into.Library.Add(stored.Scene->Library.FindAny(id));
+				into.Library.Add(stored.Part->Library.FindAny(id));
 		}
 		stored.LentTo = into.Serial;
-		return *stored.Scene;
+		return *stored.Part;
+	}
+
+	// A scene that was cleared has none of the assets any more.
+	void PrefabStore::Recall()
+	{
+		for (auto& [name, stored] : Stored)
+			stored.LentTo = 0;
+	}
+
+	// A copy to play in.
+	Scope<World::Scene> PrefabStore::Open(const std::string& name)
+	{
+		return Find(name).Scene->Copy();
 	}
 
 	size_t PrefabStore::Count() const

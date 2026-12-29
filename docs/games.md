@@ -6,20 +6,22 @@ Any scene can be played in the Editor, whichever file it came from. Code in C++ 
 - [Playing](#playing)
 - [Code](#code)
 - [Prefabs](#prefabs)
+- [Levels](#levels)
+- [A player of your own](#a-player-of-your-own)
 - [Exporting](#exporting)
 - [Parts of your own](#parts-of-your-own)
 
 ## Playing
 
-| Key | What it does |
-| --- | --- |
-| `Alt+P` | Plays the scene. A camera or a character in it says where the player begins |
-| `Alt+Shift+P` | Plays it from where the Editor's camera is |
-| `W` `A` `S` `D`, mouse | Walk and look around |
-| `Space`, `Ctrl`, `Shift` | Jump, crouch, run |
-| Left button, right button, `E`, `R` | `Fire`, `Aim`, `Use` and `Reload`, for code that asks for them |
-| `Escape` | Stops, and the scene is as it was before |
-| `Shift+F1` | Gives the mouse back while the game goes on. A click on the picture returns it |
+| Key | Gamepad | What it does |
+| --- | --- | --- |
+| `Alt+P` | | Plays the scene. A camera or a character in it says where the player begins |
+| `Alt+Shift+P` | | Plays it from where the Editor's camera is |
+| `W` `A` `S` `D`, mouse | Left and right stick | Walk and look around |
+| `Space`, `Ctrl`, `Shift` | `A`, `B`, `L3` | Jump, crouch, run |
+| Left button, right button, `E`, `R` | `R2`, `L2`, `X`, `Y` | `Fire`, `Aim`, `Use` and `Reload`, for code that asks for them |
+| `Escape` | | Stops, and the scene is as it was before |
+| `Shift+F1` | | Gives the mouse back while the game goes on. A click on the picture returns it |
 
 What happens in the game does not change the scene: a copy of it is played.
 
@@ -126,9 +128,12 @@ What a `Game` offers:
 | `Player()`, `View`, `Scene()`, `Time()` | The player, what they see, everything there is, and for how long it has been played |
 | `Holds("Fire")`, `Pressed("Use")` | Whether the player holds a key, or has just pressed it |
 | `Trace(from, to)` | What is in the way, where, and which way its surface faces |
+| `Around(center, radius)` | What is solid and that near, the nearest first, how deep it reaches into that ball and how fast it moves |
 | `Velocity`, `SetVelocity`, `Push`, `Place` | Reads and changes how something moves, or puts it elsewhere |
 | `Spawn("Rocket", where)`, `Destroy(entity)` | Puts a prefab into the scene, or takes something out |
+| `Enter("Level 2")` | Goes on in [another scene](#levels) |
 | `MakeSound("bang", where)` | Plays a sound of the scene by its name |
+| `Save("Records", value)`, `Load("Records")` | Keeps something as JSON until the next time the game is started |
 
 A behaviour that throws is stopped, and the log says why. The rest of the game goes on.
 
@@ -172,6 +177,92 @@ public:
 IZ_BEHAVIOUR(Launcher, "rocket", "Fires a rocket");
 ```
 
+## Levels
+
+A level is a scene file as well. `Enter` goes to the one with that name beside this one, at the end of the step, with its
+sky, its fog and everything else in it. All begins anew there. What the player keeps from level to level belongs into a
+`static` field:
+
+```cpp
+#include "Engine/Play/GameCode.hpp"
+
+// On a trigger at the end of a level.
+class Exit : public Play::BehaviourOf<Exit>
+{
+public:
+	static constexpr const char* TypeName = "Exit";
+	static inline int Finished = 0;
+	std::string Next = "Level 2";
+
+	static std::vector<Property> Describe()
+	{
+		return { { .Name = "Next", .Type = PropertyType::String, .Access = AccessMember<&Exit::Next> } };
+	}
+
+	void Touched(Play::Game& game, const Play::Contact& contact) override
+	{
+		if (contact.Other != game.Player())
+			return;
+
+		Finished++;
+		game.Enter(Next);
+	}
+};
+
+IZ_BEHAVIOUR(Exit, "door-open", "Goes to another level");
+```
+
+An exported game takes all of them along: it holds every scene file in the folder of the one it starts in.
+
+## A player of your own
+
+A scene without a `Character` gets one when it is played. For a ball, a car or a view from above, put a `Character` into
+the scene and switch it off: nobody walks then, and the game's code sets `View` itself. What the player wants is in
+`Wanted`, and `Around` says what the ball or the car stands on.
+
+```cpp
+#include "Engine/Play/GameCode.hpp"
+
+// Rolls where the player steers, and is watched from above.
+class Marble : public Play::BehaviourOf<Marble>
+{
+public:
+	static constexpr const char* TypeName = "Marble";
+	static constexpr float Radius = 0.5f;
+
+	static std::vector<Property> Describe()
+	{
+		return {};
+	}
+
+	void Step(Play::Game& game, float delta) override
+	{
+		Velocity += vec3(game.Wanted.Move.x, -2.0f, -game.Wanted.Move.y) * 10.0f * delta;
+		World::Transform place = Owner->Local();
+		place.Position += Velocity * delta;
+		if (const auto below = game.Around(place.Position, Radius, Owner); !below.empty())
+		{
+			const Play::Surface& floor = below.front();
+			place.Position += floor.Normal * floor.Depth;
+			Velocity -= floor.Normal * std::min(glm::dot(Velocity - floor.Velocity, floor.Normal), 0.0f);
+		}
+		Owner->SetLocal(place);
+	}
+
+	void Frame(Play::Game& game, float) override
+	{
+		const vec3 at = Owner->World()[3];
+		game.View.Position = at + vec3(0.0f, 8.0f, 6.0f);
+		game.View.LookAt(at);
+	}
+
+private:
+	vec3 Velocity = vec3(0.0f);
+};
+
+IZ_BEHAVIOUR(Marble, "circle", "Rolls where the player steers");
+```
+
 ## Exporting
 
 `File > Export > Game` writes a folder that runs on any computer with Windows 10 or newer. It asks for:
@@ -188,15 +279,15 @@ The folder has:
 
 | File | What it is |
 | --- | --- |
-| `Title.exe` | The program to start. `Escape` stops the time and gives the mouse back, and a second `Escape` ends the game |
-| `Title.izpack` | The scene with those of its assets that it uses, and the prefabs beside it |
+| `Title.exe` | The program to start. `Escape` stops the time and gives the mouse back, and a second `Escape` ends the game. `Start` on a gamepad stops the time, and goes on |
+| `Title.izpack` | The scene with those of its assets that it uses, and the levels and prefabs beside it |
 | `IzEngine.dll` and others | The engine and its libraries |
 | `Plugins/` | The game's code, and plugins that take part in a game. Importers stay behind |
 | `Resources/` | Fonts |
 
 `Title.exe` is `Player.exe`, which lies beside the Editor for this. It opens the package that has its own name, so there is
 no need to start `Player.exe` itself, and it says so if it finds no package. What a game saves goes into
-`%LOCALAPPDATA%\Title`.
+`%LOCALAPPDATA%\Title\Saves`, and into `Code/build/Saves` while it is played in the Editor.
 
 Nothing of the sources goes along: neither the code nor the files that the scene was imported from. Before you give a game
 away, make sure that you may give away the models and sounds in it.

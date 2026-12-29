@@ -122,13 +122,13 @@ namespace IzEngine::Play
 		return WithRoom(game, self, eyes - vec3(0.0f, height, 0.0f));
 	}
 
-	// For a scene that has none.
+	// For a scene that has none. Where it is there and switched off, nobody walks: the game's code moves the view.
 	void Characters::MakePlayer(Game& game)
 	{
 		World::Scene& scene = game.Scene();
 		const std::vector<World::Component*>& all = scene.Of(CharacterComponent::TypeName);
 		if (std::ranges::any_of(all, [](const World::Component* component)
-				{ return component->Enabled && static_cast<const CharacterComponent*>(component->Object())->Player; }))
+				{ return static_cast<const CharacterComponent*>(component->Object())->Player; }))
 			return;
 
 		const Camera from = game.Options().Here ? game.Options().From : StartOf(scene).value_or(game.Options().From);
