@@ -1,7 +1,8 @@
 # IzEngine
 
-**A modular C++23 engine for game clients, renderers, tools and games, with an Editor on top.**
 ![The Editor with the level that a new scene starts with](docs/images/preview.webp)
+
+A modular C++23 engine for game clients, renderers, tools and games, with an Editor on top.
 
 ## Overview
 
