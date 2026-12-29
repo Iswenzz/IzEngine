@@ -9,6 +9,6 @@ endfunction()
 # The first icon of a program is the one its windows have.
 function(iz_icon TARGET)
 	if(WIN32)
-		target_sources(${TARGET} PRIVATE ${IzEngine_SOURCE_DIR}/resources/icons/IzEngine.rc)
+		target_sources(${TARGET} PRIVATE ${IzEngine_CMAKE}/../resources/icons/IzEngine.rc)
 	endif()
 endfunction()

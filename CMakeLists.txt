@@ -96,6 +96,7 @@ if(BUILD_TESTING)
 	find_package(GTest CONFIG REQUIRED)
 	add_executable(IzEngine.Tests)
 	set_target_properties(IzEngine.Tests PROPERTIES PROJECT_LABEL Engine.Tests FOLDER Tests)
+	iz_icon(IzEngine.Tests)
 	add_test(NAME IzEngine COMMAND IzEngine.Tests)
 
 	target_link_libraries(IzEngine.Tests PRIVATE
