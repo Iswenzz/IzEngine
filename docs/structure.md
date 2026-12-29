@@ -39,7 +39,7 @@ src/
             Renderer.cpp     the frames of a program
         Scene/               entities, components, scene files, packages, undo
     Editor/                  the Editor, its scripts and its tools for an AI
-    Player/                  the program that an exported game starts with
+    Player/                  the program that a packaged game starts with
     Plugins/                 GLTF, Looks, Media, and any plugin cloned beside them
     Examples/                one program for each graphics API
     Tools/                   the crash reporter and the browser's own process
@@ -67,7 +67,7 @@ Tests of a class are in a `__test__` folder beside it.
 | Core | `Core` | The standard library |
 | Implementations | `Platform`, `Backend` | The interface they fill in, and one library or system |
 
-In the Editor's build the engine is one DLL, `IzEngine.dll`, so that the Editor, the plugins and an exported game share
+In the Editor's build the engine is one DLL, `IzEngine.dll`, so that the Editor, the plugins and a packaged game share
 it. In a client or a tool it is a static library, and only what is used ends up in the program.
 
 ## The renderer in layers

@@ -1,7 +1,5 @@
 #include "Commands.hpp"
 
-#include "GameExport.hpp"
-
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Core/System/System.hpp"
 
@@ -29,7 +27,7 @@ namespace IzEngine::Editor
 		RegisterCreate(session);
 		RegisterView(session);
 		RegisterPlay(session);
-		Registry::Add<Exporter>(Owner, CreateScope<GameExporter>(session));
+		RegisterPackage(session);
 	}
 
 	void Commands::Remove()
@@ -282,6 +280,28 @@ namespace IzEngine::Editor
 			[&session, coded] { return coded() && !session.Code.IsBuilding(); } });
 		Add({ "Code.Show", "Show Code", "Opens the folder with the game's code", "", "",
 			[&session](const Arguments&) { System::Open(session.Code.Folder()); }, coded });
+	}
+
+	void Commands::RegisterPackage(Session& session)
+	{
+		const auto made = [&session] { return !session.Package.Last().empty(); };
+		Add({ "Package.Make", "Package Project...", "Makes a program of this game, which needs no Editor", "box", "",
+			[&session](const Arguments& arguments)
+			{
+				const auto ask = [&session](const std::filesystem::path& folder) { session.Package.Ask(folder); };
+				if (!arguments.empty())
+					ask(arguments[0]);
+				else if (session.AskFile)
+					session.AskFile("Package", ask);
+			},
+			[&session] { return !session.Package.IsMaking() && !session.Code.IsBuilding(); } });
+		Add({ "Package.Start", "Start the Last One", "Starts the program that was packaged last", "play", "",
+			[&session](const Arguments&) { System::Open(session.Package.Last()); }, made });
+		Add({ "Package.Show", "Show the Last One", "Opens the folder with the program that was packaged last",
+			"folder-open", "", [&session](const Arguments&) { System::Open(session.Package.Last().parent_path()); },
+			made });
+		Add({ "Package.Settings", "Packaging Settings...", "Title, first scene and window of a packaged game", "gear",
+			"", [&session](const Arguments&) { session.ShowPanel("Packaging Settings"); } });
 	}
 
 	void Commands::RegisterView(Session& session)

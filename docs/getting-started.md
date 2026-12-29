@@ -78,8 +78,9 @@ Editor stays open, and what you set on the components stays. Mistakes are named 
 
 ## A program of its own
 
-`File > Export > Game` asks for a title and a window, and writes a folder with a program, its plugins and one package with
-the scenes. It runs on a computer that has none of the tools above.
+`Platforms > Package Project` in the toolbar asks for a folder, and makes a program there with its plugins and one package
+with the scenes. It runs on a computer that has none of the tools above. `Platforms > Packaging Settings` has its title and
+window.
 
 To use the engine without the Editor, in a program or a client that you build yourself, see
 [Modules](modules.md#in-your-own-project).

@@ -24,7 +24,7 @@ New here? Read [Getting started](getting-started.md), then the page for what you
 | Page | What is in it |
 | --- | --- |
 | [Editor](editor.md) | Panels, mouse and keys, files and settings |
-| [Games](games.md) | Playing a scene, code in C++, prefabs, sound and exporting |
+| [Games](games.md) | Playing a scene, code in C++, prefabs, sound and packaging |
 | [Automation](automation.md) | Scripts, and the server that lets an AI use the Editor |
 | [Plugins](plugins.md) | Writing, building and loading a plugin. The [glTF plugin](../src/Plugins/GLTF/README.md) is the example to copy |
 | [Game clients](game-clients.md) | Hooks, a game's own device, a HUD, network and crash reports |

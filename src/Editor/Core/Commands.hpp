@@ -21,5 +21,6 @@ namespace IzEngine::Editor
 		static void RegisterCreate(Session& session);
 		static void RegisterView(Session& session);
 		static void RegisterPlay(Session& session);
+		static void RegisterPackage(Session& session);
 	};
 }

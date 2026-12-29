@@ -14,7 +14,8 @@ namespace IzEngine
 		float Seconds = 1.0f;
 	};
 
-	// Loads a package on a thread of its own, then plays it until the window is closed.
+	// Loads a package on a thread of its own, then plays it until the window is closed. Nothing is shown of a scene
+	// before all of it is there: the screen is black until then.
 	class Player
 	{
 	public:
@@ -30,7 +31,6 @@ namespace IzEngine
 	private:
 		Render::SceneRenderer Painter{ *Renderer::Device() };
 		Render::ViewTargets Targets;
-		Render::RenderSettings Look;
 		Ref<Play::PrefabStore> Prefabs = CreateRef<Play::PrefabStore>();
 		Ref<Audio::Mixer> Mixer;
 		Ref<World::Scene> Scene;
@@ -40,8 +40,13 @@ namespace IzEngine
 		std::filesystem::path Saves;
 		Camera From;
 		bool Paused = false;
+		bool Waiting = true; // For what the scene is drawn with. Its time stands still.
+		float Waited = 0.0f;
+		float Dark = 1.0f; // How much of the picture is still black.
+		uint32_t Seen = 0;
 
 		void Begin(const std::string& scene);
+		void Uncover(float delta);
 		void Steer();
 		void DrawText(const std::string& line, const std::string& below = {});
 	};

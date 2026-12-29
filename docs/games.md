@@ -1,14 +1,14 @@
 # Games
 
-Any scene can be played in the Editor, whichever file it came from. Code in C++ makes it a game, and
-`File > Export > Game` a program of its own.
+Any scene can be played in the Editor, whichever file it came from. Code in C++ makes it a game, and `Platforms` in the
+toolbar a program of its own.
 
 - [Playing](#playing)
 - [Code](#code)
 - [Prefabs](#prefabs)
 - [Levels](#levels)
 - [A player of your own](#a-player-of-your-own)
-- [Exporting](#exporting)
+- [Packaging](#packaging)
 - [Parts of your own](#parts-of-your-own)
 
 ## Playing
@@ -51,7 +51,12 @@ step physics comes first, then characters, the game's own code, animations and s
 
 `Play > New C++ Code` makes a `Code` folder beside the scene, with an example. `Play` and `F7` compile it, and the Editor
 loads it while it is open: what the components were set to stays. A mistake is named with its file and line, and the last
-code that worked stays loaded. Visual Studio's C++ tools and CMake have to be installed.
+code that worked stays loaded. After an update of the engine, all of it is compiled anew by itself. Visual Studio's C++
+tools and CMake have to be installed.
+
+A game that somebody else made, or that you built on another computer, has code that was never built on this one. `Play`
+asks whether to build it first: nothing in the game happens without it. Code can do all that your own programs can, so build
+only what you trust.
 
 | In `Code` | What it is |
 | --- | --- |
@@ -220,7 +225,7 @@ public:
 IZ_BEHAVIOUR(Exit, "door-open", "Goes to another level");
 ```
 
-An exported game takes all of them along: it holds every scene file in the folder of the one it starts in.
+A packaged game takes all of them along: it holds every scene file in the folder of the one it starts in.
 
 ## A player of your own
 
@@ -271,17 +276,25 @@ private:
 IZ_BEHAVIOUR(Marble, "circle", "Rolls where the player steers");
 ```
 
-## Exporting
+## Packaging
 
-`File > Export > Game` writes a folder that runs on any computer with Windows 10 or newer. It asks for:
+`Platforms > Package Project` in the toolbar asks for a folder, builds the code if it has changed, and makes a program that
+runs on any computer with Windows 10 or newer. You can go on working meanwhile: a notification says how far it is, and can
+end it. The same menu starts the last program that was made, or shows its folder.
 
-| Option | Default | What it is |
+`Platforms > Packaging Settings` has:
+
+| Setting | Default | What it is |
 | --- | --- | --- |
-| `Title` | the name of the scene | Also the name of the folder and the program |
+| `Title` | the name of the first scene | Also the name of the folder and the program |
+| `Start` | the open scene | The scene the game begins with. The first time you package a game with code, the one that is open then is kept |
 | `Fullscreen` | on | Fills the screen it opens on |
 | `Width`, `Height` | 1280, 720 | Of the window, in pixels |
 | `VSync` | on | As many pictures as the screen shows, without tearing |
 | `Api` | `DX11` | Or `DX9` |
+
+They are kept in `Packaging.json` beside the scenes of a game with code, for all of them, and otherwise by the Editor. How
+the viewport shows the scene, such as a view mode or the grid, does not count.
 
 The folder has:
 
@@ -294,7 +307,9 @@ The folder has:
 | `Resources/` | Fonts |
 
 `Title.exe` is `Player.exe`, which lies beside the Editor for this. It opens the package that has its own name, so there is
-no need to start `Player.exe` itself, and it says so if it finds no package. What a game saves goes into
+no need to start `Player.exe` itself, and it says so if it finds no package. The screen is black until everything of the
+first scene is there, which is a moment longer at the very first start, and then the game fades in. Its time begins only
+then. What a game saves goes into
 `%LOCALAPPDATA%\Title\Saves`, and into `Code/build/Saves` while it is played in the Editor.
 
 Nothing of the sources goes along: neither the code nor the files that the scene was imported from. Before you give a game

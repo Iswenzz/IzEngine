@@ -2,35 +2,35 @@
 
 #include "Engine/Assets/Shapes.hpp"
 #include "Engine/Core/Base/Log.hpp"
-#include "Engine/Plugins/Scene.hpp"
 
 namespace IzEngine::Play
 {
 	// Its assets get names of their own, so that no two files can mean different things by the same one.
-	Ref<World::Scene> PrefabStore::Read(const std::string& name, const std::filesystem::path& path)
+	PrefabReader::PrefabReader(const std::string& name, const std::filesystem::path& path)
+		: Name(name), Scene(CreateRef<World::Scene>())
 	{
-		const Ref<World::Scene> scene = CreateRef<World::Scene>();
 		std::string error;
-		std::vector<std::string> problems;
-		if (!World::SceneFile::LoadFrom(*scene, path, error, problems))
+		if (!World::SceneFile::LoadFrom(*Scene, path, error, Problems))
 			throw std::runtime_error(std::format("{} is no prefab: {}", name, error));
 
 		const std::string own = World::Scene::OwnPrefix;
-		scene->Rename(own, std::format("{}{}/", own, name));
-		for (const World::SceneSource& source : std::vector(scene->Sources))
-			scene->Rename(source.Id + "/", std::format("prefab/{}/{}/", name, source.Id));
+		Scene->Rename(own, std::format("{}{}/", own, name));
+		for (const World::SceneSource& source : std::vector(Scene->Sources))
+			Scene->Rename(source.Id + "/", std::format("prefab/{}/{}/", name, source.Id));
+		Sources = CreateRef<SourceReader>(*Scene);
+	}
 
-		SourceReader reader(*scene);
-		JobContext job;
-		reader.Read(job);
-		reader.Give(*scene);
-		Assets::Shapes::AddTo(scene->Library);
-		scene->ApplyMaterialEdits();
+	Ref<World::Scene> PrefabReader::Read(JobContext& job)
+	{
+		Sources->Read(job);
+		Sources->Give(*Scene);
+		Assets::Shapes::AddTo(Scene->Library);
+		Scene->ApplyMaterialEdits();
 
-		problems.insert(problems.end(), reader.Missing.begin(), reader.Missing.end());
-		for (const std::string& problem : problems)
-			Log::WriteLine(Channel::Warning, "{}: {}", name, problem);
-		return scene;
+		Problems.append_range(Sources->Missing);
+		for (const std::string& problem : Problems)
+			Log::WriteLine(Channel::Warning, "{}: {}", Name, problem);
+		return Scene;
 	}
 
 	// The sky of the scene that it comes into stays.
@@ -75,7 +75,10 @@ namespace IzEngine::Play
 
 		StoredPrefab& stored = Stored[name];
 		if (!stored.Scene || stored.Written != written)
-			stored = { .Scene = Read(name, path), .Written = written };
+		{
+			JobContext job;
+			stored = { .Scene = PrefabReader(name, path).Read(job), .Written = written };
+		}
 		return stored;
 	}
 

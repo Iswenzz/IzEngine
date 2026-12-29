@@ -848,6 +848,23 @@ namespace IzEngine::Editor
 			} };
 		Follow(exported, [] { return json{ { "exported", true } }; });
 		server.Add(std::move(exported));
+
+		MCP::Tool packaged{ .Name = "package_game",
+			.Help =
+				std::format("Makes a program for {} of the open game, which needs no Editor: below that folder, in one "
+							"with the game's title. Its code has to be built. What is not given is as the user set "
+							"it: {}",
+					GamePackage::Platform, Schema(std::span<const Parameter>(GamePackage::Options())).dump()),
+			.Arguments = Arguments({ { "path", path }, { "options", Values("Title, Start, Fullscreen and so on") } },
+				{ "path" }),
+			.Run = [this](const json& arguments)
+			{
+				const std::filesystem::path folder = Files.Writable(arguments["path"].get<std::string>(), "");
+				Work.Package.Make(folder, arguments.value("options", json::object()));
+				return MCP::ToolAnswer{};
+			} };
+		Follow(packaged, [this] { return json{ { "program", Work.Package.Last().string() } }; });
+		server.Add(std::move(packaged));
 	}
 
 	void Tools::RegisterPlay(MCP::Server& server)

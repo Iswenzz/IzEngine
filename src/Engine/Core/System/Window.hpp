@@ -13,6 +13,7 @@ namespace IzEngine
 		bool Maximized = false;
 		bool Dark = true;
 		bool Hidden = false; // Never on screen, as for tests and pictures.
+		bool Fullscreen = false; // All over its screen, without a frame, and black until it is drawn on.
 	};
 
 	// Sees every message to the window first, and answers true for those the program gets nothing of.

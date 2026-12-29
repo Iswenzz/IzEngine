@@ -8,6 +8,9 @@
 
 namespace IzEngine
 {
+	constexpr float FadeTime = 0.35f;
+	constexpr float LongestWait = 20.0f; // What is missing by then will not come.
+
 	static vec3 Read(const nlohmann::json& info, const char* name, const vec3& fallback)
 	{
 		const std::vector<float> numbers = info.value(name, std::vector<float>());
@@ -17,7 +20,6 @@ namespace IzEngine
 	Player::Player(const World::Package& package, std::filesystem::path saves, bool heard) : Saves(std::move(saves))
 	{
 		const nlohmann::json& info = package.Info();
-		Properties::WriteAll(Render::RenderSettings::Describe(), &Look, info.value("Look", nlohmann::json::object()));
 		From.Position = Read(info, "From", vec3(0.0f));
 		From.LookAt(From.Position + Read(info, "Facing", vec3(0.0f, 0.0f, -1.0f)));
 		if (const Audio::Driver* driver = Audio::Drivers::Find())
@@ -73,7 +75,26 @@ namespace IzEngine
 
 	bool Player::IsLoaded() const
 	{
-		return Game && Painter.IsReady();
+		return Game && !Waiting && Dark <= 0.0f && Painter.IsReady();
+	}
+
+	// After a picture was drawn, which is what asks for shaders and textures. Going to a scene whose things are all
+	// here already shows it at once.
+	void Player::Uncover(float delta)
+	{
+		if (Game->Entered() != std::exchange(Seen, Game->Entered()) && !Painter.IsReady())
+		{
+			Waiting = true;
+			Waited = 0.0f;
+			Dark = 1.0f;
+		}
+		if (Waiting)
+		{
+			Waited += delta;
+			Waiting = !Painter.IsReady() && Waited < LongestWait;
+		}
+		else
+			Dark = std::max(Dark - delta / FadeTime, 0.0f);
 	}
 
 	const std::string& Player::Fault() const
@@ -100,8 +121,6 @@ namespace IzEngine
 			Paused = false;
 			Mouse::Take(Window::Position + Window::Size * 0.5f);
 		}
-		if (Mixer)
-			Mixer->SetPaused(Paused);
 	}
 
 	void Player::DrawText(const std::string& line, const std::string& below)
@@ -124,26 +143,32 @@ namespace IzEngine
 		{
 			if (Input::IsPressed(Key_Escape))
 				Window::Close();
-			DrawText(!Wrong.empty() ? Wrong : std::format("{:.0f} %", (Loading ? Loading->Progress() : 1.0f) * 100.0f));
+			if (!Wrong.empty())
+				DrawText(Wrong, "Escape ends the game.");
 			return;
 		}
 		const float delta = std::min(UI::DeltaTime(), 0.1f);
 		const Play::Controls wanted = Play::Controls::Read(delta);
 		Steer();
-		if (!Paused)
+		const bool still = Paused || Waiting;
+		if (Mixer)
+			Mixer->SetPaused(still);
+		if (!still)
 		{
 			Game->Wanted = wanted;
 			Game->Update(delta);
 		}
 		Painter.Render(*Scene, Targets,
 			{ .Camera = Game->View,
-				.Settings = Look,
 				.Width = static_cast<uint32_t>(Window::Size.x),
 				.Height = static_cast<uint32_t>(Window::Size.y),
 				.Time = Game->Time(),
-				.Delta = Paused ? 0.0f : delta,
+				.Delta = still ? 0.0f : delta,
 				.Finish = [this](RHI::Texture& picture) { Game->Draw(picture); } });
 		Draw2D::DrawQuad(vec3(0.0f), Window::Size, Targets.Flat[Targets.OutputAt], vec4(1.0f));
+		Uncover(delta);
+		if (Dark > 0.0f)
+			Draw2D::DrawQuad(vec3(0.0f), Window::Size, vec4(0.0f, 0.0f, 0.0f, Dark));
 
 		if (Paused)
 		{
@@ -151,6 +176,20 @@ namespace IzEngine
 			DrawText("Paused", "Click to go on. Escape ends the game.");
 		}
 	}
+
+	// However the game ends, its window is gone before somebody is told why.
+	struct Program
+	{
+		Scope<Player> Played;
+
+		~Program()
+		{
+			Played.reset();
+			PluginManager::Stop();
+			Renderer::Shutdown();
+			Window::Shutdown();
+		}
+	};
 
 	int Player::Run(PlayerOptions options)
 	{
@@ -163,34 +202,41 @@ namespace IzEngine
 		const nlohmann::json& info = package.Info();
 		const std::string title = info.value("Title", "IzEngine");
 		const bool tested = !options.Picture.empty();
+		if (tested)
+			options.Picture = std::filesystem::absolute(options.Picture); // Windows loads no plugin by half a path.
 		const std::filesystem::path data =
 			tested ? options.Picture.parent_path() / "Data" : Environment::Data() / title;
 
 		VFS::Index({ .Directory = (home / "Resources").string(), .ArchiveExtension = ".zip" });
 		RHI::Shaders::SetCache(data / "Shaders");
+		Program running;
 		if (!Window::Initialize({ .Title = title,
 				.Width = info.value("Width", 1280u),
 				.Height = info.value("Height", 720u),
-				.Hidden = tested })
+				.Hidden = tested,
+				.Fullscreen = info.value("Fullscreen", true) })
 			|| !Renderer::Initialize({ .Api = info.value("Api", 0) == 1 ? RHI::Api::DX9 : RHI::Api::DX11,
 										 .VSync = info.value("VSync", true),
 										 .ReadableDepth = true },
 				{ .Overlay = false, .Persist = false }))
 			throw std::runtime_error("this computer has no graphics card that the game can use");
 
-		if (info.value("Fullscreen", true) && !tested)
-			Window::BorderlessFullscreen();
-
 		PluginManager::Start({ .Folders = { home / "Plugins" }, .Cache = data / "Plugins" });
-		PluginManager::LoadAll();
+		for (const PluginRecord* plugin : PluginManager::All())
+		{
+			// Whatever was packaged is needed. Without the code the game would go on, with nothing happening in it.
+			if (plugin->State != PluginState::Loaded && !PluginManager::Load(plugin->Info.Name))
+				throw std::runtime_error(std::format("{} could not be loaded: {}", plugin->Info.Name, plugin->Error));
+		}
 		Assets::ShaderParts::Load("Scene", home / "Shaders");
 
-		auto player = CreateScope<Player>(package, data / "Saves", !tested);
+		running.Played = CreateScope<Player>(package, data / "Saves", !tested);
+		const Player& player = *running.Played;
 		Application::Listen(
-			[&](Event& event)
+			[&running](Event& event)
 			{
-				if (player)
-					player->Render();
+				if (running.Played)
+					running.Played->Render();
 				UI::Dispatch(event);
 			});
 
@@ -204,13 +250,13 @@ namespace IzEngine
 				continue;
 
 			const auto now = std::chrono::steady_clock::now();
-			if (!player->Fault().empty())
+			if (!player.Fault().empty())
 			{
-				std::cerr << player->Fault() << std::endl;
+				std::cerr << player.Fault() << std::endl;
 				result = 1;
 				break;
 			}
-			if (player->IsLoaded() && !loaded)
+			if (player.IsLoaded() && !loaded)
 				loaded = now;
 			if (!loaded || now - *loaded < std::chrono::duration<float>(options.Seconds))
 				continue;
@@ -227,10 +273,6 @@ namespace IzEngine
 			}
 			break;
 		}
-		player.reset();
-		PluginManager::Stop();
-		Renderer::Shutdown();
-		Window::Shutdown();
 		return result;
 	}
 }

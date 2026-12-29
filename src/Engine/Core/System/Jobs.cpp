@@ -77,6 +77,7 @@ namespace IzEngine
 		auto job = CreateRef<Job>();
 		job->Name = desc.Name;
 		job->Plugins = desc.Plugins;
+		job->InFront = desc.InFront;
 		job->Desc = std::move(desc);
 
 		const std::scoped_lock lock(ActiveGuard);

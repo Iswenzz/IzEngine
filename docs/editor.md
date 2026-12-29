@@ -1,6 +1,6 @@
 # Editor
 
-`IzEngine.exe` opens, changes, plays and exports scenes. A scene is a `.iz` file, and plugins add other formats.
+`IzEngine.exe` opens, changes and plays scenes, and packages games. A scene is a `.iz` file, and plugins add other formats.
 
 ![The Editor with the level that a new scene starts with](images/preview.webp)
 
@@ -13,7 +13,7 @@
 - [Bringing things in](#bringing-things-in)
 - [Files and settings](#files-and-settings)
 
-Two things have a page of their own: playing a scene, writing its code and exporting it are in [Games](games.md), and
+Two things have a page of their own: playing a scene, writing its code and packaging it are in [Games](games.md), and
 running the Editor from a script or by an AI is in [Automation](automation.md).
 
 ## Starting it
@@ -48,6 +48,7 @@ the sun, and `Show > Grid` in the viewport turns off the lines at height 0.
 | Statistics | What each pass of a frame costs, and how much is drawn |
 | Jobs | Slow work, how far it is, and a way to end it |
 | Plugins | Load, unload and reload, and why one failed |
+| Packaging Settings | The title, first scene and window of a [packaged game](games.md#packaging) |
 | Preferences | Interface size, volume, autosave, renderer, steps for snapping, and every shortcut |
 | Controls | All that the mouse and the keys do |
 
@@ -55,7 +56,8 @@ Panels are in the **Window** menu. They dock into each other, and out of the mai
 button puts a group away in a strip at the edge: a click on its name there shows it over the others, and its pin docks it
 again. `F11` hides everything but the viewport.
 
-The strip at the bottom shows slow work, errors, and whether the scene is saved.
+The toolbar plays the scene, and `Platforms` in it makes a program of the game. The strip at the bottom shows slow work,
+errors, and whether the scene is saved.
 
 ## Moving around
 
@@ -135,7 +137,7 @@ Every change is one step of undo, whether it was made in a panel, with a handle,
 | Collision | What is solid |
 
 The **Show** menu turns single things on and off, such as fog, shadows, bloom, decals and the grid, and also the passes
-and overlays that plugins add. This is for looking only: it changes neither the scene nor an exported game.
+and overlays that plugins add. This is for looking only: it changes neither the scene nor a packaged game.
 
 ## Bringing things in
 
@@ -152,7 +154,7 @@ into the open scene.
 A scene keeps the path of what was brought in, and reads it again each time it is opened: see
 [The scene file](scenes.md#the-scene-file). [Plugins](plugins.md) add other formats.
 
-`File > Export` writes the scene with any exporter, and as a [game](games.md#exporting).
+The other way, a plugin that writes files of its own has a panel for it.
 
 ## Files and settings
 

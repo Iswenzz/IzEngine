@@ -109,7 +109,7 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 | `Version` | `"0"` | Such as `"1.2"` |
 | `Description`, `Author` | | Shown in the Plugins panel |
 | `Module` | `Name` | The name of the DLL |
-| `Kind` | `"Runtime"` | `"Editor"` for one that an exported game does not need |
+| `Kind` | `"Runtime"` | `"Editor"` for one that a packaged game does not need |
 | `Enabled` | `true` | Whether it is loaded before the user has said anything |
 | `Dependencies` | | Plugins it needs, as `{ "Name": "GLTF", "Version": "1.0" }`. They are loaded first |
 
@@ -117,7 +117,7 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 
 | Added with `context.Add` | What it is |
 | --- | --- |
-| `Importer`, `Exporter` | Files, or whole games, in and out |
+| `Importer`, `Exporter` | Files, or whole games, in and out. Importers are found by `File > Open`; an exporter gets a panel or a command of yours, which calls `IEditor::Export` |
 | `AssetType` | How a kind of asset looks in the Content Browser |
 | `Render::PassAddition` | A pass of its own in the 3D frame, or in place of one. See [Looks](looks.md) |
 | `Render::Pipeline` | A whole way to draw a frame, by a name that scenes can pick |
@@ -130,7 +130,7 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 
 Shaders need no line of code: those in the `Shaders` folder beside the DLL are there while the plugin is loaded.
 
-An exporter whose `Options` are not empty gets a dialog that asks for them.
+What an exporter returns as `Options` is told to scripts and to an AI, and `Controls::Values` draws it in a panel.
 
 `World::ComponentTypes::Add<T>` adds a component. Its fields appear in the Editor, and are saved and undone by
 themselves. `context.Start` runs slow work in the background.

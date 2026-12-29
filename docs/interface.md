@@ -132,6 +132,26 @@ void Saved()
 
 They stack up in `Notifications::Corner` and go by themselves after the seconds given. A click runs the last argument.
 
+One that is given as a whole can have buttons and a bar. With `Notifications::Stays` it is there until it is dismissed:
+
+```cpp
+void Download(float done)
+{
+	static uint64_t shown = 0;
+	if (!shown)
+		shown = Notifications::Push({ .Message = "Downloading the map",
+			.Duration = Notifications::Stays,
+			.Buttons = { { "Cancel", [] { Log::WriteLine("Never mind"); } } } });
+
+	if (Notification* download = Notifications::Find(shown))
+		download->Progress = done;
+	if (done >= 1.0f)
+		Notifications::Dismiss(std::exchange(shown, 0));
+}
+```
+
+In the Editor, a job with `JobDesc::InFront` has such a notification by itself.
+
 ## Theme
 
 `Theme` has two presets: `Overlay` is dark and see-through, `Program` solid and compact. `UIDesc::Overlay` picks one.

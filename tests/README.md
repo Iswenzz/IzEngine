@@ -12,7 +12,7 @@ runs everything of the `x64-windows-editor` preset. `-R <name>` runs one test, a
 | `Editor.BrokenPlugins` | [plugins.ps1](plugins.ps1): the Editor among plugins that are broken on purpose |
 | `Editor.Start` | [start.ps1](start.ps1): settings nobody can read, scripts that are none, unknown options, and the exit code of each |
 | `Editor.MCP` | [mcp.ps1](mcp.ps1): every tool the Editor offers an AI, ways out of its folders, broken requests, and an Editor that is already open |
-| `Editor.Features` | [features.ps1](features.ps1): one scene with every component and [code](features/Checks.cpp) that uses everything a game can use, played in the Editor and then exported and played as a program of its own |
+| `Editor.Features` | [features.ps1](features.ps1): one scene with every component and [code](features/Checks.cpp) that uses everything a game can use, played in the Editor and then packaged and played as a program of its own |
 | `Editor.LeftWork` | [left.ps1](left.ps1): an Editor closed by force with unsaved work, and the next one that offers it back |
 | `Editor.Interface` | With `BUILD_EDITOR_TESTS` only: the whole Editor driven by mouse and keys in a window that is never shown, with the files [editor.json](editor.json) names. `EditorTests editor.json panels` runs one group. A spec can also list steps for the panels of a plugin, see [Steps.cpp](../src/Editor/__test__/Steps.cpp) |
 | `Render.Pictures` | [render.ps1](render.ps1): white furnace, graphics card against software card, debug layer, DX9 after a reset, and a list of what DX9 leaves out. Maps given with `-Scenes` are held against the software card with their textures unpacked and drawn larger, as each card unpacks and filters in its own way; the untouched number is told beside it |

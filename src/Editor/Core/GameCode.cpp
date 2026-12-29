@@ -86,15 +86,40 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 		return !Work.File.empty() && std::filesystem::exists(Folder() / "CMakeLists.txt", code);
 	}
 
-	// Older than one of its files, or than the engine it was built for.
+	// Tells one build of the engine from another. The dates of its headers do not: installed ones are as old as their last
+	// change, and a compiler takes what it made of the ones before for newer.
+	static std::string EngineBuild()
+	{
+		std::error_code code;
+		const std::filesystem::path program = Environment::Executable();
+		const std::filesystem::path library =
+			program.parent_path() / std::format("IzEngine{}", DynamicLibrary::Extension);
+		const std::filesystem::path& engine = std::filesystem::exists(library, code) ? library : program;
+		return std::format("{} {}", engine.generic_string(),
+			std::filesystem::last_write_time(engine, code).time_since_epoch().count());
+	}
+
+	static std::string ReadAll(const std::filesystem::path& path)
+	{
+		std::ifstream file(path, std::ios::binary);
+		return { std::istreambuf_iterator<char>(file), {} };
+	}
+
+	bool GameCode::FitsEngine() const
+	{
+		return ReadAll(Folder() / "build" / "Engine.txt") == EngineBuild();
+	}
+
+	// Older than one of its files, or built for another engine.
 	bool GameCode::IsStale() const
 	{
+		if (!FitsEngine())
+			return true;
+
 		std::error_code code;
 		const auto built = std::filesystem::last_write_time(
 			Output() / Name / std::format("{}{}", Name, DynamicLibrary::Extension), code);
 		if (code)
-			return true;
-		if (std::filesystem::last_write_time(Kit() / "IzEngine.cmake", code) > built && !code)
 			return true;
 
 		for (auto it = std::filesystem::recursive_directory_iterator(Folder(), code);
@@ -124,6 +149,26 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 			trusted = json::array();
 		trusted.push_back(Folder().generic_string());
 		Work.SaveConfig();
+	}
+
+	bool GameCode::IsLoaded() const
+	{
+		const PluginRecord* record = Loaded.empty() || Loaded != Output() ? nullptr : PluginManager::Find(Name);
+		return record && record->State == PluginState::Loaded;
+	}
+
+	// Why the game would not run as its code says now, or nothing.
+	std::string GameCode::Refusal() const
+	{
+		if (!Exists())
+			return {};
+		if (!IsTrusted())
+			return "its C++ code was never built on this computer; build it first";
+		if (!FitsEngine())
+			return "its code was built for another version of the engine; build it first";
+		if (IsStale())
+			return "the code has changed since it was built; build it first";
+		return IsLoaded() ? std::string() : "its code could not be loaded; build it again";
 	}
 
 	bool GameCode::IsBuilding() const
@@ -177,12 +222,6 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 		return it != places.end() ? *it : std::filesystem::path();
 	}
 
-	static std::string ReadAll(const std::filesystem::path& path)
-	{
-		std::ifstream file(path, std::ios::binary);
-		return { std::istreambuf_iterator<char>(file), {} };
-	}
-
 	static std::string ValueOf(const std::string& text, const std::string& name)
 	{
 		std::smatch match;
@@ -231,11 +270,12 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 		Trust();
 		const std::filesystem::path folder = Folder();
 		const std::filesystem::path build = folder / "build";
+		const std::string engine = EngineBuild();
 		const Ref<CodeReport> report = CreateRef<CodeReport>();
 		const auto start = std::chrono::steady_clock::now();
 
 		Building = Jobs::Start({
-			.Name = "Build Code",
+			.Name = "Building the code",
 			.Work =
 				[=](JobContext& job)
 			{
@@ -283,12 +323,25 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 					if (!run(arguments))
 						return;
 				}
+				const auto make = [&](const std::string& target)
+				{
+					std::vector<std::string> arguments = { "--build", build.generic_string(), "--config",
+						ValueOf(kit, "IzEngine_CONFIG"), "--parallel" };
+					if (!target.empty())
+						arguments.insert(arguments.end(), { "--target", target });
+					if (generator.starts_with("Visual Studio"))
+						arguments.insert(arguments.end(), { "--", "-nologo", "-v:m", "-nr:false" });
+					return run(arguments);
+				};
+				if (ReadAll(build / "Engine.txt") != engine)
+				{
+					job.Progress(0.3f, "Leaving out what was made for another engine");
+					if (!cache.empty() && !make("clean"))
+						return;
+					std::ofstream(build / "Engine.txt", std::ios::binary) << engine;
+				}
 				job.Progress(0.4f, "Compiling");
-				std::vector<std::string> arguments = { "--build", build.generic_string(), "--config",
-					ValueOf(kit, "IzEngine_CONFIG"), "--parallel" };
-				if (generator.starts_with("Visual Studio"))
-					arguments.insert(arguments.end(), { "--", "-nologo", "-v:m", "-nr:false" });
-				report->Good = run(arguments);
+				report->Good = make({});
 			},
 			.Done =
 				[this, folder, report, start, asked, done = std::move(done)](JobState state, const std::string& error)
@@ -317,6 +370,7 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 				if (done)
 					done(Report.Good);
 			},
+			.InFront = true,
 		});
 	}
 
@@ -332,10 +386,10 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 			PluginManager::AddFolder(Loaded);
 			PluginManager::Load(Name);
 		}
-		const PluginRecord* record = PluginManager::Find(Name);
-		if (record && record->State == PluginState::Loaded)
+		if (IsLoaded())
 			return;
 
+		const PluginRecord* record = PluginManager::Find(Name);
 		Report.Good = false;
 		Report.Errors.push_back(record && !record->Error.empty() ? record->Error : "it could not be loaded");
 	}
@@ -352,7 +406,12 @@ IZ_BEHAVIOUR(Spinner, "rotate", "Turns around, and throws whoever touches it int
 			return;
 
 		if (!IsTrusted())
-			Work.Notify("This scene brings code of its own. It runs once you have built it, with Play > Build Code");
+			Work.Notify(
+				{ .Text = std::format("{} is a game with C++ code that was never built on this computer. Until then "
+									  "nothing of it runs",
+					  Work.File.filename().string()),
+					.Actions = { { "Build It", [this] { Build(); } } },
+					.Holds = [this, folder = Folder()] { return Folder() == folder && !IsTrusted(); } });
 		else if (IsStale())
 			Build({}, false);
 		else

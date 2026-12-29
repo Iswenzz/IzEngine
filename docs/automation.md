@@ -64,7 +64,8 @@ Entities are named by their number or their name. Positions are metres and angle
 | `open` | `path`, `add` | Opens a file, or adds it to the scene |
 | `import` | `importer`, `path`, `options`, `add` | The same with an importer you name |
 | `save` | `path` | Saves the scene |
-| `export` | `exporter`, `path`, `options` | Writes it with an exporter, such as `gltf` or `game` |
+| `export` | `exporter`, `path`, `options` | Writes it with an exporter that a plugin brings |
+| `package` | `path`, `options` | Makes a [program of the game](games.md#packaging) below that folder. The options go before the settings that are kept, and its code has to be built |
 
 **The scene**
 
@@ -188,7 +189,9 @@ history as yours.
 | `set_camera` | Moves the Editor's camera, or shows some entities |
 | `undo`, `redo` | The history of the Editor |
 | **Files** | |
-| `new_scene`, `open_file`, `import`, `save_scene`, `save_prefab`, `export` | As in the File menu |
+| `new_scene`, `open_file`, `import`, `save_scene`, `save_prefab` | As in the File menu |
+| `export` | Writes the scene with an exporter of a plugin |
+| `package_game` | Makes a [program of the game](games.md#packaging) |
 | **Playing** | |
 | `build_code` | Compiles the game's code and names every mistake |
 | `play`, `act`, `stop_playing` | Starts the game, walks, looks and presses keys, and says where the player is and what is in front |

@@ -246,6 +246,11 @@ Assert 'the prefab is there too early' ((Invoke-Tool $editor act @{ seconds = 0.
 $spawned = Invoke-Tool $editor act @{ seconds = 1 }
 Assert 'the prefab was not spawned' ($spawned.looksAt.name -eq 'Pad')
 [void](Invoke-Tool $editor stop_playing)
+Invoke-Tool $editor package_game @{ path = '../outside' } 'outside'
+Invoke-Tool $editor package_game @{ path = 'Packaged'; options = @{ Title = 'a/b' } } 'good as the name'
+$packaged = Invoke-Tool $editor package_game @{ path = 'Packaged'; options = @{ Title = 'Pads' } }
+Assert 'there is no program' ((Test-Path $packaged.program) -and $packaged.program -like '*Pads.exe' -and (Test-Path "$Root/Packaged/Pads/Pads.izpack"))
+Remove-Item "$Root/Packaged" -Recurse
 [void](Invoke-Tool $editor delete_entities @{ ids = @($pad.id) })
 [void](Invoke-Tool $editor save_scene)
 

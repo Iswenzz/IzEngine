@@ -1,5 +1,5 @@
 # One scene with every component and code that uses everything a game can use, played in the Editor and then as an
-# exported game of its own. features/Checks.cpp is that code.
+# packaged game of its own. features/Checks.cpp is that code.
 param(
 	[string]$Bin = "$PSScriptRoot/../build/bin/Release",
 	[string]$Out = "$PSScriptRoot/../build/tests/features"
@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Bin = (Resolve-Path $Bin).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
-foreach ($old in 'Code', 'Game', 'Project') { Remove-Item "$Out/$old" -Recurse -Force -ErrorAction Ignore }
+foreach ($old in 'Code', 'Game', 'Project', 'Packaging.json') { Remove-Item "$Out/$old" -Recurse -Force -ErrorAction Ignore }
 New-Item -ItemType Directory -Force "$Out/Code" | Out-Null
 Copy-Item "$PSScriptRoot/features/Checks.cpp" "$Out/Code"
 $Wrong = [Collections.Generic.List[string]]::new()
@@ -35,6 +35,15 @@ function Invoke-Batch([string]$Name, [object[]]$Steps) {
 	$bad = $told | Where-Object { -not $_.ok } | ForEach-Object { "$($_.do): $($_.error)" }
 	Assert $Name ($run.Code -eq 0) "code $($run.Code), $bad $($run.Errors)"
 	$told
+}
+
+# What the last step is refused for. No script trusts the code that another one has built.
+function Test-Refusal([string]$What, [string]$Wanted, [object[]]$Steps) {
+	$name = $What -replace '\W', '-'
+	@{ project = "$Out/Project"; plugins = @("$Bin/Plugins"); steps = @(@{ do = 'open'; path = "$Out/Features.iz" }) + $Steps } | ConvertTo-Json -Depth 9 | Set-Content "$Out/$name.json"
+	[void](Invoke-Program "$Bin/IzEngine.exe" $name '--batch', "$Out/$name.json", "$Out/$name.report.json")
+	$told = "$((Get-Content "$Out/$name.report.json" -Raw | ConvertFrom-Json).steps[-1].error)"
+	Assert "$What is refused" ($told -match $Wanted) "it said '$told'"
 }
 
 function Test-Report([string]$Where, [string[]]$Wanted) {
@@ -102,14 +111,31 @@ $view = @{ position = 8, 3, 19; target = 8, 1, 12 }
 	@{ do = 'act'; seconds = 1 }
 	@{ do = 'shot'; out = "$Out/next.png"; width = 960; height = 540 }
 	@{ do = 'stop' }
-	@{ do = 'export'; exporter = 'game'; path = "$Out/Game"; options = @{ Title = 'Features'; Fullscreen = $false } }
 ))
 Test-Report 'in the Editor' ($Expected + 'actions that are held' + 'an action that begins')
 
+# Whichever of its scenes is open, the settings beside them say where the game begins.
+@{ Title = 'Features'; Start = 'Features'; Fullscreen = $false } | ConvertTo-Json | Set-Content "$Out/Packaging.json"
+
+# What was compiled for another engine is no good for this one, however new it is.
+$compiled = Get-ChildItem "$Out/Code/build/Game.dir" -Recurse -Include '*.obj', '*.pch'
+$compiled | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(1) }
+Set-Content "$Out/Code/build/Engine.txt" 'another engine' -NoNewline
+[void](Invoke-Batch 'other-scene' @(
+	@{ do = 'open'; path = "$Out/Next.iz" }
+	@{ do = 'code' }
+	@{ do = 'package'; path = "$Out/Game" }
+))
+$left = @($compiled | ForEach-Object { Get-Item $_.FullName -ErrorAction Ignore } | Where-Object LastWriteTime -gt (Get-Date).AddHours(1))
+Assert 'code for another engine is compiled anew' ($compiled.Count -gt 1 -and !$left.Count) "$($left.Count) of $($compiled.Count) files were kept"
 $game = "$Out/Game/Features"
 $run = Invoke-Program "$game/Features.exe" 'game' '--picture', "$Out/game.png", '--seconds', '4'
-Assert 'the exported game' ($run.Code -eq 0 -and (Test-Path "$Out/game.png")) "code $($run.Code), $($run.Errors)"
-Test-Report 'exported' $Expected
+Assert 'the packaged game' ($run.Code -eq 0 -and (Test-Path "$Out/game.png")) "code $($run.Code), $($run.Errors)"
+Test-Report 'packaged' $Expected
+
+Test-Refusal 'playing code of a stranger' 'never built on this computer' @(@{ do = 'play' })
+Test-Refusal 'packaging code of a stranger' 'never built on this computer' @(@{ do = 'package'; path = "$Out/Game" })
+Test-Refusal 'a game that begins nowhere' 'Start: ' @(@{ do = 'code' }, @{ do = 'package'; path = "$Out/Game"; options = @{ Start = 'Nowhere' } })
 
 if ($Wrong.Count) { exit 1 }
 Write-Host 'every feature works, in the Editor and in a game of its own'

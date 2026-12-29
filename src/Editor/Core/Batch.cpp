@@ -281,8 +281,8 @@ namespace IzEngine::Editor
 	// Time goes on only with Act, always as fast as it can.
 	json Batch::Play(const json& step)
 	{
-		if (Work.Code.Exists() && Work.Code.IsTrusted() && Work.Code.IsStale())
-			throw std::runtime_error("the code has changed since it was built; build it first");
+		if (const std::string refusal = Work.Code.Refusal(); !refusal.empty())
+			throw std::runtime_error(refusal);
 
 		Work.StartGame(step.contains("camera") ? std::optional(CameraFrom(step)) : std::nullopt);
 		Work.Paused = true;
@@ -456,6 +456,12 @@ namespace IzEngine::Editor
 			Work.Export(step.at("exporter").get<std::string>(), request);
 			settle();
 			return {};
+		}
+		if (what == "package")
+		{
+			Work.Package.Make(Resolve(step.at("path").get<std::string>()), step.value("options", json::object()));
+			settle();
+			return { { "program", Work.Package.Last().generic_string() } };
 		}
 		if (what == "command")
 		{

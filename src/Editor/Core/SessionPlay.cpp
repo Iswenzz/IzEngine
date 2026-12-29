@@ -32,20 +32,35 @@ namespace IzEngine::Editor
 		return File.stem().string();
 	}
 
-	// With the code as it is now. What does not compile is not played.
 	void Session::BuildAndStart(const std::optional<Camera>& from)
 	{
-		if (!Code.Exists() || !Code.IsTrusted() || !Code.IsStale())
+		WithCode("play", [this, from] { StartGame(from); }, false);
+	}
+
+	// Goes on with the code as it is now, and not at all with what does not compile. Whoever opened somebody else's
+	// game is asked first, instead of being shown one in which nothing happens.
+	void Session::WithCode(const std::string& then, std::function<void()> action, bool needed)
+	{
+		if (Code.Refusal().empty())
 		{
-			StartGame(from);
+			action();
 			return;
 		}
-		Code.Build(
-			[this, from](bool good)
-			{
-				if (good)
-					StartGame(from);
-			});
+		const auto build = [this, action]
+		{
+			Code.Build(
+				[action](bool good)
+				{
+					if (good)
+						action();
+				});
+		};
+		if (Code.IsTrusted())
+			build();
+		else if (AskCode)
+			AskCode(then, build, needed ? std::function<void()>() : action);
+		else
+			Notify(std::format("This game cannot go on: {}", Code.Refusal()), true);
 	}
 
 	void Session::StopGame()

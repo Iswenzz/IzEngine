@@ -1,6 +1,7 @@
 #pragma once
 #include "Editor/Panels/ContentBrowser.hpp"
 #include "Editor/Panels/Outliner.hpp"
+#include "Editor/Panels/PackagePanel.hpp"
 #include "Editor/Panels/Panels.hpp"
 #include "Editor/Viewport/Viewport.hpp"
 
@@ -42,7 +43,7 @@ namespace IzEngine::Editor
 		std::string SearchText;
 		int SearchAt = 0;
 		std::string LayoutName;
-		std::string Exporting; // The exporter whose options are being asked for.
+		std::map<uint64_t, uint64_t> Waits; // The jobs somebody waits for, each with its notification.
 		float ContentScale = 1.0f;
 		std::vector<std::filesystem::path> Recent;
 		std::filesystem::path Known;
@@ -61,8 +62,8 @@ namespace IzEngine::Editor
 		void DrawToolbar();
 		void DrawStatus();
 		void DrawQuestions();
-		void DrawExport();
-		void Export(const Exporter& exporter, const nlohmann::json& options);
+		void DrawPlatforms();
+		void ShowJobs();
 		void DrawSearch();
 		std::filesystem::path LayoutFile(const std::string& name) const;
 	};

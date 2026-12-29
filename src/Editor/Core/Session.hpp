@@ -1,5 +1,6 @@
 #pragma once
 #include "GameCode.hpp"
+#include "GamePackage.hpp"
 
 #include "Engine/Play/Game.hpp"
 #include "Engine/Plugins/Editor.hpp"
@@ -13,6 +14,9 @@ namespace IzEngine::Editor
 	{
 		std::string Text;
 		bool Error = false;
+		std::vector<std::pair<std::string, std::function<void()>>>
+			Actions;				 // What the user may do about it, as buttons.
+		std::function<bool()> Holds; // There is no need to tell it any longer once this is no longer so.
 	};
 
 	enum class GizmoTool : int
@@ -51,6 +55,8 @@ namespace IzEngine::Editor
 	};
 
 	// AskUnsaved runs the action when the answer allows it. The question goes away unanswered once it no longer holds.
+	// AskCode is for code that came with somebody else's scene: whether to build it, or to go on without it if that is
+	// possible.
 	class Session : public IEditor
 	{
 	public:
@@ -74,9 +80,12 @@ namespace IzEngine::Editor
 		std::function<bool()> IsAsking;
 		std::function<void(const Notice& notice)> OnNotify;
 		std::function<void(const std::string& question, std::function<void(const std::filesystem::path&)> action)>
-			AskFile; // The question is "Open", "Add" or "Save".
+			AskFile; // The question is "Open", "Add", "Save" or "Package".
+		std::function<void(const std::string& then, std::function<void()> build, std::function<void()> without)>
+			AskCode;
 		std::function<void()> SceneReplaced;
 		GameCode Code;
+		GamePackage Package;
 		bool IsHeard = false;	 // Whether sounds come out of the speakers.
 		bool KeepsConfig = true; // Not for a script, which brings settings of its own.
 
@@ -98,6 +107,7 @@ namespace IzEngine::Editor
 		bool IsChanged() const override;
 		void Export(const std::string& exporter, const ExportRequest& request) override;
 		void Notify(const std::string& text, bool error = false) override;
+		void Notify(Notice notice);
 		std::string ErrorSince(size_t noticed) const;
 		void ShowPanel(const std::string& name) override;
 		void RunCommand(const std::string& name, const std::vector<std::string>& arguments = {}) override;
@@ -109,6 +119,7 @@ namespace IzEngine::Editor
 		void ToggleSelected(World::EntityId id);
 		void Frame(const Assets::Bounds& bounds);
 		void FrameStart();
+		static Camera StartOf(const World::Scene& scene, Camera view = {});
 
 		void LookFrom(const vec3& side);
 
@@ -156,6 +167,7 @@ namespace IzEngine::Editor
 		std::string SceneName() const;
 		void StartGame(const std::optional<Camera>& from = {});
 		void BuildAndStart(const std::optional<Camera>& from = {});
+		void WithCode(const std::string& then, std::function<void()> action, bool needed);
 		void StopGame();
 		void Listen(const std::string& sound);
 		bool IsListening(const std::string& sound) const;

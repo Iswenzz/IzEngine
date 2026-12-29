@@ -242,6 +242,59 @@ TEST_F(UITest, CollapsesAWindowToTheEdge)
 	EXPECT_EQ(right->RenderPosition.x, place);
 }
 
+static void ClickAt(const ImVec2& place, const std::function<void()>& draw)
+{
+	ImGui::GetIO().AddMousePosEvent(place.x, place.y);
+	draw();
+	for (const bool down : { true, false })
+	{
+		ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+		draw();
+	}
+}
+
+// Slow work stands there with a bar and a way to end it, whatever else is told meanwhile.
+TEST_F(UITest, KeepsANotificationThatStays)
+{
+	if (!Start({ .Overlay = false }))
+		GTEST_SKIP() << "no graphics device here";
+
+	Notifications::Clear();
+	int cancelled = 0;
+	int read = 0;
+	const uint64_t stays = Notifications::Push({ .Message = "Packaging",
+		.Time = -1.0, // It has slid in already.
+		.Duration = Notifications::Stays,
+		.Buttons = { { "Cancel", [&cancelled] { cancelled++; } } },
+		.Progress = 0.5f });
+	for (size_t i = 0; i < Notifications::Max * 2; i++)
+		Notifications::Push("news");
+	EXPECT_EQ(Notifications::List.size(), Notifications::Max);
+	ASSERT_TRUE(Notifications::Find(stays));
+
+	std::erase_if(Notifications::List, [stays](const Notification& one) { return one.ID != stays; });
+	const uint64_t told = Notifications::Push(
+		{ .Message = "Done", .Time = -1.0, .Duration = 60.0f, .Buttons = { { "Read", [&read] { read++; } } } });
+	Draw(4);
+	const auto press = [](uint64_t id)
+	{
+		const ImGuiWindow* window = ImGui::FindWindowByName(std::format("##notification{}", id).c_str());
+		ASSERT_TRUE(window && window->Active);
+		const float font = ImGui::GetFontSize();
+		ClickAt(ImVec2(window->Pos.x + font * 1.5f, window->Pos.y + window->Size.y - font), [] { Draw(); });
+	};
+	press(stays);
+	EXPECT_EQ(cancelled, 1);
+	EXPECT_TRUE(Notifications::Find(stays));
+
+	press(told);
+	EXPECT_EQ(read, 1);
+	EXPECT_FALSE(Notifications::Find(told));
+
+	Notifications::Dismiss(stays);
+	EXPECT_TRUE(Notifications::List.empty());
+}
+
 // One bar at the bottom, below the strips at the sides, with or without windows in it.
 TEST_F(UITest, KeepsAFooterInTheBottomStrip)
 {

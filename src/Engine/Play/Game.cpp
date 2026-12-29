@@ -152,6 +152,7 @@ namespace IzEngine::Play
 		Chosen.Prefabs->Recall();
 		Chosen.Here = false;
 		Steps = 0;
+		Changes++;
 		Start();
 	}
 
@@ -173,6 +174,12 @@ namespace IzEngine::Play
 	float Game::Time() const
 	{
 		return static_cast<float>(static_cast<double>(Steps) * StepTime);
+	}
+
+	// How often it went on in another scene.
+	uint32_t Game::Entered() const
+	{
+		return Changes;
 	}
 
 	// Where this picture is between the last two steps, from zero to one.

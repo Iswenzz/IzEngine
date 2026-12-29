@@ -87,6 +87,7 @@ namespace IzEngine::Play
 		const GameOptions& Options() const;
 		const Physics::Solver* Solver() const;
 		float Time() const;
+		uint32_t Entered() const;
 		float Blend() const;
 
 		World::Entity* Player() const;
@@ -128,6 +129,7 @@ namespace IzEngine::Play
 		std::set<std::string, std::less<>> Held;
 		std::set<std::string, std::less<>> Fresh; // Pressed since the last step.
 		uint64_t Steps = 0;
+		uint32_t Changes = 0;
 		float Behind = 0.0f; // Time that is not a whole step yet.
 		Scope<World::Scene> Next;
 		std::map<float, Ref<Physics::Shape>> Balls; // By their radius.

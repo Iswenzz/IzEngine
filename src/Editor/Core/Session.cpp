@@ -12,7 +12,7 @@ namespace IzEngine::Editor
 	using World::Entity;
 	using World::EntityId;
 
-	Session::Session(Scope<Render::SceneRenderer> renderer) : Code(*this), Painter(std::move(renderer))
+	Session::Session(Scope<Render::SceneRenderer> renderer) : Code(*this), Package(*this), Painter(std::move(renderer))
 	{
 		Assets::Shapes::AddTo(Current.Library);
 		Steps.Clear();
@@ -153,29 +153,36 @@ namespace IzEngine::Editor
 
 	void Session::FrameStart()
 	{
-		for (World::Component* component : Current.Of(World::CameraComponent::TypeName))
+		View = StartOf(Current, View);
+	}
+
+	// That camera, put where the scene begins.
+	Camera Session::StartOf(const World::Scene& scene, Camera view)
+	{
+		for (const World::Component* component : scene.Of(World::CameraComponent::TypeName))
 		{
-			const auto& camera = *static_cast<World::CameraComponent*>(component->Object());
+			const auto& camera = *static_cast<const World::CameraComponent*>(component->Object());
 			if (!camera.Start)
 				continue;
 
 			const World::Transform place = World::Transform::FromMatrix(component->Owner->World());
-			View.Position = place.Position;
-			View.Rotation = place.Rotation;
-			return;
+			view.Position = place.Position;
+			view.Rotation = place.Rotation;
+			return view;
 		}
-		const Assets::Bounds bounds = Current.Bounds();
+		const Assets::Bounds bounds = scene.Bounds();
 		if (!Assets::BoundsMath::Valid(bounds))
 		{
-			View.Position = vec3(4.0f, 3.0f, 5.0f);
-			View.LookAt(vec3(0.0f));
-			return;
+			view.Position = vec3(4.0f, 3.0f, 5.0f);
+			view.LookAt(vec3(0.0f));
+			return view;
 		}
 		const vec3 center = Assets::BoundsMath::Center(bounds);
 		const float radius = Assets::BoundsMath::Radius(bounds);
 
-		View.Position = center + vec3(0.35f, 0.30f, 0.35f) * radius;
-		View.LookAt(center);
+		view.Position = center + vec3(0.35f, 0.30f, 0.35f) * radius;
+		view.LookAt(center);
+		return view;
 	}
 
 	void Session::LookFrom(const vec3& side)
@@ -257,8 +264,13 @@ namespace IzEngine::Editor
 
 	void Session::Notify(const std::string& text, bool error)
 	{
-		Log::WriteLine(error ? Channel::Error : Channel::Info, "{}", text);
-		Notices.push_back({ text, error });
+		Notify(Notice{ .Text = text, .Error = error });
+	}
+
+	void Session::Notify(Notice notice)
+	{
+		Log::WriteLine(notice.Error ? Channel::Error : Channel::Info, "{}", notice.Text);
+		Notices.push_back(std::move(notice));
 		Noticed++;
 
 		if (Notices.size() > 200)

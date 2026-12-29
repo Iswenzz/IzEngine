@@ -23,8 +23,11 @@ namespace IzEngine::Editor
 		std::filesystem::path Folder() const; // None for a scene that is not saved.
 		bool Exists() const;
 		bool IsStale() const;
+		bool FitsEngine() const;
 		bool IsTrusted() const;
+		bool IsLoaded() const;
 		bool IsBuilding() const;
+		std::string Refusal() const;
 		const CodeReport& Last() const;
 
 		void Create();

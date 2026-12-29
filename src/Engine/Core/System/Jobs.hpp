@@ -44,6 +44,7 @@ namespace IzEngine
 		std::vector<std::string> Plugins;
 		std::function<void(JobContext&)> Work;
 		std::function<void(JobState, const std::string& error)> Done; // Last, on the main thread, whatever the outcome.
+		bool InFront = false; // Somebody waits for it: the Editor says so where they look, and lets them end it.
 	};
 
 	class API Job
@@ -52,6 +53,7 @@ namespace IzEngine
 		uint64_t Id = 0;
 		std::string Name;
 		std::vector<std::string> Plugins;
+		bool InFront = false;
 
 		JobState State() const;
 		float Progress() const;

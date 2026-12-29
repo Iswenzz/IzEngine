@@ -51,6 +51,22 @@ namespace IzEngine::Editor
 					{ "Don't save", action }, { "Cancel", {} } },
 				holds });
 		};
+		Work.AskCode =
+			[this](const std::string& then, const std::function<void()>& build, const std::function<void()>& without)
+		{
+			Question question{ .Title = "Build this game first?",
+				.Text =
+					std::format("{} is a game with C++ code that was never built on this computer. Without it, nothing "
+								"in it happens.\n\nBuild it only if you trust whoever wrote it: it may do anything "
+								"that your own programs can. It is in {}",
+						Work.File.filename().string(), Work.Code.Folder().string()),
+				.Answers = { { std::format("Build and {}", then), build } },
+				.Holds = [this, file = Work.File] { return Work.File == file && !Work.Code.IsBuilding(); } };
+			if (without)
+				question.Answers.emplace_back("Go on without it", without);
+			question.Answers.emplace_back("Cancel", std::function<void()>());
+			Ask(std::move(question));
+		};
 		Docking::Footer = [this] { DrawStatus(); };
 		Work.IsAsking = [this] { return !Questions.empty(); };
 		Work.AskFile =
@@ -62,7 +78,11 @@ namespace IzEngine::Editor
 				Notifications::Push(notice.Text, NotificationLevel::Error, 12.0f, 0.0f,
 					[this] { Work.ShowPanel("Output Log"); });
 			else
-				Notifications::Push(notice.Text, NotificationLevel::Success, 5.0f);
+				Notifications::Push({ .Message = notice.Text,
+					.Level = NotificationLevel::Success,
+					.Duration = notice.Actions.empty() ? 5.0f : 20.0f,
+					.Buttons = notice.Actions,
+					.Holds = notice.Holds });
 		};
 		Controls::PickAsset = [this](const char* id, const std::string& kind, std::string& value, bool readOnly)
 		{ return AssetPicker::Draw(id, kind, value, Work, readOnly); };
@@ -122,6 +142,7 @@ namespace IzEngine::Editor
 		SaveSettings();
 		Panel::Host = nullptr;
 		Work.AskUnsaved = {};
+		Work.AskCode = {};
 		Work.IsAsking = {};
 		Work.AskFile = {};
 		Work.SceneReplaced = {};
@@ -157,6 +178,7 @@ namespace IzEngine::Editor
 		add(CreateScope<JobsPanel>());
 		add(CreateScope<PluginsPanel>(Work));
 		add(CreateScope<PreferencesPanel>(Work));
+		add(CreateScope<PackagePanel>(Work));
 		add(CreateScope<ControlsPanel>());
 	}
 
@@ -308,6 +330,7 @@ namespace IzEngine::Editor
 		menu("Play",
 			{ { "Play.Start", "Play.Here" }, { "Play.Pause", "Play.Stop" },
 				{ "Code.New", "Code.Build", "Code.Show" } });
+		menu("Platforms", { { "Package.Make", "Package.Start", "Package.Show" }, { "Package.Settings" } });
 		menu("Window", { { "Editor.ResetLayout", "Editor.SaveLayout" } });
 		menu("Tools", { { "Editor.Search" }, { "Editor.MCP" } });
 		menu("Help", { { "Editor.Controls" } });
@@ -432,6 +455,14 @@ namespace IzEngine::Editor
 		if (question == "Save")
 			path = Dialog::Save("Save scene", { { "Scene", "*.iz" } },
 				Work.File.empty() ? Work.Project / "Untitled.iz" : Work.File);
+		else if (question == "Package")
+		{
+			const std::string last = Session::Setting(Work.Settings("Package"), "Folder", std::string());
+			path = Dialog::Folder(std::format("Package for {} into", GamePackage::Platform),
+				!last.empty()			? std::filesystem::path(last)
+					: Work.File.empty() ? Work.Project
+										: Work.File.parent_path());
+		}
 		else
 		{
 			std::vector<std::pair<std::string, std::string>> kinds = { { "Scenes", "*.iz" } };
@@ -520,6 +551,7 @@ namespace IzEngine::Editor
 
 		DrawSearch();
 		DrawQuestions();
+		ShowJobs();
 
 		if (!Scene->IsBusy())
 		{

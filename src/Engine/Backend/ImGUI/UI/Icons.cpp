@@ -36,6 +36,7 @@ namespace IzEngine
 			{ "crosshairs", ICON_FA_CROSSHAIRS },
 			{ "cube", ICON_FA_CUBE },
 			{ "cubes", ICON_FA_CUBES },
+			{ "desktop", ICON_FA_DESKTOP },
 			{ "database", ICON_FA_DATABASE },
 			{ "dice", ICON_FA_DICE },
 			{ "download", ICON_FA_DOWNLOAD },

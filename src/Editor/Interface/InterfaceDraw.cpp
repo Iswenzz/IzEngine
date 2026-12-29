@@ -1,7 +1,6 @@
 #include "Interface.hpp"
 
 #include "Engine/Backend/ImGUI/Common.hpp"
-#include "Engine/Core/System/Dialog.hpp"
 #include "Engine/Core/System/Jobs.hpp"
 #include "Engine/Core/System/Window.hpp"
 #include "Engine/Renderer/Renderer.hpp"
@@ -25,22 +24,6 @@ namespace IzEngine::Editor
 				ImGui::Separator();
 				if (ImGui::MenuItem("Forget them"))
 					Recent.clear();
-				ImGui::EndMenu();
-			}
-			if (ImGui::BeginMenu("Export", !Registry::All<Exporter>().empty()))
-			{
-				for (const Registered<Exporter>& exporter : Registry::All<Exporter>())
-				{
-					const std::string refusal = exporter.Item->Refusal(Work.Scene());
-					if (ImGui::MenuItem(exporter.Item->Label.c_str(), nullptr, false, refusal.empty()))
-					{
-						if (exporter.Item->Options().empty())
-							Export(*exporter.Item, {});
-						else
-							Exporting = exporter.Item->Name;
-					}
-					Controls::Tip(refusal);
-				}
 				ImGui::EndMenu();
 			}
 		}
@@ -139,7 +122,8 @@ namespace IzEngine::Editor
 			for (const Registered<MenuItem>& item : Registry::All<MenuItem>())
 			{
 				const std::string name = item.Item->Path.substr(0, item.Item->Path.find('/'));
-				if (!std::ranges::contains(names, name) && name != "Window" && name != "Tools" && name != "Help")
+				if (!std::ranges::contains(names, name) && name != "Window" && name != "Tools" && name != "Help"
+					&& name != "Platforms")
 					names.push_back(name);
 			}
 			names.insert(names.end(), { "Window", "Tools", "Help" });
@@ -232,6 +216,7 @@ namespace IzEngine::Editor
 			for (const char* command : { "Play.Start", "Play.Pause", "Play.Stop" })
 				button(command, false);
 
+			DrawPlatforms();
 			ImGui::SameLine(ImGui::GetWindowWidth() - three - ImGui::GetStyle().WindowPadding.x);
 			button("Editor.Search", false);
 			button("Editor.Plugins", false);
@@ -242,6 +227,50 @@ namespace IzEngine::Editor
 		}
 		ImGui::End();
 		ImGui::PopStyleColor();
+	}
+
+	// Where a game is made into a program.
+	void Interface::DrawPlatforms()
+	{
+		if (Controls::TextButton(Theme::Icon("desktop"), "Platforms", "Makes a program of this game"))
+			ImGui::OpenPopup("##platforms");
+		if (!ImGui::BeginPopup("##platforms"))
+			return;
+
+		ImGui::SeparatorText(GamePackage::Platform);
+		DrawMenu("Platforms");
+		ImGui::EndPopup();
+	}
+
+	// What somebody waits for stands in front as long as it runs. The strip at the bottom is easily overlooked.
+	void Interface::ShowJobs()
+	{
+		std::set<uint64_t> running;
+		for (const Ref<Job>& job : Jobs::List())
+		{
+			if (!job->InFront || job->IsOver())
+				continue;
+
+			running.insert(job->Id);
+			if (!Waits.contains(job->Id))
+				Waits[job->Id] = Notifications::Push({ .Duration = Notifications::Stays,
+					.Buttons = { { "Cancel", [job] { job->Cancel(); } },
+						{ "Output Log", [this] { Work.ShowPanel("Output Log"); } } } });
+
+			if (Notification* shown = Notifications::Find(Waits[job->Id]))
+			{
+				shown->Message = job->Text().empty() ? job->Name : std::format("{}\n{}", job->Name, job->Text());
+				shown->Progress = job->Progress();
+			}
+		}
+		std::erase_if(Waits,
+			[&](const auto& wait)
+			{
+				if (running.contains(wait.first))
+					return false;
+				Notifications::Dismiss(wait.second);
+				return true;
+			});
 	}
 
 	// From the right end of the bar at the bottom, towards the windows that are put away in it.
@@ -302,60 +331,8 @@ namespace IzEngine::Editor
 		}
 	}
 
-	void Interface::Export(const Exporter& exporter, const nlohmann::json& options)
-	{
-		ExportRequest request;
-		request.Path = exporter.Extension.empty()
-			? Dialog::Folder("Export to")
-			: Dialog::Save("Export", { { exporter.Label, "*" + exporter.Extension } },
-				  Work.Project / ("scene" + exporter.Extension));
-		if (options.is_object())
-			request.Options = options;
-		if (!request.Path.empty())
-			Work.Export(exporter.Name, request);
-	}
-
-	// What an exporter wants to know first. It is kept for the next time.
-	void Interface::DrawExport()
-	{
-		const Exporter* exporter = Exporting.empty() ? nullptr : Registry::Find<Exporter>(Exporting);
-		if (!exporter)
-			return;
-
-		const std::string title = std::format("Export {}###export", exporter->Label);
-		if (!ImGui::IsPopupOpen(title.c_str()))
-			ImGui::OpenPopup(title.c_str());
-
-		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-		ImGui::SetNextWindowSize(ImVec2(Theme::Px(420.0f), 0.0f));
-		if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_NoResize))
-			return;
-
-		nlohmann::json& options = Work.Settings("Export")[exporter->Name];
-		if (Controls::BeginProperties("##options"))
-		{
-			Controls::Values(exporter->Options(), options);
-			Controls::EndProperties();
-		}
-		ImGui::Spacing();
-		ImGui::PushStyleColor(ImGuiCol_Button, Theme::Accent());
-		const bool go = ImGui::Button("Export", ImVec2(Theme::Px(110.0f), 0.0f));
-		ImGui::PopStyleColor();
-
-		ImGui::SameLine();
-		if (go || ImGui::Button("Cancel", ImVec2(Theme::Px(110.0f), 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
-		{
-			ImGui::CloseCurrentPopup();
-			Exporting.clear();
-			if (go)
-				Export(*exporter, options);
-		}
-		ImGui::EndPopup();
-	}
-
 	void Interface::DrawQuestions()
 	{
-		DrawExport();
 		if (!LayoutName.empty())
 			ImGui::OpenPopup("Save layout###layout");
 

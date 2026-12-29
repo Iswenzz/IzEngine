@@ -7,8 +7,8 @@ target_sources(Editor PRIVATE
 	Commands.cpp
 	GameCode.hpp
 	GameCode.cpp
-	GameExport.hpp
-	GameExport.cpp
+	GamePackage.hpp
+	GamePackage.cpp
 	Session.hpp
 	Session.cpp
 	SessionEntities.cpp

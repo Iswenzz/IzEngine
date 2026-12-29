@@ -165,7 +165,7 @@ To let a component do something in a game, make it a [behaviour](games.md#code) 
 | `Bake` | Light baked into the vertices of one placement |
 | `Attachment` | Any other data, such as the heights of a terrain |
 
-`Cube`, `Sphere`, `Cylinder`, `Ramp` and `Plane` are always there in the Editor and in an exported game, as
+`Cube`, `Sphere`, `Cylinder`, `Ramp` and `Plane` are always there in the Editor and in a packaged game, as
 `engine/Cube` and so on. `Assets::Shapes` makes the same ones, in any size, for a program of your own.
 
 Assets are made with `Assets::Mesh::Create()` and the like, and shared by `Ref`. The renderer sends them to the graphics
@@ -280,4 +280,4 @@ Ref<World::Scene> Unpack(const std::filesystem::path& file, JobContext& job)
 }
 ```
 
-`File > Export > Game` writes one for you: see [Games](games.md#exporting).
+`Platforms > Package Project` writes one for you: see [Games](games.md#packaging).

@@ -11,6 +11,8 @@ namespace IzEngine
 	constexpr float RoundingScale = 0.25f;
 	constexpr float MinWidthScale = 9.0f;
 	constexpr float MaxWidthScale = 28.0f;
+	constexpr float BusyWidthScale = 20.0f;
+	constexpr float BarScale = 0.3f;
 
 	constexpr float SlideTime = 0.25f;
 	constexpr float StackSpeed = 12.0f;
@@ -35,18 +37,40 @@ namespace IzEngine
 	void Notifications::Push(const std::string& message, NotificationLevel level, float duration, float delay,
 		std::function<void()> onClick)
 	{
-		if (message.empty())
-			return;
+		if (!message.empty())
+			Push({ .Message = message,
+				.Level = level,
+				.Time = std::max(0.0f, delay),
+				.Duration = duration,
+				.OnClick = std::move(onClick) });
+	}
 
+	// Its time is counted from now. The oldest makes room, unless it is one that stays.
+	uint64_t Notifications::Push(Notification notification)
+	{
 		while (List.size() >= Max)
-			List.erase(List.begin());
+		{
+			const auto oldest =
+				std::ranges::find_if(List, [](const Notification& one) { return one.Duration != Stays; });
+			if (oldest == List.end())
+				break;
+			List.erase(oldest);
+		}
+		notification.ID = ++LastID;
+		notification.Time += UI::Time();
+		List.push_back(std::move(notification));
+		return LastID;
+	}
 
-		List.push_back({ .ID = ++LastID,
-			.Message = message,
-			.Level = level,
-			.Time = UI::Time() + std::max(0.0f, delay),
-			.Duration = duration,
-			.OnClick = std::move(onClick) });
+	Notification* Notifications::Find(uint64_t id)
+	{
+		const auto it = std::ranges::find(List, id, &Notification::ID);
+		return it != List.end() ? &*it : nullptr;
+	}
+
+	void Notifications::Dismiss(uint64_t id)
+	{
+		std::erase_if(List, [id](const Notification& notification) { return notification.ID == id; });
 	}
 
 	void Notifications::Clear()
@@ -72,7 +96,9 @@ namespace IzEngine
 				continue;
 
 			const vec2 text = ImGui::CalcTextSize(notification.Message.c_str(), nullptr, false, wrap);
-			const vec2 size = { std::max(text.x + padding * 2 + accent, font * MinWidthScale), text.y + padding * 2 };
+			const float least = font * (notification.Progress ? BusyWidthScale : MinWidthScale);
+			const vec2 size = { std::max(text.x + padding * 2 + accent, least),
+				text.y + padding * 2 + Below(notification) };
 
 			if (notification.Slot < 0.0f)
 				notification.Slot = target;
@@ -80,23 +106,33 @@ namespace IzEngine
 				notification.Slot +=
 					(target - notification.Slot) * std::clamp(UI::DeltaTime() * StackSpeed, 0.0f, 1.0f);
 
-			if (Draw(notification, size, wrap, Fade(notification, time)))
-			{
+			if (Draw(notification, size, wrap, Fade(notification, time), action) && notification.Duration != Stays)
 				notification.Duration = 0.0f;
-				action = notification.OnClick;
-			}
 			target += size.y + font * SpacingScale;
 		}
-		std::erase_if(List, [time](const Notification& notification)
-			{ return time > notification.Time + notification.Duration; });
+		std::erase_if(List,
+			[time](const Notification& notification) {
+				return time > notification.Time + notification.Duration
+					|| (notification.Holds && !notification.Holds());
+			});
 
 		// Last, since it may push another.
 		if (action)
 			action();
 	}
 
-	// A window of its own, in front of all others, so that a click on it goes nowhere else. True for that click.
-	bool Notifications::Draw(const Notification& notification, const vec2& size, float wrap, float alpha)
+	// The height of what it has besides its text.
+	float Notifications::Below(const Notification& notification)
+	{
+		const float gap = ImGui::GetFontSize() * PaddingScale;
+		return (notification.Progress ? gap + ImGui::GetFontSize() * BarScale : 0.0f)
+			+ (notification.Buttons.empty() ? 0.0f : gap + ImGui::GetFrameHeight());
+	}
+
+	// A window of its own, in front of all others, so that a click on it goes nowhere else. True for that click, with
+	// what it asks for.
+	bool Notifications::Draw(const Notification& notification, const vec2& size, float wrap, float alpha,
+		std::function<void()>& action)
 	{
 		const float font = ImGui::GetFontSize();
 		const float margin = font * MarginScale;
@@ -133,7 +169,47 @@ namespace IzEngine
 		draw->AddText(nullptr, 0.0f, topLeft + vec2(accent + padding, padding), WithAlpha(NotificationText, alpha),
 			notification.Message.c_str(), nullptr, wrap);
 
-		const bool clicked = ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+		const float left = accent + padding;
+		float at = size.y - Below(notification) - padding;
+		if (notification.Progress)
+		{
+			// Without a number, a part of the bar runs along it.
+			const float wide = size.x - left - padding;
+			const float done = std::clamp(*notification.Progress, 0.0f, 1.0f);
+			const float run = static_cast<float>(std::fmod(UI::Time() * 0.6, 1.0)) * 1.3f - 0.3f;
+			const float from = done > 0.0f ? 0.0f : std::max(run, 0.0f);
+			const float to = done > 0.0f ? done : std::min(run + 0.3f, 1.0f);
+
+			at += padding;
+			const vec2 bar = topLeft + vec2(left, at);
+			const float thick = font * BarScale;
+			draw->AddRectFilled(bar, bar + vec2(wide, thick), WithAlpha(NotificationBorder, alpha), thick * 0.5f);
+			draw->AddRectFilled(bar + vec2(wide * from, 0.0f), bar + vec2(wide * to, thick),
+				WithAlpha(Accent(notification.Level), alpha), thick * 0.5f);
+			at += thick;
+		}
+		bool clicked = false;
+		if (!notification.Buttons.empty())
+		{
+			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, std::max(alpha, 0.01f));
+			ImGui::SetCursorPos(vec2(left, at + padding));
+			for (const auto& [label, run] : notification.Buttons)
+			{
+				if (ImGui::Button(label.c_str()))
+				{
+					clicked = true;
+					action = run;
+				}
+				ImGui::SameLine();
+			}
+			ImGui::PopStyleVar();
+		}
+		if (!clicked && !ImGui::IsAnyItemHovered() && ImGui::IsWindowHovered()
+			&& ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+		{
+			clicked = true;
+			action = notification.OnClick;
+		}
 		ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
 		ImGui::End();
 		return clicked;

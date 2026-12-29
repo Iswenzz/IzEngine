@@ -52,19 +52,23 @@ namespace IzEngine
 		wc.hInstance = GetModuleHandleW(nullptr);
 		wc.hIcon = LoadProgramIcon(wc.hInstance);
 		wc.hCursor = LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_ARROW));
-		wc.hbrBackground = desc.Dark ? CreateSolidBrush(DarkCaption) : nullptr;
+		wc.hbrBackground = desc.Fullscreen ? static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH))
+			: desc.Dark					   ? CreateSolidBrush(DarkCaption)
+										   : nullptr;
 		wc.lpszClassName = L"IzEngine";
 		RegisterClassExW(&wc);
 
-		RECT area = { 0 };
-		SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+		const bool fills = desc.Fullscreen && !desc.Hidden;
+		RECT area = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+		if (!fills)
+			SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
 		const LONG roomWidth = area.right - area.left;
 		const LONG roomHeight = area.bottom - area.top;
-		const LONG width = desc.Hidden ? desc.Width : std::min<LONG>(desc.Width, roomWidth);
-		const LONG height = desc.Hidden ? desc.Height : std::min<LONG>(desc.Height, roomHeight);
+		const LONG width = fills ? roomWidth : desc.Hidden ? desc.Width : std::min<LONG>(desc.Width, roomWidth);
+		const LONG height = fills ? roomHeight : desc.Hidden ? desc.Height : std::min<LONG>(desc.Height, roomHeight);
 
 		const HWND hwnd = CreateWindowExW(0, wc.lpszClassName, Unicode::Widen(desc.Title).c_str(),
-			desc.Hidden ? WS_POPUP : WS_OVERLAPPEDWINDOW, area.left + (roomWidth - width) / 2,
+			desc.Hidden || fills ? WS_POPUP : WS_OVERLAPPEDWINDOW, area.left + (roomWidth - width) / 2,
 			area.top + (roomHeight - height) / 2, width, height, nullptr, nullptr, wc.hInstance, nullptr);
 		if (!hwnd)
 		{

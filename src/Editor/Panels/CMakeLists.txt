@@ -5,5 +5,7 @@ target_sources(Editor PRIVATE
 	Details.cpp
 	Outliner.hpp
 	Outliner.cpp
+	PackagePanel.hpp
+	PackagePanel.cpp
 	Panels.hpp
 	Panels.cpp)
