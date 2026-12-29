@@ -2,10 +2,26 @@
 
 #include "Engine/Core/Application/Application.hpp"
 #include "Engine/Core/IO/VFS.hpp"
+#include "Engine/Core/System/System.hpp"
 
 #ifdef BUILD_SCENE
 	#include "Engine/Renderer/__test__/Flip/Flip.hpp"
 #endif
+
+// Several of these can run at once, so each keeps its temporary files in a folder of its own.
+static std::filesystem::path OwnTemp()
+{
+	const std::string name = std::format("IzEngine.Tests.{}", IzEngine::System::ProcessId());
+	const std::filesystem::path folder = std::filesystem::temp_directory_path() / name;
+	std::filesystem::create_directories(folder);
+
+#ifdef PLATFORM_WINDOWS
+	_wputenv_s(L"TMP", folder.c_str());
+#else
+	setenv("TMPDIR", folder.c_str(), 1);
+#endif
+	return folder;
+}
 
 int main(int argc, char** argv)
 {
@@ -22,5 +38,11 @@ int main(int argc, char** argv)
 			if (OnEvent)
 				OnEvent(event);
 		});
-	return RUN_ALL_TESTS();
+
+	const std::filesystem::path temp = OwnTemp();
+	const int result = RUN_ALL_TESTS();
+
+	std::error_code ec;
+	std::filesystem::remove_all(temp, ec);
+	return result;
 }
