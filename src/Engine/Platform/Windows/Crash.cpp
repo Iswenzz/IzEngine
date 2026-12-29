@@ -10,7 +10,6 @@
 #include <fstream>
 
 // What crashpad reads from the CPADinfo section of every loaded module (crashpad_info.h, version 1).
-// Its own copy lives inside sentry.dll, out of reach.
 struct CrashpadInfo
 {
 	uint32_t Signature;
@@ -35,6 +34,17 @@ struct CrashpadRange
 	uint64_t Size;
 };
 
+#ifdef SENTRY_BUILD_STATIC
+// As in crashpad_info.h, which vcpkg does not install.
+namespace crashpad
+{
+	struct CrashpadInfo
+	{
+		static CrashpadInfo* GetCrashpadInfo();
+	};
+}
+#endif
+
 namespace IzEngine
 {
 	constexpr int RetentionDays = 30;
@@ -51,9 +61,21 @@ namespace IzEngine
 	static std::array<CrashpadRange, 64> Ranges = {};
 	static std::atomic<size_t> RangeCount = 0;
 
-#pragma section("CPADinfo", read, write)
-	__declspec(allocate("CPADinfo")) static CrashpadInfo Info = { CrashpadSignature, sizeof(CrashpadInfo), 1,
-		IndirectMemoryCap, 0, 0, 0, CrashpadEnabled, 0, Ranges.data(), nullptr, nullptr, nullptr };
+	// Crashpad reads one of these in each module. With sentry inside this one, that is sentry's own.
+#ifdef SENTRY_BUILD_STATIC
+	static CrashpadInfo* ModuleInfo()
+	{
+		return reinterpret_cast<CrashpadInfo*>(crashpad::CrashpadInfo::GetCrashpadInfo());
+	}
+#else
+	#pragma section("CPADinfo", read, write)
+	__declspec(allocate("CPADinfo")) static CrashpadInfo Info = { CrashpadSignature, sizeof(CrashpadInfo), 1 };
+
+	static CrashpadInfo* ModuleInfo()
+	{
+		return &Info;
+	}
+#endif
 
 	static LPTOP_LEVEL_EXCEPTION_FILTER WINAPI LockedSetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER)
 	{
@@ -92,6 +114,11 @@ namespace IzEngine
 		// Not SEM_NOGPFAULTERRORBOX: it turns Windows Error Reporting off, whose module catches the fast fail
 		// crashes that never reach an exception filter.
 		SetErrorMode(SEM_FAILCRITICALERRORS);
+
+		CrashpadInfo* info = ModuleInfo();
+		info->IndirectMemoryCap = IndirectMemoryCap;
+		info->GatherIndirectMemory = CrashpadEnabled;
+		info->ExtraMemoryRanges = Ranges.data();
 
 		// Reserve stack so the crash path can still run after a stack overflow.
 		ULONG stackGuarantee = 32 * 1024;
