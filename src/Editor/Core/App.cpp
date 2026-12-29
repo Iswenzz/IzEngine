@@ -148,7 +148,7 @@ namespace IzEngine::Editor
 		Registry::Add(Commands::Owner,
 			Command{ .Name = "Editor.MCP",
 				.Label = "AI Access",
-				.Help = "Lets an AI on this computer work in this Editor, through \"Editor --mcp --attach\"",
+				.Help = "Lets an AI on this computer work in this Editor, through \"IzEngine --mcp --attach\"",
 				.Icon = "robot",
 				.Run = [this](const std::vector<std::string>&) { Listen(!IsListening()); },
 				.IsChecked = [this] { return IsListening(); } });
@@ -260,10 +260,10 @@ namespace IzEngine::Editor
 
 	void App::Help(std::ostream& out)
 	{
-		out << "Editor [file] [--project folder] [--dx9] [--software] [--debug] [--safe]\n"
-			   "Editor --batch script.json [report.json]\n"
-			   "Editor --mcp [--root folder]... [--project folder] [--plugins folder]... [--dx9] [--software]\n"
-			   "Editor --mcp --attach [process id]\n";
+		out << "IzEngine [file] [--project folder] [--dx9] [--software] [--debug] [--safe]\n"
+			   "IzEngine --batch script.json [report.json]\n"
+			   "IzEngine --mcp [--root folder]... [--project folder] [--plugins folder]... [--dx9] [--software]\n"
+			   "IzEngine --mcp --attach [process id]\n";
 	}
 
 	int App::Run(const std::vector<std::string>& arguments)

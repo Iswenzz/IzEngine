@@ -6,7 +6,7 @@ function(iz_plugin TARGET)
 	target_link_libraries(${TARGET} PRIVATE IzEngine)
 	set_target_properties(${TARGET} PROPERTIES
 		RUNTIME_OUTPUT_DIRECTORY ${FOLDER}
-		VS_DEBUGGER_COMMAND ${IzEngine_BIN}/$<CONFIG>/Editor.exe)
+		VS_DEBUGGER_COMMAND ${IzEngine_BIN}/$<CONFIG>/IzEngine.exe)
 	add_custom_command(TARGET ${TARGET} POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET}.plugin.json ${ARG_COPY} ${FOLDER}
 		VERBATIM)

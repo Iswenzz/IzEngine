@@ -1,6 +1,8 @@
 # The manifest by its full path: the interface tests are built from the same list.
 add_executable(Editor main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/Editor.manifest)
 iz_no_console(Editor)
+# IzEngine.exe beside IzEngine.dll, so only one of them can write IzEngine.pdb.
+set_target_properties(Editor PROPERTIES OUTPUT_NAME IzEngine PDB_NAME Editor)
 
 add_subdirectory(Core)
 add_subdirectory(Interface)

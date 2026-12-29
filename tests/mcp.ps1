@@ -14,7 +14,7 @@ $Number = 0
 trap { $Wrong | Write-Host; break }
 
 function Start-Editor([string[]]$arguments) {
-	$info = [System.Diagnostics.ProcessStartInfo]::new("$Bin/Editor.exe")
+	$info = [System.Diagnostics.ProcessStartInfo]::new("$Bin/IzEngine.exe")
 	foreach ($argument in $arguments) { $info.ArgumentList.Add($argument) }
 	$info.WorkingDirectory = $New
 	$info.RedirectStandardInput = $info.RedirectStandardOutput = $info.RedirectStandardError = $true

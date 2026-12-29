@@ -62,7 +62,7 @@ function Invoke-Batch([string]$Name, [string]$Device, [object[]]$Steps) {
 	$report = "$Out/$Name-$Device.report.json"
 	Remove-Item $report -ErrorAction Ignore
 	$script | ConvertTo-Json -Depth 20 | Set-Content $file
-	$run = Start-Process "$Bin/Editor.exe" -ArgumentList '--batch', "`"$file`"", "`"$report`"" -PassThru -NoNewWindow -WorkingDirectory $Out -RedirectStandardOutput "$Out/$Name-$Device.log" -RedirectStandardError "$Out/$Name-$Device.errors.log"
+	$run = Start-Process "$Bin/IzEngine.exe" -ArgumentList '--batch', "`"$file`"", "`"$report`"" -PassThru -NoNewWindow -WorkingDirectory $Out -RedirectStandardOutput "$Out/$Name-$Device.log" -RedirectStandardError "$Out/$Name-$Device.errors.log"
 	if (-not $run.WaitForExit($TimeoutMinutes * 60000)) { $run.Kill(); throw "$Name on $Device took more than $TimeoutMinutes minutes" }
 	if (-not (Test-Path $report)) { throw "$Name on $Device ended without a report, code $($run.ExitCode): see $Out/$Name-$Device.errors.log" }
 	Get-Content $report -Raw | ConvertFrom-Json

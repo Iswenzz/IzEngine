@@ -30,7 +30,7 @@ function Invoke-Program([string]$Program, [string]$Name, [string[]]$Arguments) {
 
 function Invoke-Batch([string]$Name, [object[]]$Steps) {
 	@{ project = "$Out/Project"; plugins = @("$Bin/Plugins"); steps = $Steps } | ConvertTo-Json -Depth 9 | Set-Content "$Out/$Name.json"
-	$run = Invoke-Program "$Bin/Editor.exe" $Name '--batch', "$Out/$Name.json", "$Out/$Name.report.json"
+	$run = Invoke-Program "$Bin/IzEngine.exe" $Name '--batch', "$Out/$Name.json", "$Out/$Name.report.json"
 	$told = (Get-Content "$Out/$Name.report.json" -Raw | ConvertFrom-Json).steps
 	$bad = $told | Where-Object { -not $_.ok } | ForEach-Object { "$($_.do): $($_.error)" }
 	Assert $Name ($run.Code -eq 0) "code $($run.Code), $bad $($run.Errors)"

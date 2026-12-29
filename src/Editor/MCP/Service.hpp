@@ -5,7 +5,7 @@
 
 namespace IzEngine::Editor
 {
-	// "Editor --mcp" runs on its own without a window; "Editor --mcp --attach" connects to an open Editor
+	// "IzEngine --mcp" runs on its own without a window; "IzEngine --mcp --attach" connects to an open Editor
 	// that was told to listen.
 	class Service
 	{

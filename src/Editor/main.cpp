@@ -29,7 +29,7 @@ int main(int argc, char** argv)
 	}
 	catch (const std::exception& e)
 	{
-		std::cerr << "Editor: " << e.what() << std::endl;
+		std::cerr << "IzEngine: " << e.what() << std::endl;
 		return 2;
 	}
 }

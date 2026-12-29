@@ -3,7 +3,7 @@ param(
 	[string]$Out = "$PSScriptRoot/../build/tests/start"
 )
 $ErrorActionPreference = 'Stop'
-$Editor = (Resolve-Path "$Bin/Editor.exe").Path
+$Editor = (Resolve-Path "$Bin/IzEngine.exe").Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $Wrong = [Collections.Generic.List[string]]::new()
 

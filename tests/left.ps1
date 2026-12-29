@@ -4,7 +4,7 @@ param(
 	[switch]$WithoutAutosave
 )
 $ErrorActionPreference = 'Stop'
-$Editor = (Resolve-Path "$Bin/Editor.exe").Path
+$Editor = (Resolve-Path "$Bin/IzEngine.exe").Path
 $Project = "$((New-Item -ItemType Directory -Force $Out).FullName)/project"
 if (Test-Path $Project) { Remove-Item $Project -Recurse -Force }
 New-Item -ItemType Directory -Force $Project | Out-Null
