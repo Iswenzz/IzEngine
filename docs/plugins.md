@@ -3,6 +3,17 @@
 A plugin is a DLL with a description beside it. It can be loaded and unloaded while the program runs, in the Editor, in
 a tool and in a game client alike. What it adds is kept by the engine, under the plugin's name, and goes with it.
 
+- [A first plugin](#a-first-plugin)
+- [The description](#the-description)
+- [What a plugin can add](#what-a-plugin-can-add)
+- [A panel and a command](#a-panel-and-a-command)
+- [Rules](#rules)
+- [A plugin with a solution of its own](#a-plugin-with-a-solution-of-its-own)
+- [When a plugin does not load](#when-a-plugin-does-not-load)
+- [In your own program](#in-your-own-program)
+
+## A first plugin
+
 This one opens a small text format and gives an AI one tool. It is a folder in `src/Plugins` with three files.
 
 `Dots.cpp`:
@@ -86,6 +97,22 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 
 ![The Editor with twelve balls in a spiral](images/editor.png)
 
+## The description
+
+`Name.plugin.json` lies beside the DLL. It is read without loading any code.
+
+| Field | Default | What it is |
+| --- | --- | --- |
+| `Name` | | Unique, and the name of its folder. Has to be there |
+| `Interface` | | The version of the plugin interface it was written for, now 3. Has to be there |
+| `Label` | `Name` | What people see |
+| `Version` | `"0"` | Such as `"1.2"` |
+| `Description`, `Author` | | Shown in the Plugins panel |
+| `Module` | `Name` | The name of the DLL |
+| `Kind` | `"Runtime"` | `"Editor"` for one that an exported game does not need |
+| `Enabled` | `true` | Whether it is loaded before the user has said anything |
+| `Dependencies` | | Plugins it needs, as `{ "Name": "GLTF", "Version": "1.0" }`. They are loaded first |
+
 ## What a plugin can add
 
 | Added with `context.Add` | What it is |
@@ -132,6 +159,86 @@ void Fire(const std::string& name)
 [The glTF plugin](../src/Plugins/GLTF/README.md) is the full guide, with the rules a plugin has to keep, and the example
 to copy.
 
+## A panel and a command
+
+`PluginContext` is what a plugin gets at its start: `Add`, `Name`, `Folder` for files of its own, `Start` for a
+[job](structure.md#threads), and `Editor`, which is null in any other program.
+
+```cpp
+#include "Engine/Plugins/Common.hpp"
+
+using namespace IzEngine;
+
+// Says how many entities are selected.
+class CounterPanel : public Panel
+{
+public:
+	CounterPanel()
+	{
+		Name = "Counter";
+		Icon = "calculator";
+		Side = DockSide::Right;
+	}
+
+	void Draw(IEditor& editor) override
+	{
+		ImGui::Text("%zu selected", editor.Selection().size());
+		if (ImGui::Button("Show them"))
+			editor.FrameSelection();
+	}
+};
+
+class CounterModule : public PluginModule
+{
+public:
+	bool Load(PluginContext& context, std::string&) override
+	{
+		IEditor* editor = context.Editor();
+		if (!editor)
+			return true;
+
+		context.Add(CreateScope<CounterPanel>());
+		context.Add(Command{ .Name = "Counter.Show",
+			.Label = "Show Counter",
+			.Help = "Opens the counter",
+			.Icon = "calculator",
+			.Shortcut = "Ctrl+Alt+K",
+			.Run = [editor](const std::vector<std::string>&) { editor->ShowPanel("Counter"); } });
+		context.Add(MenuItem{ .Path = "Tools", .Command = "Counter.Show" });
+		return true;
+	}
+};
+
+IZ_PLUGIN(CounterModule)
+```
+
+| `IEditor` | What it does |
+| --- | --- |
+| `Scene()` | The open scene |
+| `Selection()`, `Select(ids)`, `FrameSelection()` | What is selected, and showing it |
+| `BeginEdit(label, ids)`, `EndEdit()` | Makes everything between them one step of [undo](scenes.md#undo) |
+| `OpenImport(importer, request, add)` | Imports something, asking about unsaved work first |
+| `Export(exporter, request)` | Writes the scene with an exporter |
+| `Notify(text, error)` | Tells the user something |
+| `ShowPanel(name)`, `RunCommand(name, arguments)` | Opens a panel, or does what a menu entry does |
+| `Settings(section)` | JSON that is kept in `Editor.json` |
+| `ProjectFolder()`, `IsChanged()` | Where files are kept, and whether there is unsaved work |
+
+Panels are made with [controls](interface.md#controls) that look like those of the Editor.
+
+## Rules
+
+- **Take nothing back by hand.** What was added with the context is gone before `Unload` runs. `Unload` is for what the
+  engine does not know of, such as a thread or a file of your own.
+- **Leave nothing behind.** After `Unload` the code of the plugin is not in memory any more. A callback that is still kept
+  somewhere else would crash the program.
+- **Scene and registry belong to the main thread.** An importer runs in the background and fills a scene of its own, so it
+  is free to take its time.
+- **Say how far you are.** `JobContext::Progress` also ends the work when the user cancels it.
+- **Throw what went wrong.** The Editor shows the text of the exception to the user, or to the AI that asked.
+- **Return false from `Load`** with a reason in its last argument if the plugin cannot work here. It is then shown as
+  failed, with that reason.
+
 ## A plugin with a solution of its own
 
 A plugin in another repository stays out of the engine's solution and builds against the finished engine. Clone it into
@@ -152,7 +259,7 @@ Build the engine first, then the plugin with the toolchain that the engine's bui
 
 ```
 cd src/Plugins/Dots
-cmake -B build -A x64 -DCMAKE_TOOLCHAIN_FILE=../../../build/IzEngineToolchain.cmake
+cmake -B build -G "Visual Studio 18 2026" -A x64 -DCMAKE_TOOLCHAIN_FILE=../../../build/IzEngineToolchain.cmake
 cmake --build build --config Release
 ```
 
@@ -162,7 +269,15 @@ The DLL goes beside the Editor, into the engine's `build/bin/Release/Plugins/Dot
 ## When a plugin does not load
 
 The Plugins panel gives the reason: another `Interface` number, a missing or too old dependency, or a DLL built with
-another compiler or configuration than the engine. `Editor --safe` starts without loading any.
+another compiler or configuration than the engine. `IzEngine --safe` starts without loading any.
+
+| Reason | What to do |
+| --- | --- |
+| It was built for another interface | Build it again with this version of the engine |
+| It was built with another compiler, or for Debug instead of Release | Build it like the engine |
+| It needs another plugin | Install that one, or turn it on |
+| Its description is not readable | The file is not valid JSON, or has no `Name` or `Interface` |
+| Its own reason | It comes from the plugin's `Load` |
 
 ## In your own program
 

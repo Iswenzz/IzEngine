@@ -3,7 +3,15 @@
 A client is a DLL inside a game. The engine draws with the device that the game already has and makes none of its own.
 [IW3SR](https://github.com/Iswenzz/IW3SR), a client for Call of Duty 4, is built this way.
 
-This works for DirectX 9 games. For DirectX 11 the engine only makes its own device so far.
+This works for DirectX 9 games, 32-bit and 64-bit. For DirectX 11 the engine only makes its own device so far.
+
+- [Start](#start)
+- [Hooks](#hooks)
+- [Finding things in a game](#finding-things-in-a-game)
+- [A HUD](#a-hud)
+- [The game's own textures](#the-games-own-textures)
+- [Network](#network)
+- [What else there is](#what-else-there-is)
 
 ## Start
 
@@ -93,6 +101,28 @@ Other tools for the same job:
 | `Assembler` | Writes machine code at run time, for functions with unusual calling conventions |
 | `PointerSwap` | Exchanges pointers of the game for some of your own, and puts them back |
 
+## Finding things in a game
+
+A pattern of bytes finds a function again after the game was updated. `?` stands for a byte that may differ.
+
+```cpp
+void Find()
+{
+	Signature speed("game.exe", "D9 05 ? ? ? ? D8 0D");
+	if (!speed)
+	{
+		Log::WriteLine(Channel::Error, "This version of the game is not known");
+		return;
+	}
+	// The address that the instruction names, two bytes after its start.
+	const float now = Memory::Get<float>(speed.Offset(2).DeRef());
+	Log::WriteLine("{}", now);
+
+	Function<int(const char*)> print = 0x4FCBC0;
+	print("Hello from the client");
+}
+```
+
 ## A HUD
 
 Positions are in units, 480 to the height of the screen, counted from a point you choose. It scales to every screen.
@@ -128,6 +158,29 @@ void Logo()
 If the device was lost for good and made anew, `IsAlive` is false and the picture has to be loaded again. A reset
 alone does not do that.
 
+## Network
+
+With `BUILD_NETWORK`. A request does not make the game wait:
+
+```cpp
+void News()
+{
+	HTTPRequest request = HTTP::Get("https://example.com/news.json",
+		[](const HTTPResponse& response)
+		{
+			if (response.Success)
+				Log::WriteLine("{}", response.Body);
+			else
+				Log::WriteLine(Channel::Warning, "No news: {}", response.Error);
+		});
+	request.TimeoutSeconds = 5;
+	request.Send();
+}
+```
+
+`OnProgress` and `OnData` are for large files, `HTTP::Post` sends something, and `WebSocket` keeps a connection open with
+`OnOpen`, `OnMessage`, `OnError` and `OnClose`.
+
 ## What else there is
 
 | Part | Switch | What it does |
@@ -140,3 +193,6 @@ alone does not do that.
 | `Browser` | `BUILD_CEF` | Web pages drawn into a texture |
 | `OpenXR` | `BUILD_OPENXR` | The game in a headset |
 | `PluginManager` | | DLLs that are loaded into the client: see [Plugins](plugins.md#in-your-own-program) |
+| `MCP::Server` | | Tools for an AI: see [Automation](automation.md#in-a-program-of-your-own) |
+
+The switches, and the packages behind them, are in [Modules](modules.md).

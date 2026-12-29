@@ -32,12 +32,14 @@ ctest --test-dir build -C Release
 cmake --install build --config Release
 ```
 
-`Editor.exe --batch` runs a script without a window, and `Editor.exe --mcp` gives you tools: open a scene, change it, take
-pictures, build a game's code, press Play, walk and see what is there. See [docs/editor.md](docs/editor.md).
+The Editor is `build/bin/Release/IzEngine.exe`. With `--batch` it runs a script without a window, and with `--mcp` it gives
+you tools: open a scene, change it, take pictures, build a game's code, press Play, walk and see what is there. See
+[docs/automation.md](docs/automation.md).
 
 - A change of the renderer needs `Render.Pictures`, on DX9 and DX11.
 - A new component or call for games goes into [tests/features](tests/features/Checks.cpp), or its test fails.
 - Never loosen a test to pass it.
+- A change that somebody can notice needs its page in [docs](docs/README.md). Every code sample there has to compile.
 
 ## Commits
 

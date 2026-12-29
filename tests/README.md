@@ -1,6 +1,10 @@
 # Tests
 
-`ctest --test-dir build -C Release` runs everything of the `x64-windows-editor` preset:
+```powershell
+ctest --test-dir build -C Release
+```
+
+runs everything of the `x64-windows-editor` preset. `-R <name>` runs one test, and `--output-on-failure` shows what it wrote.
 
 | Test | What it looks at |
 | --- | --- |

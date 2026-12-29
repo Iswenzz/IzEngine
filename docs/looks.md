@@ -6,6 +6,12 @@ them. The engine's own look is made of the same parts.
 
 ![The same scene as it comes, as a cartoon and as an old console](images/looks.png)
 
+- [A shader](#a-shader)
+- [Where shaders are read from](#where-shaders-are-read-from)
+- [A pass](#a-pass)
+- [A pipeline](#a-pipeline)
+- [Speed](#speed)
+
 | To change | Write | Pick it in |
 | --- | --- | --- |
 | What a material shows, its shape or its holes | A **surface** shader | A material's `Shader`, or the scene's `Surface` for all others |
@@ -15,7 +21,7 @@ them. The engine's own look is made of the same parts.
 | The steps of a frame | A **pass**, or a whole **pipeline** | The scene's `Pipeline` |
 
 The scene's settings are those of its `Environment`, under Look. Where it names nothing, the pipeline's own choice counts,
-and then the engine's.
+and then the engine's. To try one, open **World Settings**, unfold **Look** and pick a `Pipeline`.
 
 [Looks](../src/Plugins/Looks) is a plugin with the two looks above, `Toon` and `Retro`, in about 200 lines. It is made to
 be copied.
@@ -52,7 +58,7 @@ its comment is its range.
 - `Cut` is true where there is a hole. Shadows have the hole too.
 - `Move` changes the shape. Shadows follow, and if it uses the time they are drawn anew each frame.
 - `Vertex` changes what goes from the corners to the pixels. `Custom` is there to pass something of your own.
-- `Reach` says how much of a light gets to a surface. Where it is 0, the light is left out
+- `Reach` says how much of a light gets to a surface. Where it is 0, the light is left out
   and no shadow is looked up.
 - A lighting shader without one of its functions uses the engine's for it.
 - `Apply` changes one pixel and costs next to nothing, since all of them run in the pass of the tone curve. `Draw` may read
@@ -176,6 +182,13 @@ void AddFlat(PluginContext& context)
 | `Forward` | Lights each mesh as it is drawn. Less memory, but no decals and no ambient occlusion |
 
 A pipeline can start from an empty list as well, and have not one pass of the engine in it.
+
+These are the names of the engine's passes, in their order, for `Of` and `Remove`:
+
+| Pipeline | Passes |
+| --- | --- |
+| `Default` | `Sun shadows`, `Lamp shadows`, `Sort lights`, `Surfaces`, `Keep depth`, `Decals`, `Occlusion`, `Lighting`, `Sky`, `Water`, `Transparent`, `Collision`, `Smoothing`, `Exposure`, `Bloom`, `Tone`, `Effects`, `Edges`, `Overlays` |
+| `Forward` | `Sun shadows`, `Lamp shadows`, `Sort lights`, `Lit surfaces`, `Keep depth`, `Sky`, `Water`, `Transparent`, `Collision`, `Exposure`, `Bloom`, `Tone`, `Effects`, `Edges`, `Overlays` |
 
 ## Speed
 

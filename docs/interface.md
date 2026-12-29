@@ -2,6 +2,13 @@
 
 Windows, controls and themes, drawn with ImGui. A game client's menu and the Editor's panels are made of the same parts.
 
+- [Start](#start)
+- [Windows](#windows)
+- [Controls](#controls)
+- [Notifications](#notifications)
+- [Theme](#theme)
+- [Translating](#translating)
+
 ## Start
 
 `Renderer::Initialize` takes a `UIDesc` beside the device. As it is, the interface lies over a game: F10 opens and closes
@@ -67,7 +74,73 @@ that is handed the Editor: see [Plugins](plugins.md).
 `Docking::Footer` draws into the strip at the bottom, which then always stays and lies below the panels of every side. The
 Editor shows its status there, beside the names of the panels that are put away.
 
+## Controls
+
+Everything of ImGui can be used in a window. `Controls` adds the parts that the Editor's panels are made of:
+
+| Call | What it draws |
+| --- | --- |
+| `IconButton(icon, tip, lit)`, `TextButton(icon, label, tip, lit)` | Buttons, also ones that show a state |
+| `Search(id, text, hint)` | A field to search in. `Matches(text, search)` tells whether something fits |
+| `Section(id, label, icon)` | A heading that folds |
+| `BeginProperties(id)`, `EndProperties()` | A table with names on the left and values on the right |
+| `Row(property, object, defaults)` | The right editor for any [property](scenes.md#a-component-of-your-own), with a button to put it back |
+| `Values(parameters, json)` | The same for values that are kept as JSON |
+| `Vector(id, values, step)` | Three numbers with the colours of their axes |
+| `Tip(text)`, `Quiet(text)` | A hint under the mouse, and a line that does not ask for attention |
+
+A class that describes its fields can so be edited without a line for each of them:
+
+```cpp
+class Sway
+{
+public:
+	float Amount = 1.0f;
+	bool Enabled = true;
+
+	static const std::vector<Property>& Describe()
+	{
+		static const std::vector<Property> list = {
+			{ .Name = "Enabled", .Type = PropertyType::Bool, .Access = AccessMember<&Sway::Enabled> },
+			{ .Name = "Amount", .Access = AccessMember<&Sway::Amount>, .Max = 4.0f, .Help = "How far it moves" },
+		};
+		return list;
+	}
+
+	void Menu()
+	{
+		static const Sway defaults;
+		if (!Controls::BeginProperties("##sway"))
+			return;
+
+		for (const Property& property : Describe())
+			Controls::Row(property, this, &defaults);
+		Controls::EndProperties();
+	}
+};
+```
+
+## Notifications
+
+```cpp
+void Saved()
+{
+	Notifications::Push("Settings saved", NotificationLevel::Success);
+	Notifications::Push("An update is ready", NotificationLevel::Info, 10.0f, 0.0f, [] { UI::OpenWindow("Updates"); });
+}
+```
+
+They stack up in `Notifications::Corner` and go by themselves after the seconds given. A click runs the last argument.
+
 ## Theme
 
 `Theme` has two presets: `Overlay` is dark and see-through, `Program` solid and compact. `UIDesc::Overlay` picks one.
-`Theme::Apply` takes another style, and `Theme::Icon` gives an icon by its Font Awesome name.
+`Theme::Apply` takes another style, and `Theme::Icon` gives an icon by its [Font Awesome](https://fontawesome.com) name.
+
+Sizes are written for a screen at 100 %: `Theme::Px(12.0f)` is as large on any other. Text is drawn with FreeType at the
+resolution of the screen.
+
+## Translating
+
+`UI::Text("menu.save", "Save")` is the English text, unless the program has set `UI::Translator`, a function that is given the
+key and the English and answers with its own.

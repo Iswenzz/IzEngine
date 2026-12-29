@@ -1,5 +1,17 @@
 # Rendering
 
+From a rectangle over a game to a lit 3D scene, on DirectX 9 and 11 with the same code.
+
+- [The device](#the-device)
+- [2D](#2d)
+- [Layout](#layout)
+- [Your own element](#your-own-element)
+- [A 3D scene](#a-3d-scene)
+- [A view that moves](#a-view-that-moves)
+- [Speed](#speed)
+- [What DirectX 9 leaves out](#what-directx-9-leaves-out)
+- [Shaders](#shaders)
+
 ## The device
 
 `RHI::Device` is the graphics card. The same code runs on DirectX 9 and DirectX 11.
@@ -233,9 +245,64 @@ int main()
 The sky is a gradient, a colour or a cube. `Assets::Panorama` makes a cube of a `.hdr` picture, and takes the sun out of it
 to be the one that casts shadows. The light of the scene then comes from that sky.
 
-For a view that moves, keep a `ViewTargets` and call `Render` each frame. `Shoot` is for one finished picture.
-
 How all this looks can be changed, down to every pass of the frame: see [Looks](looks.md).
+
+## A view that moves
+
+`Shoot` is for one finished picture. For a view that moves, keep a `ViewTargets` and call `Render` each frame. It holds the
+textures of that view and what was learned from its last frames, so have one for each view, and draw its result where you
+like:
+
+```cpp
+class View3D
+{
+public:
+	void Render(World::Scene& scene)
+	{
+		if (!UI::Open)
+			Controls.Update(Eye, UI::DeltaTime());
+
+		Render::ViewSetup setup;
+		setup.Camera = Eye;
+		setup.Settings.Smooth = Render::AntiAliasing::FXAA;
+		setup.Width = static_cast<uint32_t>(Window::Size.x);
+		setup.Height = static_cast<uint32_t>(Window::Size.y);
+		setup.Time = static_cast<float>(UI::Time());
+		setup.Delta = UI::DeltaTime();
+
+		Painter.Render(scene, Targets, setup);
+		Draw2D::DrawQuad(vec3(0.0f), Window::Size, Targets.Flat[Targets.OutputAt], vec4(1.0f));
+	}
+
+private:
+	IzEngine::Render::SceneRenderer Painter{ *Renderer::Device() };
+	IzEngine::Render::ViewTargets Targets;
+	Camera Eye;
+	CameraController Controls;
+};
+```
+
+[Example.cpp](../src/Examples/Example.cpp) is a whole program around it, for both APIs.
+
+| Field of `ViewSetup` | What it is |
+| --- | --- |
+| `Camera` | Place, direction, field of view, and how near and far it sees |
+| `Width`, `Height` | Of the picture, which need not be those of the window |
+| `Settings` | What is drawn: see [the list](automation.md#what-a-picture-can-be-told) |
+| `Time`, `Delta` | For what moves by itself, such as water, and for what gets used to the light |
+| `Selected`, `Lines` | Entities to outline, and lines to draw into the scene |
+| `Finish` | Draws over the picture before it is shown |
+
+`SceneRenderer::Pick` says which entities are seen in a part of the picture.
+
+## Speed
+
+- Entities that share a mesh and a material are drawn together, in 3D as in 2D.
+- What is outside the view, or hidden behind something large, is not drawn.
+- Sun shadows are kept from frame to frame and drawn again only when something in them has changed.
+- Shaders are compiled on other threads. `SceneRenderer::Prepare(scene)` does it ahead, for a loading screen.
+- `SceneRenderer::Stats` counts what was drawn, and `Device::Timers` has the time each pass took on the graphics card. The
+  **Statistics** panel of the Editor shows both, and the script step `measure` writes them down.
 
 ## What DirectX 9 leaves out
 

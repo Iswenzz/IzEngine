@@ -1,29 +1,26 @@
 # Editor
 
-`Editor [file]` opens scenes (`.iz`, a text file), and whatever its plugins read.
+`IzEngine.exe` opens, changes, plays and exports scenes. A scene is a `.iz` file, and plugins add other formats.
 
-![The Editor](images/editor.png)
+![The Editor with the level that a new scene starts with](images/preview.webp)
 
-A new scene has a small level to walk through, with squares of one metre. `File > New Empty Scene` has only the sky and
-the sun, and `Show > Grid` turns off the lines at height 0.
+- [Starting it](#starting-it)
+- [The window](#the-window)
+- [Moving around](#moving-around)
+- [Selecting and changing](#selecting-and-changing)
+- [Keys](#keys)
+- [View modes](#view-modes)
+- [Bringing things in](#bringing-things-in)
+- [Files and settings](#files-and-settings)
 
-| Part | What it does |
-| --- | --- |
-| Play | Walk through the scene and run its code: see [Games](games.md) |
-| Viewport | Fly, orbit, pick, move, rotate and scale, with snapping |
-| View modes | Lit, unlit, wireframe, baked light, color, normal, roughness, metallic, occlusion, reflectance, depth and collision |
-| Outliner | The tree of entities: search, hide, lock, group |
-| Details | The fields of what is selected, also those of a plugin's components |
-| World Settings | Sky, sun, fog, water, exposure and colours |
-| Content Browser | Meshes, materials, textures and sounds with thumbnails |
-| History | Every step of undo |
-| Plugins | Load, unload and reload, and why one failed |
-| Statistics, Jobs, Output Log | Timings of each pass, slow work, messages |
+Two things have a page of their own: playing a scene, writing its code and exporting it are in [Games](games.md), and
+running the Editor from a script or by an AI is in [Automation](automation.md).
 
-A picture, a sound or a sky is opened or dropped in like a scene. A sky is a `.hdr` file: it lights the scene, and the sun
-in it becomes one that casts shadows.
+## Starting it
 
-After a crash, the next start offers the unsaved work back.
+```
+IzEngine [file] [options]
+```
 
 | Option | What it does |
 | --- | --- |
@@ -33,55 +30,142 @@ After a crash, the next start offers the unsaved work back.
 | `--debug` | Turns on DirectX's own checks |
 | `--safe` | Loads no plugins |
 
-## Scripts
+A new scene has a small level to walk through, with squares of one metre. `File > New Empty Scene` has only the sky and
+the sun, and `Show > Grid` in the viewport turns off the lines at height 0.
 
-`Editor --batch script.json report.json` runs steps without a window. The exit code is 0 if all of them worked.
+## The window
 
-The Editor has no console of its own, so a terminal does not wait for it. In PowerShell a pipe makes it wait, `| Out-Host` or
-`| Set-Content log.txt`; `> log.txt` does not:
-
-```powershell
-./Editor.exe --batch script.json report.json | Out-Host
-```
-
-```json
-{
-	"plugins": ["C:/path/to/Editor/Plugins"],
-	"steps": [
-		{ "do": "open", "path": "room.glb" },
-		{ "do": "create", "name": "Lamp", "component": "Light", "position": [0, 2, 0], "set": { "Intensity": 5 } },
-		{ "do": "shot", "out": "room.png", "width": 1280, "height": 720, "camera": { "position": [4, 3, 6], "target": [0, 1, 0] } },
-		{ "do": "save", "path": "room.iz" }
-	]
-}
-```
-
-A script loads only the plugins in the folders it names. Other paths count from the script's folder. Other steps are `new`
-(empty, or with `"level": true`), `import`, `export`, `set`, `place`, `material`, `select`, `undo`, `redo`, `command`,
-`describe`, `measure`, `plugin`, and for a game `code`, `play`, `act` and `stop`.
-[Batch.cpp](../src/Editor/Core/Batch.cpp) has them all.
-
-## For an AI
-
-`Editor --mcp` is a server for the [Model Context Protocol](https://modelcontextprotocol.io). To add it to Claude Code:
-
-    claude mcp add izengine -- C:/path/to/Editor.exe --mcp --root C:/path/to/project
-
-| Tools | For |
+| Panel | What it does |
 | --- | --- |
-| `scene_info`, `list_entities`, `get_entity`, `list_assets`, `list_components`, `list_looks`, `get_material`, `list_formats` | Looking at what is there |
-| `create_entity`, `change_entity`, `duplicate_entities`, `delete_entities`, `create_material`, `change_material` | Changing it |
-| `render_view`, `set_camera`, `select_entities`, `trace` | Seeing it, and finding what is at a place |
-| `build_code`, `save_prefab`, `play`, `act`, `stop_playing` | Making a game, and playing it |
-| `new_scene`, `open_file`, `import`, `export`, `save_scene`, `undo`, `redo` | Files and history |
+| Viewport | The scene. Its buttons choose the camera, the view mode and what is shown |
+| Outliner | The tree of entities: search, hide, lock, group, and drag one below another |
+| Details | The fields of what is selected, also of several at once, and those of a plugin's components |
+| World Settings | Sky, sun, fog, water, exposure, colours, and the look of the scene |
+| Content Browser | Meshes, materials, textures and sounds with thumbnails |
+| Asset | The asset that is selected there. Materials can be changed |
+| Output Log | Messages, with a filter |
+| History | Every step of undo. A click goes back to it |
+| Statistics | What each pass of a frame costs, and how much is drawn |
+| Jobs | Slow work, how far it is, and a way to end it |
+| Plugins | Load, unload and reload, and why one failed |
+| Preferences | Interface size, volume, autosave, renderer, steps for snapping, and every shortcut |
+| Controls | All that the mouse and the keys do |
 
-Plugins add tools of their own.
+Panels are in the **Window** menu. They dock into each other, and out of the main window. The arrow beside the close
+button puts a group away in a strip at the edge: a click on its name there shows it over the others, and its pin docks it
+again. `F11` hides everything but the viewport.
 
-An AI can change how a scene looks as well: it writes a shader into the `Shaders` folder that `list_looks` names, asks
-`list_looks` what the compiler has against it, and sets it in the scene or a material. See [Looks](looks.md).
+The strip at the bottom shows slow work, errors, and whether the scene is saved.
 
-It writes only below the folders given with `--root`, starts no programs but the compiler for a game's code, and
-reaches nothing from another computer or another user.
+## Moving around
 
-`Editor --mcp --attach` lets the AI work in the Editor you have open. You allow that first with Tools > AI Access. Its
-changes are in the same undo history as yours.
+| Mouse | What it does |
+| --- | --- |
+| Right drag | Looks around |
+| Right, with `W` `A` `S` `D` | Flies. `E` and `Q` go up and down, `Shift` is faster |
+| Right, with the wheel | Changes how fast it flies |
+| Wheel | Forward and back |
+| Middle drag | Slides |
+| `Alt` + left drag | Turns around what is selected |
+
+`F` brings the selection into view, and `Home` the whole scene. `Alt+J`, `Alt+K` and `Alt+Shift+H` look along an axis.
+
+## Selecting and changing
+
+A left click selects, `Ctrl` adds or removes, and dragging draws a rectangle. A click on empty space selects nothing.
+
+| To | Do |
+| --- | --- |
+| Move, turn or scale | `W`, `E` or `R` shows the handles. `Ctrl` while dragging turns snapping round, and `X`, `Y` or `Z` keeps to an axis |
+| Do it without the handles | `Shift+G`, `Shift+R` or `Shift+S`, then move the mouse. A click accepts it |
+| Take it back while dragging | `Escape`, or a right click |
+| Copy while dragging | `Alt` and drag a handle |
+| Change the axes | ``Ctrl+` `` switches between those of the world and those of the entity |
+| Set it down | `End` puts it on the ground below |
+| Put something in | `Create`, or drag a mesh from the Content Browser into the viewport |
+| Change how it looks | Drag a material from the Content Browser onto it |
+
+Every change is one step of undo, whether it was made in a panel, with a handle, by a plugin or by an AI.
+
+## Keys
+
+`Ctrl+P` finds a command by its name. Every shortcut below can be changed in `Edit > Editor Preferences`.
+
+| File | | Edit | |
+| --- | --- | --- | --- |
+| `Ctrl+N` | New scene | `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
+| `Ctrl+O` | Open | `Ctrl+X`, `Ctrl+C`, `Ctrl+V` | Cut, copy, paste |
+| `Ctrl+I` | Add a file to the scene | `Ctrl+D` | Duplicate |
+| `Ctrl+S` | Save | `Delete` | Delete |
+| `Ctrl+Shift+S` | Save as | `Ctrl+G` | Group |
+| `Alt+F4` | Exit | `Ctrl+,` | Preferences |
+
+| Select | | Play | |
+| --- | --- | --- | --- |
+| `Ctrl+A` | Everything | `Alt+P` | Play |
+| `Escape` | Nothing | `Alt+Shift+P` | Play from here |
+| `Ctrl+Shift+I` | What was not selected | `F7` | Build the code |
+| `Shift+E` | All with the same mesh | `Escape` | Stop |
+| `H` | Hide | `Shift+F1` | Free the mouse while playing |
+| `Alt+H` | Show only what is selected | | |
+| `Ctrl+H` | Show everything | | |
+
+| View | | View | |
+| --- | --- | --- | --- |
+| `F1` | Fog | `Alt+4` | Lit |
+| `F2` | Shadows | `Alt+3` | Unlit |
+| `F3` | Water | `Alt+2` | Wireframe |
+| `F4` | The engine's light in place of baked light | `Alt+6` | Baked light |
+| `F5` | What is solid, over the picture | `Alt+C` | Collision |
+| `G` | Without the Editor's marks | `F11` | Only the viewport |
+| `Q` `W` `E` `R` | Select, move, turn, scale | `F12` | All controls |
+
+`F2` renames in the Outliner.
+
+## View modes
+
+| Mode | What it shows |
+| --- | --- |
+| Lit | The scene as it will look |
+| Unlit | Colours without light |
+| Wireframe | Triangles |
+| Baked Lighting | Only light that came with the scene |
+| Base Color, World Normal, Roughness, Metallic, Specular, Ambient Occlusion | One value of the surfaces |
+| Scene Depth | How far away everything is |
+| Collision | What is solid |
+
+The **Show** menu turns single things on and off, such as fog, shadows, bloom, decals and the grid, and also the passes
+and overlays that plugins add. This is for looking only: it changes neither the scene nor an exported game.
+
+## Bringing things in
+
+`File > Open` opens a scene or any file a plugin can read. `File > Add to Scene`, or dropping a file on the window, puts it
+into the open scene.
+
+| Files | Read by |
+| --- | --- |
+| `.gltf`, `.glb` | GLTF, which also writes them |
+| `.png`, `.jpg`, `.bmp`, `.dds` | Media |
+| `.hdr` | Media. It becomes the sky and lights the scene, and the sun in it casts shadows |
+| `.wav`, `.mp3`, `.ogg`, `.flac` | Media |
+
+A scene keeps the path of what was brought in, and reads it again each time it is opened: see
+[The scene file](scenes.md#the-scene-file). [Plugins](plugins.md) add other formats.
+
+`File > Export` writes the scene with any exporter, and as a [game](games.md#exporting).
+
+## Files and settings
+
+Settings are in the project folder, which is `%LOCALAPPDATA%\IzEditor` unless `--project` names another.
+
+| Name | What it is |
+| --- | --- |
+| `Editor.json` | Preferences, shortcuts, the layout of the panels, and the last files |
+| `Editor.log` | What the Editor did this time |
+| `Autosave/` | Copies of unsaved work, every five minutes. After a crash, the next start offers them |
+| `Shaders/` | [Shaders](looks.md) of a scene that has no file yet |
+| `Exports/` | Where an AI writes if it was given no folder |
+| `PluginCache/` | Copies of the plugins that are loaded, so that you can build them again meanwhile |
+
+A scene that has a file keeps what belongs to it beside it: `Code/` for the code of a game, `Shaders/` for its shaders,
+and prefabs as other `.iz` files.
