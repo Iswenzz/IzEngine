@@ -3,11 +3,15 @@ target_sources(IzEngine PRIVATE
 	CodeWriter.hpp
 	Function.hpp
 	Hook.hpp
-	LiveDetour.cpp
-	LiveDetour.hpp
 	Memory.hpp
 	PointerSwap.hpp
 	PointerSwap.cpp
 	Signature.hpp
 	StackCanary.cpp
 	StackCanary.hpp)
+
+if(BUILD_HOOKS)
+	target_sources(IzEngine PRIVATE
+		LiveDetour.cpp
+		LiveDetour.hpp)
+endif()
