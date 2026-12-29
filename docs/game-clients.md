@@ -11,6 +11,7 @@ This works for DirectX 9 games, 32-bit and 64-bit. For DirectX 11 the engine onl
 - [A HUD](#a-hud)
 - [The game's own textures](#the-games-own-textures)
 - [Network](#network)
+- [One DLL and its plugins](#one-dll-and-its-plugins)
 - [What else there is](#what-else-there-is)
 
 ## Start
@@ -180,6 +181,25 @@ void News()
 
 `OnProgress` and `OnData` are for large files, `HTTP::Post` sends something, and `WebSocket` keeps a connection open with
 `OnOpen`, `OnMessage`, `OnError` and `OnClose`.
+
+## One DLL and its plugins
+
+With the toolchain `x86-windows-client.cmake` or `x64-windows-client.cmake` the packages are inside your client's DLL.
+Two things stay in files of their own: Chromium, for `BUILD_CEF`, and for `BUILD_CRASH` the program
+`crashpad_handler.exe`, which writes the report from outside.
+
+There must be one ImGui for the client and its plugins, because it keeps its windows in memory of its own. So the client
+gives its functions to them. Name the client, and the target that its plugins link to:
+
+```cmake
+add_library(Client SHARED main.cpp)
+target_link_libraries(Client PUBLIC IzEngine)
+
+add_library(Client.API INTERFACE)
+target_link_libraries(Client.API INTERFACE Client)
+target_compile_definitions(Client.API INTERFACE API=IMPORT)
+iz_share_imgui(Client Client.API)
+```
 
 ## What else there is
 

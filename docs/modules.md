@@ -131,8 +131,14 @@ The `vcpkg.json` of that tool:
 The `overrides` are those of the engine's own [vcpkg.json](../vcpkg.json). Take them along for every package you list:
 without them vcpkg does not find `imgui` and `implot`.
 
-Use one of the toolchain files in `.vcpkg`, which are there for 32 and 64 bits, each with the packages as DLLs or, with
-`-static`, inside your program. `x64-windows-editor.cmake` is the one for `BUILD_EDITOR`.
+Use one of the toolchain files in `.vcpkg`. All but the last are there for 32 and 64 bits.
+
+| Toolchain | Where the packages go |
+| --- | --- |
+| `x86-windows` | Each stays a DLL beside your program |
+| `x86-windows-static` | Into your program, with the C++ runtime |
+| `x86-windows-client` | Into the DLL of a [game client](game-clients.md#one-dll-and-its-plugins) that has plugins |
+| `x64-windows-editor` | Into `IzEngine.dll`, for `BUILD_EDITOR` |
 
 Set `APPLICATION_ID` before `add_subdirectory` too: it names your program in its folders and crash reports.
 
@@ -140,6 +146,7 @@ Set `APPLICATION_ID` before `add_subdirectory` too: it names your program in its
 | --- | --- |
 | `iz_plugin(target)` | Makes a library a [plugin](plugins.md): its description, its shaders and its folder |
 | `iz_icon(target)` | Gives a program the icon of the engine |
+| `iz_share_imgui(client api)` | Lets a client's plugins use the ImGui [inside it](game-clients.md#one-dll-and-its-plugins) |
 | `iz_no_console(target)` | A program with a plain `main` and no console window |
 
 ## Installing
