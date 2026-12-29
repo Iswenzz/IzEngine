@@ -1,7 +1,9 @@
 # iz_sdk(): writes SDK/IzEngine.cmake beside the Editor, with which a game's code is built against this engine, and
 # installs one that needs neither this repository nor any of its packages.
 function(iz_sdk)
-	file(READ ${IzEngine_SOURCE_DIR}/src/Engine/Plugins/Plugin.hpp PLUGIN)
+	set(HEADER ${IzEngine_SOURCE_DIR}/src/Engine/Plugins/Plugin.hpp)
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${HEADER})
+	file(READ ${HEADER} PLUGIN)
 	string(REGEX MATCH "PluginInterface = ([0-9]+)" MATCHED "${PLUGIN}")
 	set(INTERFACE ${CMAKE_MATCH_1})
 

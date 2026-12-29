@@ -24,7 +24,7 @@ whose dependencies are missing, too old or in a circle, and says why in the Plug
 	"Name": "Mine",
 	"Label": "My plugin",
 	"Version": "1.0",
-	"Interface": 3,
+	"Interface": 4,
 	"Kind": "Runtime",
 	"Dependencies": [{ "Name": "GLTF", "Version": "1.0" }]
 }

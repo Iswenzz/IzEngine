@@ -4,7 +4,7 @@
 	"Version": "1.0",
 	"Description": "Opens single pictures, sounds and skies",
 	"Author": "Iswenzz",
-	"Interface": 3,
+	"Interface": 4,
 	"Kind": "Runtime",
 	"Enabled": true,
 	"Dependencies": []

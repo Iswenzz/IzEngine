@@ -81,7 +81,7 @@ IZ_PLUGIN(DotsModule)
 	"Version": "1.0",
 	"Description": "Opens .dots files",
 	"Author": "Iswenzz",
-	"Interface": 3
+	"Interface": 4
 }
 ```
 
@@ -104,7 +104,7 @@ The Editor with a file that the plugin opened, on a floor and under a sky that w
 | Field | Default | What it is |
 | --- | --- | --- |
 | `Name` | | Unique, and the name of its folder. Has to be there |
-| `Interface` | | The version of the plugin interface it was written for, now 3. Has to be there |
+| `Interface` | | The version of the plugin interface it was written for, now 4. Has to be there |
 | `Label` | `Name` | What people see |
 | `Version` | `"0"` | Such as `"1.2"` |
 | `Description`, `Author` | | Shown in the Plugins panel |
