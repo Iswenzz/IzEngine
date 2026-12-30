@@ -47,11 +47,16 @@ namespace IzEngine
 		bool RightDown = false;
 	};
 
-	class BrowserApp : public CefApp
+	class BrowserApp : public CefApp, public CefBrowserProcessHandler
 	{
 	public:
+		CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override;
 		void OnBeforeCommandLineProcessing(const CefString& processType,
 			CefRefPtr<CefCommandLine> commandLine) override;
+		void OnBeforeChildProcessLaunch(CefRefPtr<CefCommandLine> commandLine) override;
+
+	private:
+		std::chrono::steady_clock::time_point GPULaunch;
 
 		IMPLEMENT_REFCOUNTING(BrowserApp);
 	};

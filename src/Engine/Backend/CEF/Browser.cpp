@@ -352,7 +352,26 @@ namespace IzEngine
 		{
 			commandLine->AppendSwitchWithValue("autoplay-policy", "no-user-gesture-required");
 			commandLine->AppendSwitch("try-supported-channel-layouts");
+
+			// Past the limit Chromium ends the whole application rather than its own processes.
+			commandLine->AppendSwitch("disable-gpu-process-crash-limit");
 		}
+	}
+
+	CefRefPtr<CefBrowserProcessHandler> BrowserApp::GetBrowserProcessHandler()
+	{
+		return this;
+	}
+
+	// Without the limit, a GPU process that cannot start is launched again some 70 times a second.
+	void BrowserApp::OnBeforeChildProcessLaunch(CefRefPtr<CefCommandLine> commandLine)
+	{
+		if (commandLine->GetSwitchValue("type") != "gpu-process")
+			return;
+
+		if (std::chrono::steady_clock::now() - GPULaunch < std::chrono::seconds(2))
+			std::this_thread::sleep_for(std::chrono::seconds(1));
+		GPULaunch = std::chrono::steady_clock::now();
 	}
 
 	CefRefPtr<CefRenderHandler> BrowserClient::GetRenderHandler()
