@@ -88,9 +88,10 @@ namespace IzEngine
 		if (!running)
 			return {};
 
-		const std::chrono::file_clock::duration since(
-			static_cast<int64_t>(start.dwHighDateTime) << 32 | start.dwLowDateTime);
-		return std::chrono::clock_cast<std::chrono::system_clock>(std::chrono::file_clock::time_point(since));
+		// Not by clock_cast, which brings in the time zone tables of MSVCP140_ATOMIC_WAIT.dll. 1601 to 1970, in 100 ns.
+		constexpr int64_t UnixEpoch = 116'444'736'000'000'000;
+		const int64_t since = static_cast<int64_t>(start.dwHighDateTime) << 32 | start.dwLowDateTime;
+		return std::chrono::system_clock::time_point(std::chrono::system_clock::duration(since - UnixEpoch));
 	}
 
 	uint64_t System::MemoryUsed()
