@@ -19,7 +19,7 @@ namespace IzEngine
 
 		const auto pathResources = Environment::Path(Directory::Bin);
 		const auto pathLocales = Environment::Path(Directory::Bin);
-		const auto pathCache = Environment::Path(Directory::App) / "Cache";
+		const auto pathCache = Environment::Path(Directory::Cache);
 		const auto pathLog = Environment::Path(Directory::App) / "Logs" / "cef.log";
 		const auto pathSubProcess = Environment::Path(Directory::Bin) / "CEF.exe";
 

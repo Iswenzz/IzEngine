@@ -12,6 +12,7 @@ namespace IzEngine
 		Directories.insert({ Directory::Plugins, Directories[Directory::App] / "Plugins" });
 		Directories.insert({ Directory::Resources, Directories[Directory::App] / "Resources" });
 		Directories.insert({ Directory::Reports, Directories[Directory::App] / "Reports" });
+		Directories.insert({ Directory::Cache, Directories[Directory::App] / "Cache" });
 
 		std::error_code ec;
 		for (const auto& [_, path] : Directories)
@@ -40,6 +41,20 @@ namespace IzEngine
 			if (name == name.filename() && std::filesystem::is_regular_file(folder / name, ec))
 				std::filesystem::remove(folder / name, ec);
 		}
+	}
+
+	// Files that older versions kept in another folder. What is there already is newer, so the old one goes.
+	void Environment::Move(const std::filesystem::path& from, const std::filesystem::path& to, std::string_view names)
+	{
+		for (const auto part : std::views::split(names, '|'))
+		{
+			const std::filesystem::path name(std::string_view(part.begin(), part.end()));
+			std::error_code ec;
+			if (name == name.filename() && std::filesystem::is_regular_file(from / name, ec)
+				&& !std::filesystem::exists(to / name, ec))
+				std::filesystem::rename(from / name, to / name, ec);
+		}
+		Retire(from, names);
 	}
 
 	void Environment::Load(nlohmann::json& json, const std::string& filename)

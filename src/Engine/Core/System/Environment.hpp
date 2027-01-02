@@ -12,6 +12,7 @@ namespace IzEngine
 		Plugins,
 		Resources,
 		Reports,
+		Cache,
 	};
 
 	class API Environment
@@ -23,6 +24,7 @@ namespace IzEngine
 		static void Local();
 		static void Root(const std::filesystem::path& base);
 		static void Retire(const std::filesystem::path& folder, std::string_view names);
+		static void Move(const std::filesystem::path& from, const std::filesystem::path& to, std::string_view names);
 		static std::filesystem::path Executable();
 		static std::filesystem::path Data();
 		static std::filesystem::path Fonts();

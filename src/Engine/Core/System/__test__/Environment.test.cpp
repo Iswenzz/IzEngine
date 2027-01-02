@@ -42,6 +42,19 @@ TEST_F(Retired, NothingOutsideTheFolderAndNoFolderGoes)
 	EXPECT_TRUE(std::filesystem::exists(Bin / "client.dll"));
 }
 
+TEST_F(Retired, WhatMovedComesAlongOnce)
+{
+	std::ofstream(Bin / "older.dll") << "newer file";
+	Environment::Move(Home, Bin, "game.dll|never-there.dll");
+	EXPECT_FALSE(std::filesystem::exists(Home / "game.dll"));
+	EXPECT_EQ(std::filesystem::file_size(Bin / "game.dll"), 4u);
+
+	std::ofstream(Home / "older.dll") << "old";
+	Environment::Move(Home, Bin, "older.dll");
+	EXPECT_FALSE(std::filesystem::exists(Home / "older.dll"));
+	EXPECT_EQ(std::filesystem::file_size(Bin / "older.dll"), 10u);
+}
+
 TEST_F(Retired, WhatIsInUseGoesTheNextTime)
 {
 	{
